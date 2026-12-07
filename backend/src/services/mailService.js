@@ -1,0 +1,104 @@
+import nodemailer from 'nodemailer';
+
+const sentOtpStore = new Map();
+
+export function getLastSentOtp(email) {
+  return sentOtpStore.get(String(email || '').toLowerCase()) || null;
+}
+
+export function clearSentOtps() {
+  sentOtpStore.clear();
+}
+
+function createTransporter() {
+  const host = process.env.SMTP_HOST || 'smtp.gmail.com';
+  const port = Number(process.env.SMTP_PORT || 587);
+  const user = process.env.SMTP_USER;
+  const pass = process.env.SMTP_PASS;
+  if (!user || !pass) return null;
+
+  return nodemailer.createTransport({
+    host,
+    port,
+    secure: port === 465,
+    auth: { user, pass },
+  });
+}
+
+export async function sendOtpEmail({ email, name = 'Pelanggan', code, purpose = 'register' }) {
+  const normalizedEmail = String(email).toLowerCase();
+  sentOtpStore.set(normalizedEmail, code);
+
+  if (process.env.NODE_ENV === 'test') {
+    return { delivered: true, mode: 'memory' };
+  }
+
+  const transporter = createTransporter();
+  if (!transporter) {
+    return { delivered: false, mode: 'console' };
+  }
+
+  const isReset = purpose === 'reset_password';
+  const subject = isReset
+    ? `${code} adalah kode atur ulang kata sandi LaundryKu Anda`
+    : `${code} adalah kode verifikasi LaundryKu Anda`;
+
+  const actionLine = isReset
+    ? 'Gunakan kode di bawah ini untuk mengatur ulang kata sandi akun LaundryKu Anda.'
+    : 'Gunakan kode di bawah ini untuk menyelesaikan verifikasi email akun LaundryKu Anda.';
+
+  const text = [
+    `Halo ${name},`,
+    '',
+    actionLine,
+    '',
+    `Kode Verifikasi: ${code}`,
+    '',
+    'Kode ini berlaku selama 10 menit dan bersifat rahasia. Jangan bagikan kode ini kepada siapa pun.',
+    '',
+    'Salam hangat,',
+    'Tim LaundryKu Cirebon',
+  ].join('\n');
+
+  const html = `<!doctype html>
+<html lang="id">
+<body style="margin:0;padding:24px;background-color:#F4F2EE;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#141715;">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:520px;margin:0 auto;background:#FFFFFF;border-radius:20px;border:1px solid #E5E1D8;overflow:hidden;">
+    <tr>
+      <td style="padding:28px 28px 12px 28px;">
+        <div style="font-size:18px;font-weight:700;color:#156156;letter-spacing:-0.02em;">LaundryKu</div>
+        <p style="margin:14px 0 8px 0;font-size:15px;line-height:1.5;color:#141715;">Halo <strong>${name}</strong>,</p>
+        <p style="margin:0 0 20px 0;font-size:14px;line-height:1.6;color:#4B524D;">${actionLine}</p>
+        <div style="background:#F4F2EE;border-radius:14px;padding:18px;text-align:center;margin:0 0 20px 0;">
+          <div style="font-size:12px;text-transform:uppercase;letter-spacing:0.12em;color:#6B726D;margin-bottom:6px;">Kode Verifikasi</div>
+          <div style="font-size:32px;font-weight:700;letter-spacing:0.28em;color:#156156;">${code}</div>
+        </div>
+        <p style="margin:0;font-size:12px;line-height:1.5;color:#6B726D;">Kode berlaku selama 10 menit. Abaikan email ini jika Anda tidak merasa melakukan permintaan ini.</p>
+      </td>
+    </tr>
+    <tr>
+      <td style="padding:16px 28px;background:#FAF9F6;border-top:1px solid #EFECE6;font-size:12px;color:#828984;">
+        LaundryKu Cirebon · Jl. Kesambi No. 18, Cirebon
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`;
+
+  const fromName = process.env.MAIL_FROM_NAME || 'LaundryKu';
+  const fromAddr = process.env.MAIL_FROM_ADDRESS || process.env.SMTP_USER;
+
+  await transporter.sendMail({
+    from: `"${fromName}" <${fromAddr}>`,
+    to: normalizedEmail,
+    subject,
+    text,
+    html,
+    headers: {
+      'Auto-Submitted': 'auto-generated',
+      'X-Auto-Response-Suppress': 'All',
+    },
+  });
+
+  return { delivered: true, mode: 'smtp' };
+}

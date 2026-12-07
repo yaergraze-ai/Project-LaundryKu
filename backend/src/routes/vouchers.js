@@ -1,0 +1,163 @@
+import express from 'express';
+import mongoose from 'mongoose';
+import { Voucher } from '../models/Voucher.js';
+import { ActivityLog } from '../models/ActivityLog.js';
+import { requireAuth, requireRole } from '../middleware/auth.js';
+
+export function calculateVoucherDiscount(voucher, subtotal) {
+  if (!voucher || !voucher.isActive) {
+    const err = new Error('Voucher tidak ditemukan atau sudah tidak aktif.');
+    err.status = 400;
+    throw err;
+  }
+  if (new Date(voucher.expiresAt) <= new Date()) {
+    const err = new Error('Masa berlaku voucher sudah berakhir.');
+    err.status = 400;
+    throw err;
+  }
+  if (voucher.usedCount >= voucher.quota) {
+    const err = new Error('Kuota penggunaan voucher sudah habis.');
+    err.status = 400;
+    throw err;
+  }
+  const amount = Number(subtotal || 0);
+  if (amount < voucher.minOrder) {
+    const err = new Error(
+      `Minimal transaksi Rp ${voucher.minOrder.toLocaleString('id-ID')} untuk menggunakan voucher ${voucher.code}.`
+    );
+    err.status = 400;
+    throw err;
+  }
+
+  let discountAmount = 0;
+  if (voucher.discountType === 'percent') {
+    discountAmount = Math.round((amount * voucher.discountValue) / 100);
+    if (voucher.maxDiscount > 0) {
+      discountAmount = Math.min(discountAmount, voucher.maxDiscount);
+    }
+  } else {
+    discountAmount = Math.min(voucher.discountValue, amount);
+  }
+
+  return { discountAmount, voucher };
+}
+
+export const vouchersRouter = express.Router();
+
+vouchersRouter.get('/', async (req, res, next) => {
+  try {
+    const filter = req.query.all === 'true' ? {} : { isActive: true, expiresAt: { $gt: new Date() } };
+    const vouchers = await Voucher.find(filter).sort({ createdAt: -1 });
+    return res.json({
+      sukses: true,
+      jumlah: vouchers.length,
+      data: vouchers,
+      pesan: 'Daftar voucher berhasil dimuat.',
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+vouchersRouter.post('/validate', async (req, res, next) => {
+  try {
+    const code = String(req.body?.code || '').trim().toUpperCase();
+    const subtotal = Number(req.body?.subtotal || 0);
+    if (!code) {
+      return res.status(400).json({ sukses: false, pesan: 'Kode voucher wajib diisi.' });
+    }
+
+    const voucher = await Voucher.findOne({ code });
+    const { discountAmount } = calculateVoucherDiscount(voucher, subtotal);
+
+    return res.json({
+      sukses: true,
+      data: {
+        code: voucher.code,
+        title: voucher.title,
+        discountType: voucher.discountType,
+        discountValue: voucher.discountValue,
+        discountAmount,
+      },
+      pesan: `Voucher ${voucher.code} berhasil diterapkan (hemat Rp ${discountAmount.toLocaleString('id-ID')}).`,
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+vouchersRouter.post('/', requireAuth, requireRole('admin'), async (req, res, next) => {
+  try {
+    const body = req.body || {};
+    const created = await Voucher.create({
+      code: String(body.code || '').trim().toUpperCase(),
+      title: String(body.title || '').trim(),
+      discountType: body.discountType || 'percent',
+      discountValue: Number(body.discountValue || 0),
+      minOrder: Number(body.minOrder || 0),
+      maxDiscount: Number(body.maxDiscount || 50000),
+      quota: Number(body.quota || 100),
+      expiresAt: body.expiresAt ? new Date(body.expiresAt) : new Date(Date.now() + 90 * 86400000),
+      isActive: body.isActive !== undefined ? Boolean(body.isActive) : true,
+    });
+
+    await ActivityLog.create({
+      actorId: req.user._id,
+      actorName: req.user.name,
+      actorRole: req.user.role,
+      action: 'voucher.create',
+      targetType: 'Voucher',
+      targetId: String(created._id),
+      summary: `Membuat voucher ${created.code}`,
+    });
+
+    return res.status(201).json({
+      sukses: true,
+      data: created,
+      pesan: 'Voucher baru berhasil dibuat.',
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+vouchersRouter.put('/:id', requireAuth, requireRole('admin'), async (req, res, next) => {
+  try {
+    if (!mongoose.isValidObjectId(req.params.id)) {
+      return res.status(400).json({ sukses: false, pesan: 'ID voucher tidak valid.' });
+    }
+    const updated = await Voucher.findByIdAndUpdate(req.params.id, req.body, {
+      new: true,
+      runValidators: true,
+    });
+    if (!updated) {
+      return res.status(404).json({ sukses: false, pesan: 'Voucher tidak ditemukan.' });
+    }
+    return res.json({
+      sukses: true,
+      data: updated,
+      pesan: 'Voucher berhasil diperbarui.',
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+vouchersRouter.delete('/:id', requireAuth, requireRole('admin'), async (req, res, next) => {
+  try {
+    if (!mongoose.isValidObjectId(req.params.id)) {
+      return res.status(400).json({ sukses: false, pesan: 'ID voucher tidak valid.' });
+    }
+    const deleted = await Voucher.findByIdAndDelete(req.params.id);
+    if (!deleted) {
+      return res.status(404).json({ sukses: false, pesan: 'Voucher tidak ditemukan.' });
+    }
+    return res.json({
+      sukses: true,
+      data: { _id: deleted._id },
+      pesan: 'Voucher berhasil dihapus.',
+    });
+  } catch (err) {
+    next(err);
+  }
+});

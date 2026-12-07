@@ -14,11 +14,11 @@ export function notFoundHandler(req, res) {
 }
 
 export function errorHandler(err, _req, res, _next) {
-  if (err instanceof AppError) {
-    return res.status(err.statusCode).json({
+  if (err instanceof AppError || (err?.status && err.status >= 400 && err.status < 500)) {
+    return res.status(err.statusCode || err.status).json({
       sukses: false,
       pesan: err.message,
-      ...err.extra,
+      ...(err.extra || {}),
     });
   }
 
