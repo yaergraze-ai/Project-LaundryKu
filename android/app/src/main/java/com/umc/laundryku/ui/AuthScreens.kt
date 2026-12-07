@@ -1,12 +1,18 @@
 package com.umc.laundryku.ui
 
+import android.app.Activity
 import android.content.ClipboardManager
 import android.content.Context
+import android.content.ContextWrapper
 import android.content.Intent
-import android.net.Uri
+import android.provider.Settings
+import android.util.Log
 import androidx.credentials.CredentialManager
 import androidx.credentials.CustomCredential
 import androidx.credentials.GetCredentialRequest
+import androidx.credentials.exceptions.GetCredentialCancellationException
+import androidx.credentials.exceptions.GetCredentialException
+import androidx.credentials.exceptions.NoCredentialException
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -36,7 +42,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.google.android.libraries.identity.googleid.GetGoogleIdOption
+import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import com.umc.laundryku.BuildConfig
 import com.umc.laundryku.R
@@ -46,6 +52,12 @@ import com.umc.laundryku.data.OrderDto
 import com.umc.laundryku.data.ServiceDto
 import com.umc.laundryku.ui.theme.*
 import kotlinx.coroutines.launch
+
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
+}
 
 @Composable
 fun BrandHeader(subtitle: String) {
@@ -113,6 +125,7 @@ fun LoginScreen(
     trackedOrder: OrderDto? = null,
     onLogin: (String, String) -> Unit,
     onGoogleIdToken: (String) -> Unit = {},
+    onGoogleError: (String) -> Unit = {},
     onVerify2Fa: (String) -> Unit = {},
     onCancel2Fa: () -> Unit = {},
     onTrackOrder: (String, (OrderDto?) -> Unit) -> Unit = { _, _ -> },
@@ -125,6 +138,8 @@ fun LoginScreen(
     var identifier by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var twoFaCode by remember { mutableStateOf("") }
+    var googleSigningIn by remember { mutableStateOf(false) }
+    var noGoogleAccountOpen by remember { mutableStateOf(false) }
     var trackOpen by remember { mutableStateOf(false) }
     var trackInput by remember { mutableStateOf("") }
     var calcOpen by remember { mutableStateOf(false) }
@@ -246,48 +261,65 @@ fun LoginScreen(
                         OutlinedButton(
                             onClick = {
                                 val webClientId = BuildConfig.GOOGLE_WEB_CLIENT_ID
-                                if (webClientId.isNotBlank()) {
-                                    scope.launch {
-                                        val nativeResult = runCatching {
-                                            val cm = CredentialManager.create(context)
-                                            val googleOpt = GetGoogleIdOption.Builder()
-                                                .setFilterByAuthorizedAccounts(false)
-                                                .setServerClientId(webClientId)
-                                                .build()
-                                            val req = GetCredentialRequest.Builder()
-                                                .addCredentialOption(googleOpt)
-                                                .build()
-                                            val res = cm.getCredential(context, req)
-                                            val cred = res.credential
-                                            if (cred is CustomCredential && cred.type == GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) {
-                                                GoogleIdTokenCredential.createFrom(cred.data).idToken
-                                            } else null
-                                        }.getOrNull()
-
-                                        if (!nativeResult.isNullOrBlank()) {
-                                            onGoogleIdToken(nativeResult)
+                                if (webClientId.isBlank()) {
+                                    onGoogleError("Konfigurasi Login Google belum tersedia di aplikasi ini.")
+                                    return@OutlinedButton
+                                }
+                                val activity = context.findActivity()
+                                if (activity == null) {
+                                    onGoogleError("Tidak dapat membuka dialog Google di layar ini.")
+                                    return@OutlinedButton
+                                }
+                                googleSigningIn = true
+                                scope.launch {
+                                    try {
+                                        val cm = CredentialManager.create(activity)
+                                        val signInOpt = GetSignInWithGoogleOption.Builder(webClientId).build()
+                                        val req = GetCredentialRequest.Builder()
+                                            .addCredentialOption(signInOpt)
+                                            .build()
+                                        val res = cm.getCredential(activity, req)
+                                        val cred = res.credential
+                                        if (cred is CustomCredential && cred.type == GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) {
+                                            val idToken = GoogleIdTokenCredential.createFrom(cred.data).idToken
+                                            onGoogleIdToken(idToken)
                                         } else {
-                                            // Seamless deep-link fallback (auto returns to app via laundryku://auth-callback)
-                                            runCatching {
-                                                context.startActivity(
-                                                    Intent(Intent.ACTION_VIEW, Uri.parse("https://laundryku-web.vercel.app/masuk?app=android"))
-                                                )
-                                            }
+                                            onGoogleError("Respons akun Google tidak dikenali. Silakan coba lagi.")
                                         }
-                                    }
-                                } else {
-                                    runCatching {
-                                        context.startActivity(
-                                            Intent(Intent.ACTION_VIEW, Uri.parse("https://laundryku-web.vercel.app/masuk?app=android"))
-                                        )
+                                    } catch (_: GetCredentialCancellationException) {
+                                        // User dismissed the native Google Sign-In sheet.
+                                    } catch (e: NoCredentialException) {
+                                        Log.w("LaundryKuGoogleAuth", "NoCredentialException: ${e.message}")
+                                        noGoogleAccountOpen = true
+                                    } catch (e: GetCredentialException) {
+                                        Log.w("LaundryKuGoogleAuth", "GetCredentialException: ${e.type} / ${e.message}")
+                                        val msg = e.message.orEmpty()
+                                        if (msg.contains("28433") || msg.contains("no account", ignoreCase = true)) {
+                                            noGoogleAccountOpen = true
+                                        } else {
+                                            onGoogleError("Gagal masuk dengan Google. Pastikan Layanan Google Play aktif dan koneksi internet stabil.")
+                                        }
+                                    } catch (e: Throwable) {
+                                        Log.w("LaundryKuGoogleAuth", "Google sign-in error: ${e.message}")
+                                        onGoogleError("Masuk dengan Google gagal. Silakan coba lagi.")
+                                    } finally {
+                                        googleSigningIn = false
                                     }
                                 }
                             },
-                            enabled = !isLoading,
+                            enabled = !isLoading && !googleSigningIn,
                             shape = RoundedCornerShape(99.dp),
                             modifier = Modifier.fillMaxWidth().height(46.dp)
                         ) {
-                            Text("Masuk dengan Google", fontWeight = FontWeight.Bold, color = InkPrimary, fontSize = 13.5.sp)
+                            if (googleSigningIn) {
+                                CircularProgressIndicator(modifier = Modifier.size(18.dp), color = ForestTeal, strokeWidth = 2.dp)
+                                Spacer(Modifier.width(8.dp))
+                                Text("Membuka Akun Google...", fontWeight = FontWeight.Bold, color = InkPrimary, fontSize = 13.5.sp)
+                            } else {
+                                Text("G", fontWeight = FontWeight.Black, color = Color(0xFF4285F4), fontSize = 16.sp)
+                                Spacer(Modifier.width(8.dp))
+                                Text("Masuk dengan Google", fontWeight = FontWeight.Bold, color = InkPrimary, fontSize = 13.5.sp)
+                            }
                         }
 
                         TextButton(onClick = onGoRegister, modifier = Modifier.align(Alignment.CenterHorizontally)) {
@@ -312,6 +344,33 @@ fun LoginScreen(
                 }
             }
         }
+    }
+
+    if (noGoogleAccountOpen) {
+        AlertDialog(
+            onDismissRequest = { noGoogleAccountOpen = false },
+            title = { Text("Belum Ada Akun Google di Perangkat", fontWeight = FontWeight.ExtraBold) },
+            text = {
+                Text(
+                    "Untuk masuk dengan Google langsung di dalam aplikasi, tambahkan akun Google di pengaturan Android perangkat ini terlebih dahulu.",
+                    fontSize = 13.5.sp,
+                    color = InkSecondary
+                )
+            },
+            confirmButton = {
+                Button(onClick = {
+                    noGoogleAccountOpen = false
+                    val addIntent = Intent(Settings.ACTION_ADD_ACCOUNT).apply {
+                        putExtra(Settings.EXTRA_ACCOUNT_TYPES, arrayOf("com.google"))
+                    }
+                    runCatching { context.startActivity(addIntent) }
+                        .onFailure {
+                            runCatching { context.startActivity(Intent(Settings.ACTION_SYNC_SETTINGS)) }
+                        }
+                }) { Text("Tambah Akun Google") }
+            },
+            dismissButton = { TextButton(onClick = { noGoogleAccountOpen = false }) { Text("Tutup") } }
+        )
     }
 
     if (trackOpen) {

@@ -117,6 +117,7 @@ fun LaundryKuApp(
                                 trackedOrder = state.trackedOrder,
                                 onLogin = { id, pw -> vm.login(id, pw) { authRoute = "otp" } },
                                 onGoogleIdToken = { idTok -> vm.loginWithGoogleIdToken(idTok) },
+                                onGoogleError = { msg -> vm.reportAuthError(msg) },
                                 onVerify2Fa = { code -> vm.verify2Fa(code) },
                                 onCancel2Fa = { vm.cancel2Fa() },
                                 onTrackOrder = { code, cb -> vm.trackPublicOrder(code, cb) },

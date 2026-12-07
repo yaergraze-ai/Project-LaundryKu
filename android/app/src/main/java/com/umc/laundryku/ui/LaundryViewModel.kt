@@ -98,6 +98,10 @@ class LaundryViewModel(application: Application) : AndroidViewModel(application)
         _state.update { it.copy(message = null, isError = false) }
     }
 
+    fun reportAuthError(msg: String) {
+        showNotice(msg, true)
+    }
+
     private fun showNotice(msg: String, error: Boolean = false) {
         _state.update { it.copy(message = msg, isError = error) }
     }
