@@ -1,12 +1,16 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Plus, Tag, MapPin, ChevronRight, CreditCard, Package } from 'lucide-react';
+import { motion } from 'framer-motion';
+import { Plus, Tag, MapPin, ChevronRight, CreditCard, Package, ShieldAlert } from 'lucide-react';
 import {
   PageTransition,
+  AnimatedCard,
+  SwipeCarousel,
   SpringButton,
   OrderStatusBadge,
   PaymentStatusBadge,
   EmptyState,
+  SPRING_SNAPPY,
 } from '../../components/MotionPrimitives.jsx';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { api } from '../../lib/api.js';
@@ -23,7 +27,7 @@ export function MemberDashboard() {
     refreshUser();
     Promise.all([
       api.get('/api/orders').then((r) => setOrders(r.data || [])),
-      api.get('/api/services').then((r) => setServices((r.data || []).slice(0, 4))),
+      api.get('/api/services').then((r) => setServices(r.data || [])),
       api.get('/api/vouchers').then((r) => setVouchers((r.data || []).slice(0, 2))),
     ])
       .catch(() => {})
@@ -39,7 +43,7 @@ export function MemberDashboard() {
   return (
     <PageTransition>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 22 }}>
-        {/* iOS Large Title Header (FigCraft Page 03) */}
+        {/* iOS Large Title Header */}
         <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'flex-end', gap: 12 }}>
           <div>
             <div style={{ fontSize: 13.5, fontWeight: 600, color: 'var(--ink-muted)' }}>
@@ -54,40 +58,46 @@ export function MemberDashboard() {
           </Link>
         </div>
 
-        {/* Full-Width Forest Teal LIVE Activity Hero Card (FigCraft Page 03) */}
+        {/* Full-Width Forest Teal LIVE Activity Hero Card */}
         {featured ? (
-          <Link to={`/member/pesanan/${featured._id}`} className="wallet-pass wallet-pass-qris" style={{ display: 'block' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-              <span style={{ padding: '4px 10px', borderRadius: 99, background: 'rgba(255,255,255,0.18)', fontSize: 11, fontWeight: 800, letterSpacing: '0.06em', textTransform: 'uppercase' }}>
-                LIVE · {ORDER_STATUS_META[featured.status]?.label || featured.status}
-              </span>
-              <span className="tabular" style={{ fontSize: 13.5, fontWeight: 700, opacity: 0.92 }}>
-                {formatRupiah(featured.grandTotal || featured.totalAmount)}
-              </span>
-            </div>
-
-            <div style={{ fontSize: 'clamp(19px, 2.4vw, 23px)', fontWeight: 800, marginTop: 12 }}>
-              {featured.items.map((i) => `${i.serviceName} · ${i.qty} ${i.unit}`).join(', ')}
-            </div>
-            <div style={{ fontSize: 13, opacity: 0.84, marginTop: 3 }}>
-              {featured.ticketCode} · {featured.paymentStatus === 'lunas' ? 'Lunas Terverifikasi' : 'Menunggu Pembayaran'}
-            </div>
-
-            {/* 4-Stage Apple Live Activity Track */}
-            <div style={{ marginTop: 18 }}>
-              <div style={{ position: 'relative', height: 6, borderRadius: 99, background: 'rgba(255,255,255,0.22)' }}>
-                <div style={{ width: `${stagePct}%`, height: '100%', borderRadius: 99, background: '#8CF0DA' }} />
+          <motion.div whileHover={{ y: -3 }} transition={SPRING_SNAPPY}>
+            <Link to={`/member/pesanan/${featured._id}`} className="wallet-pass wallet-pass-qris" style={{ display: 'block' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                <span style={{ padding: '4px 10px', borderRadius: 99, background: 'rgba(255,255,255,0.18)', fontSize: 11, fontWeight: 800, letterSpacing: '0.06em', textTransform: 'uppercase' }}>
+                  LIVE · {ORDER_STATUS_META[featured.status]?.label || featured.status}
+                </span>
+                <span className="tabular" style={{ fontSize: 13.5, fontWeight: 700, opacity: 0.92 }}>
+                  {formatRupiah(featured.grandTotal || featured.totalAmount)}
+                </span>
               </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11.5, opacity: 0.85, marginTop: 7, fontWeight: 600 }}>
-                <span>Jemput</span>
-                <span>Cuci</span>
-                <span>Setrika</span>
-                <span>Antar</span>
+
+              <div style={{ fontSize: 'clamp(19px, 2.4vw, 23px)', fontWeight: 800, marginTop: 12 }}>
+                {featured.items.map((i) => `${i.serviceName} · ${i.qty} ${i.unit}`).join(', ')}
               </div>
-            </div>
-          </Link>
+              <div style={{ fontSize: 13, opacity: 0.84, marginTop: 3 }}>
+                {featured.ticketCode} · {featured.paymentStatus === 'lunas' ? 'Lunas Terverifikasi' : 'Menunggu Pembayaran'}
+              </div>
+
+              <div style={{ marginTop: 18 }}>
+                <div style={{ position: 'relative', height: 6, borderRadius: 99, background: 'rgba(255,255,255,0.22)', overflow: 'hidden' }}>
+                  <motion.div
+                    initial={{ width: 0 }}
+                    animate={{ width: `${stagePct}%` }}
+                    transition={{ duration: 0.8, ease: [0.22, 1, 0.36, 1] }}
+                    style={{ height: '100%', borderRadius: 99, background: '#8CF0DA' }}
+                  />
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11.5, opacity: 0.85, marginTop: 7, fontWeight: 600 }}>
+                  <span>Jemput</span>
+                  <span>Cuci</span>
+                  <span>Setrika</span>
+                  <span>Antar</span>
+                </div>
+              </div>
+            </Link>
+          </motion.div>
         ) : (
-          <div className="wallet-pass wallet-pass-qris" style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 16 }}>
+          <AnimatedCard className="wallet-pass wallet-pass-qris" style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 16 }}>
             <div>
               <span style={{ fontSize: 11, fontWeight: 800, letterSpacing: '0.08em', opacity: 0.84 }}>LAUNDRYKU REWARDS · {user?.tier || 'BRONZE'}</span>
               <div className="tabular" style={{ fontSize: 30, fontWeight: 800, marginTop: 4 }}>{user?.points || 0} Poin</div>
@@ -98,39 +108,35 @@ export function MemberDashboard() {
                 <Plus size={16} /> Pesan Sekarang
               </SpringButton>
             </Link>
-          </div>
+          </AnimatedCard>
         )}
 
-        {/* Layanan Populer — Photo Overlay Cards with Circular + Quick-Add (FigCraft Page 03) */}
-        <div>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-            <h2 style={{ margin: 0, fontSize: 18, fontWeight: 800 }}>Layanan Populer</h2>
+        {/* Layanan Populer — Smooth Swipeable Photo Overlay Cards with Circular + Quick-Add */}
+        <SwipeCarousel
+          subtitle="GESER UNTUK PILIH CEPAT"
+          title="Layanan Populer"
+          itemMinWidth={232}
+          action={
             <Link to="/member/pesan" style={{ fontSize: 13.5, fontWeight: 700, color: 'var(--brand-primary)' }}>
               Semua
             </Link>
-          </div>
-
-          <div
-            style={{
-              display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 210px), 1fr))',
-              gap: 14,
-            }}
-          >
-            {services.map((svc) => (
-              <Link
-                key={svc._id}
-                to={`/member/pesan?serviceId=${svc._id}`}
-                style={{
-                  position: 'relative',
-                  borderRadius: 22,
-                  overflow: 'hidden',
-                  height: 204,
-                  boxShadow: 'var(--shadow-card)',
-                  display: 'block',
-                  background: '#DDD8CE',
-                }}
-              >
+          }
+        >
+          {services.map((svc, idx) => (
+            <AnimatedCard
+              key={svc._id}
+              delay={Math.min(idx * 0.04, 0.2)}
+              className="card-glow"
+              style={{
+                position: 'relative',
+                borderRadius: 22,
+                overflow: 'hidden',
+                height: 208,
+                boxShadow: 'var(--shadow-card)',
+                background: '#DDD8CE',
+              }}
+            >
+              <Link to={`/member/pesan?serviceId=${svc._id}`} style={{ display: 'block', width: '100%', height: '100%' }}>
                 <img
                   src={`/images/${svc.imageKey || 'service-express-shirt.jpg'}`}
                   alt={svc.name}
@@ -140,7 +146,7 @@ export function MemberDashboard() {
                   style={{
                     position: 'absolute',
                     inset: 0,
-                    background: 'linear-gradient(180deg, rgba(17,24,28,0.06) 24%, rgba(17,24,28,0.84) 100%)',
+                    background: 'linear-gradient(180deg, rgba(17,24,28,0.06) 24%, rgba(17,24,28,0.86) 100%)',
                     padding: 14,
                     display: 'flex',
                     flexDirection: 'column',
@@ -151,11 +157,13 @@ export function MemberDashboard() {
                   <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: 8 }}>
                     <div style={{ minWidth: 0 }}>
                       <div style={{ color: '#fff', fontWeight: 800, fontSize: 15, lineHeight: 1.2 }}>{svc.name}</div>
-                      <div className="tabular" style={{ color: 'rgba(255,255,255,0.88)', fontSize: 12.5, fontWeight: 600, marginTop: 2 }}>
+                      <div className="tabular" style={{ color: 'rgba(255,255,255,0.9)', fontSize: 12.5, fontWeight: 600, marginTop: 2 }}>
                         {formatRupiah(svc.price)}/{svc.unit}
                       </div>
                     </div>
-                    <div
+                    <motion.div
+                      whileHover={{ scale: 1.12, rotate: 90 }}
+                      transition={SPRING_SNAPPY}
                       style={{
                         width: 34,
                         height: 34,
@@ -170,18 +178,18 @@ export function MemberDashboard() {
                       }}
                     >
                       <Plus size={18} strokeWidth={2.6} />
-                    </div>
+                    </motion.div>
                   </div>
                 </div>
               </Link>
-            ))}
-          </div>
-        </div>
+            </AnimatedCard>
+          ))}
+        </SwipeCarousel>
 
-        {/* Grouped iOS Inset List: PROMO & ALAMAT (FigCraft Page 03) */}
+        {/* Grouped iOS Inset List: PROMO, ALAMAT & GARANSI */}
         <div>
           <div style={{ fontSize: 11.5, fontWeight: 800, letterSpacing: '0.07em', textTransform: 'uppercase', color: 'var(--ink-muted)', marginBottom: 10 }}>
-            PROMO & ALAMAT
+            PROMO, ALAMAT & GARANSI
           </div>
           <div className="ios-grouped-list">
             {vouchers[0] && (
@@ -206,8 +214,20 @@ export function MemberDashboard() {
                 <div style={{ minWidth: 0 }}>
                   <div style={{ fontWeight: 700, fontSize: 14 }}>{defaultAddr ? `${defaultAddr.label} · ${defaultAddr.recipientName}` : 'Tambah Alamat Penjemputan'}</div>
                   <div style={{ fontSize: 12.5, color: 'var(--ink-muted)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                    {defaultAddr ? defaultAddr.fullAddress : 'Simpan rumah atau kos agar pesan lebih cepat'}
+                    {defaultAddr ? defaultAddr.fullAddress : 'Simpan titik peta rumah atau kos agar pesan lebih cepat'}
                   </div>
+                </div>
+              </div>
+              <ChevronRight size={17} color="var(--ink-muted)" />
+            </Link>
+            <Link to="/member/komplain" className="ios-grouped-row">
+              <div style={{ display: 'flex', alignItems: 'center', gap: 12, minWidth: 0 }}>
+                <div style={{ width: 38, height: 38, borderRadius: 12, background: '#FFF4E5', color: '#B4690E', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                  <ShieldAlert size={18} />
+                </div>
+                <div style={{ minWidth: 0 }}>
+                  <div style={{ fontWeight: 700, fontSize: 14 }}>Komplain & Garansi Cuci Ulang</div>
+                  <div style={{ fontSize: 12.5, color: 'var(--ink-muted)' }}>Laporkan kendala pakaian & pantau tindak lanjut outlet</div>
                 </div>
               </div>
               <ChevronRight size={17} color="var(--ink-muted)" />
@@ -233,8 +253,13 @@ export function MemberDashboard() {
             />
           ) : (
             <div className="grid-2">
-              {orders.slice(0, 4).map((o) => (
-                <div key={o._id} className="surface-card-sm" style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 10 }}>
+              {orders.slice(0, 4).map((o, idx) => (
+                <AnimatedCard
+                  key={o._id}
+                  delay={idx * 0.04}
+                  className="surface-card-sm card-glow"
+                  style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 10 }}
+                >
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
                     <span style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--ink-muted)' }}>{o.ticketCode}</span>
                     <OrderStatusBadge status={o.status} />
@@ -259,7 +284,7 @@ export function MemberDashboard() {
                       </Link>
                     )}
                   </div>
-                </div>
+                </AnimatedCard>
               ))}
             </div>
           )}

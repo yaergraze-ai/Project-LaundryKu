@@ -59,9 +59,10 @@ export function MemberLayout() {
 
   const desktopLinks = [
     { to: '/member', label: 'Beranda', end: true },
-    { to: '/member/pesan', label: 'Pesan Laundry' },
-    { to: '/member/pesanan', label: 'Pesanan Saya' },
-    { to: '/member/alamat', label: 'Buku Alamat' },
+    { to: '/member/pesan', label: 'Pesan' },
+    { to: '/member/pesanan', label: 'Pesanan' },
+    { to: '/member/alamat', label: 'Alamat' },
+    { to: '/member/komplain', label: 'Garansi' },
     { to: '/member/chat', label: 'Chat' },
     { to: '/member/profil', label: 'Profil' },
   ];
@@ -255,7 +256,7 @@ export function MemberLayout() {
           <NavLink
             to="/member/profil"
             className={({ isActive }) =>
-              `dock-item ${isActive || location.pathname.startsWith('/member/alamat') ? 'active' : ''}`
+              `dock-item ${isActive || location.pathname.startsWith('/member/alamat') || location.pathname.startsWith('/member/komplain') ? 'active' : ''}`
             }
           >
             <User size={19} />

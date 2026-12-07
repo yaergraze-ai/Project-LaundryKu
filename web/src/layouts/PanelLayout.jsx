@@ -11,6 +11,9 @@ import {
   MessageCircle,
   Star,
   Shield,
+  Boxes,
+  Wallet,
+  ShieldAlert,
   Menu,
   X,
   LogOut,
@@ -40,28 +43,33 @@ export function PanelLayout() {
           ? [{ to: '/panel/kurir', label: 'Tugas Kurir', icon: Truck }]
           : []),
         ...(role === 'admin' || role === 'staf'
-          ? [{ to: '/panel/chat', label: 'Chat Pelanggan', icon: MessageCircle }]
+          ? [
+              { to: '/panel/chat', label: 'Chat Pelanggan', icon: MessageCircle },
+              { to: '/panel/komplain', label: 'Komplain & Garansi', icon: ShieldAlert },
+            ]
           : []),
       ],
     },
     ...(role === 'admin' || role === 'staf'
       ? [
           {
-            label: 'KATALOG & PROMO',
+            label: 'KATALOG, STOK & KEUANGAN',
             items: [
               { to: '/panel/layanan', label: 'Layanan & Harga', icon: Sparkles },
+              { to: '/panel/stok', label: 'Stok Bahan Baku', icon: Boxes },
+              { to: '/panel/keuangan', label: 'Keuangan & Laba', icon: Wallet },
               ...(role === 'admin' ? [{ to: '/panel/voucher', label: 'Voucher Promo', icon: Ticket }] : []),
             ],
           },
         ]
       : []),
-    ...(role === 'admin'
+    ...(role === 'admin' || role === 'staf'
       ? [
           {
             label: 'MANAJEMEN',
             items: [
-              { to: '/panel/pengguna', label: 'Akun & Peran', icon: Users },
-              { to: '/panel/ulasan', label: 'Ulasan Pelanggan', icon: Star },
+              ...(role === 'admin' ? [{ to: '/panel/pengguna', label: 'Akun & Peran', icon: Users }] : []),
+              { to: '/panel/ulasan', label: 'Ulasan & Balasan', icon: Star },
               { to: '/panel/aktivitas', label: 'Log Aktivitas', icon: Shield },
             ],
           },

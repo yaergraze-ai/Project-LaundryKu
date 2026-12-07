@@ -13,6 +13,9 @@ import { usersRouter } from './routes/users.js';
 import { notificationsRouter } from './routes/notifications.js';
 import { reviewsRouter } from './routes/reviews.js';
 import { chatRouter } from './routes/chat.js';
+import { inventoryRouter } from './routes/inventory.js';
+import { expensesRouter } from './routes/expenses.js';
+import { complaintsRouter } from './routes/complaints.js';
 
 export function createApp(routers = null) {
   const app = express();
@@ -65,6 +68,9 @@ export function createApp(routers = null) {
     notifications: notificationsRouter,
     reviews: reviewsRouter,
     chat: chatRouter,
+    inventory: inventoryRouter,
+    expenses: expensesRouter,
+    complaints: complaintsRouter,
   };
 
   if (resolved.auth) app.use('/api/auth', resolved.auth);
@@ -85,6 +91,9 @@ export function createApp(routers = null) {
   if (resolved.notifications) app.use('/api/notifications', resolved.notifications);
   if (resolved.reviews) app.use('/api/reviews', resolved.reviews);
   if (resolved.chat) app.use('/api/chat', resolved.chat);
+  if (resolved.inventory) app.use('/api/inventory', resolved.inventory);
+  if (resolved.expenses) app.use('/api/expenses', resolved.expenses);
+  if (resolved.complaints) app.use('/api/complaints', resolved.complaints);
 
   app.use(notFoundHandler);
   app.use(errorHandler);

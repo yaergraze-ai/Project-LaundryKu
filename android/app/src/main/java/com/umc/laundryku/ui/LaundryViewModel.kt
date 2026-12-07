@@ -24,7 +24,20 @@ data class UiState(
     val orders: List<OrderDto> = emptyList(),
     val selectedOrder: OrderDto? = null,
     val stats: DashboardStatsDto? = null,
-    val chatMessages: List<ChatMessageDto> = emptyList()
+    val chatMessages: List<ChatMessageDto> = emptyList(),
+    val chatThreads: List<ChatThreadDto> = emptyList(),
+    val activeThreadKey: String? = null,
+    val outletChatMessages: List<ChatMessageDto> = emptyList(),
+    val notifications: List<NotificationDto> = emptyList(),
+    val unreadNotifications: Int = 0,
+    val complaints: List<ComplaintDto> = emptyList(),
+    val inventory: List<InventoryItemDto> = emptyList(),
+    val lowStockCount: Int = 0,
+    val expenses: List<ExpenseDto> = emptyList(),
+    val financeSummary: FinanceSummaryDto = FinanceSummaryDto(),
+    val reviews: List<ReviewDto> = emptyList(),
+    val managedUsers: List<UserDto> = emptyList(),
+    val activityLogs: List<ActivityLogDto> = emptyList()
 )
 
 class LaundryViewModel(application: Application) : AndroidViewModel(application) {
@@ -71,6 +84,7 @@ class LaundryViewModel(application: Application) : AndroidViewModel(application)
         return dataObj.get("email")?.takeIf { !it.isJsonNull }?.asString
     }
 
+    /* ================= AUTH ================= */
     fun login(identifier: String, password: String, onNeedOtp: (String) -> Unit) {
         viewModelScope.launch {
             _state.value = _state.value.copy(isLoading = true)
@@ -158,11 +172,115 @@ class LaundryViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
+    fun forgotPassword(email: String, onSent: () -> Unit) {
+        viewModelScope.launch {
+            _state.value = _state.value.copy(isLoading = true)
+            runCatching { api.forgotPassword(ForgotPasswordRequest(email.trim())) }
+                .onSuccess { resp ->
+                    _state.value = _state.value.copy(isLoading = false)
+                    if (resp.isSuccessful) {
+                        showNotice(resp.body()?.pesan ?: "Kode reset telah dikirim ke email Anda.")
+                        onSent()
+                    } else {
+                        showNotice(parseError(resp)?.pesan ?: "Gagal mengirim kode reset.", true)
+                    }
+                }
+                .onFailure {
+                    _state.value = _state.value.copy(isLoading = false)
+                    showNotice("Koneksi gagal.", true)
+                }
+        }
+    }
+
+    fun resetPassword(email: String, code: String, newPassword: String, onDone: () -> Unit) {
+        viewModelScope.launch {
+            _state.value = _state.value.copy(isLoading = true)
+            runCatching { api.resetPassword(ResetPasswordRequest(email.trim(), code.trim(), newPassword)) }
+                .onSuccess { resp ->
+                    _state.value = _state.value.copy(isLoading = false)
+                    if (resp.isSuccessful) {
+                        showNotice(resp.body()?.pesan ?: "Kata sandi berhasil diperbarui! Silakan masuk.")
+                        onDone()
+                    } else {
+                        showNotice(parseError(resp)?.pesan ?: "Kode reset tidak valid.", true)
+                    }
+                }
+                .onFailure {
+                    _state.value = _state.value.copy(isLoading = false)
+                    showNotice("Koneksi gagal.", true)
+                }
+        }
+    }
+
+    fun updateProfile(name: String, phone: String, currentPw: String?, newPw: String?, onDone: () -> Unit) {
+        viewModelScope.launch {
+            runCatching {
+                api.updateProfile(
+                    UpdateProfileRequest(
+                        name = name.trim(),
+                        phone = phone.trim(),
+                        currentPassword = currentPw?.takeIf { it.isNotBlank() },
+                        newPassword = newPw?.takeIf { it.isNotBlank() }
+                    )
+                )
+            }.onSuccess { resp ->
+                if (resp.isSuccessful) {
+                    showNotice("Profil berhasil diperbarui!")
+                    refreshAll()
+                    onDone()
+                } else {
+                    showNotice(parseError(resp)?.pesan ?: "Gagal memperbarui profil.", true)
+                }
+            }.onFailure { showNotice("Koneksi gagal saat memperbarui profil.", true) }
+        }
+    }
+
+    fun addAddress(payload: AddressPayload, onDone: () -> Unit) {
+        viewModelScope.launch {
+            runCatching { api.addAddress(payload) }
+                .onSuccess { resp ->
+                    if (resp.isSuccessful) {
+                        showNotice("Alamat baru disimpan!")
+                        refreshAll()
+                        onDone()
+                    } else showNotice(parseError(resp)?.pesan ?: "Gagal menambah alamat.", true)
+                }
+                .onFailure { showNotice("Koneksi gagal.", true) }
+        }
+    }
+
+    fun setDefaultAddress(addressId: String) {
+        viewModelScope.launch {
+            runCatching { api.setDefaultAddress(addressId, UpdateAddressDefaultRequest(true)) }
+                .onSuccess { resp ->
+                    if (resp.isSuccessful) {
+                        showNotice("Alamat utama diperbarui.")
+                        refreshAll()
+                    } else showNotice(parseError(resp)?.pesan ?: "Gagal mengubah alamat utama.", true)
+                }
+                .onFailure { showNotice("Koneksi gagal.", true) }
+        }
+    }
+
+    fun deleteAddress(addressId: String) {
+        viewModelScope.launch {
+            runCatching { api.deleteAddress(addressId) }
+                .onSuccess { resp ->
+                    if (resp.isSuccessful) {
+                        showNotice("Alamat dihapus.")
+                        refreshAll()
+                    } else showNotice(parseError(resp)?.pesan ?: "Gagal menghapus alamat.", true)
+                }
+                .onFailure { showNotice("Koneksi gagal.", true) }
+        }
+    }
+
     fun logout() {
         session.clear()
         _state.value = UiState()
     }
 
+    /* ================= SYNC ALL ================= */
     fun refreshAll() {
         viewModelScope.launch {
             runCatching { api.me() }.onSuccess { r ->
@@ -177,10 +295,13 @@ class LaundryViewModel(application: Application) : AndroidViewModel(application)
                     _state.value = _state.value.copy(user = u)
                 }
             }
+
             val role = _state.value.user?.role ?: "member"
-            runCatching { api.getServices(if (role == "admin" || role == "staf") "true" else null) }
+            val isOutlet = role == "admin" || role == "staf"
+
+            runCatching { api.getServices(if (isOutlet) "true" else null) }
                 .onSuccess { r -> r.body()?.data?.let { _state.value = _state.value.copy(services = it) } }
-            runCatching { api.getVouchers() }
+            runCatching { api.getVouchers(if (isOutlet) "true" else null) }
                 .onSuccess { r -> r.body()?.data?.let { _state.value = _state.value.copy(vouchers = it) } }
             runCatching { api.getPaymentChannels() }
                 .onSuccess { r ->
@@ -190,17 +311,53 @@ class LaundryViewModel(application: Application) : AndroidViewModel(application)
                 }
             runCatching { api.getOrders() }
                 .onSuccess { r -> r.body()?.data?.let { _state.value = _state.value.copy(orders = it) } }
-
-            if (role == "admin" || role == "staf" || role == "kurir") {
-                runCatching { api.getDashboardStats() }
-                    .onSuccess { r -> r.body()?.data?.let { _state.value = _state.value.copy(stats = it) } }
+            runCatching { api.getNotifications() }
+                .onSuccess { r ->
+                    val body = r.body()
+                    if (body?.data != null) {
+                        _state.value = _state.value.copy(
+                            notifications = body.data,
+                            unreadNotifications = body.unreadCount ?: body.data.count { !it.isRead }
+                        )
+                    }
+                }
+            if (role == "member" || isOutlet) {
+                runCatching { api.getComplaints() }
+                    .onSuccess { r -> r.body()?.data?.let { _state.value = _state.value.copy(complaints = it) } }
             }
             if (role == "member") {
                 loadChat()
             }
+            if (isOutlet || role == "kurir") {
+                runCatching { api.getDashboardStats() }
+                    .onSuccess { r -> r.body()?.data?.let { _state.value = _state.value.copy(stats = it) } }
+            }
+            if (isOutlet) {
+                loadInventory()
+                loadExpenses()
+                loadReviews()
+                loadActivityLogs()
+                loadOutletChatThreads()
+                if (role == "admin") {
+                    loadManagedUsers()
+                }
+            }
         }
     }
 
+    fun markAllNotificationsRead() {
+        viewModelScope.launch {
+            runCatching { api.markAllNotificationsRead() }
+                .onSuccess {
+                    _state.value = _state.value.copy(
+                        unreadNotifications = 0,
+                        notifications = _state.value.notifications.map { it.copy(isRead = true) }
+                    )
+                }
+        }
+    }
+
+    /* ================= ORDERS & PAYMENTS ================= */
     fun loadOrderDetail(orderId: String) {
         _state.value = _state.value.copy(selectedOrder = null)
         viewModelScope.launch {
@@ -232,11 +389,7 @@ class LaundryViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
-    fun createOrderAndPay(
-        req: CreateOrderRequest,
-        channel: String,
-        onCreated: (OrderDto) -> Unit
-    ) {
+    fun createOrderAndPay(req: CreateOrderRequest, channel: String, onCreated: (OrderDto) -> Unit) {
         viewModelScope.launch {
             _state.value = _state.value.copy(isLoading = true)
             runCatching { api.createOrder(req) }
@@ -263,6 +416,30 @@ class LaundryViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
+    fun createWalkInOrder(customerName: String, customerPhone: String, serviceId: String, qty: Double, notes: String, onDone: () -> Unit) {
+        viewModelScope.launch {
+            runCatching {
+                api.createOrder(
+                    CreateOrderRequest(
+                        items = listOf(CreateOrderItemInput(serviceId, qty)),
+                        pickupType = "dropoff",
+                        deliveryType = "self_pickup",
+                        notes = notes,
+                        isWalkIn = true,
+                        customerName = customerName.trim(),
+                        customerPhone = customerPhone.trim()
+                    )
+                )
+            }.onSuccess { resp ->
+                if (resp.isSuccessful) {
+                    showNotice("Walk-in ${resp.body()?.data?.ticketCode ?: ""} berhasil dicatat!")
+                    refreshAll()
+                    onDone()
+                } else showNotice(parseError(resp)?.pesan ?: "Gagal mencatat Walk-in.", true)
+            }.onFailure { showNotice("Koneksi gagal.", true) }
+        }
+    }
+
     fun chargeExistingOrder(orderId: String, channel: String) {
         viewModelScope.launch {
             _state.value = _state.value.copy(isLoading = true)
@@ -273,9 +450,7 @@ class LaundryViewModel(application: Application) : AndroidViewModel(application)
                         _state.value = _state.value.copy(selectedOrder = resp.body()!!.data)
                         showNotice(resp.body()?.pesan ?: "Metode pembayaran diperbarui.")
                         refreshAll()
-                    } else {
-                        showNotice(parseError(resp)?.pesan ?: "Gagal membuat tagihan.", true)
-                    }
+                    } else showNotice(parseError(resp)?.pesan ?: "Gagal membuat tagihan.", true)
                 }
                 .onFailure {
                     _state.value = _state.value.copy(isLoading = false)
@@ -294,9 +469,7 @@ class LaundryViewModel(application: Application) : AndroidViewModel(application)
                         _state.value = _state.value.copy(selectedOrder = resp.body()!!.data)
                         showNotice(resp.body()?.pesan ?: "Status pembayaran diperbarui.")
                         refreshAll()
-                    } else {
-                        showNotice(parseError(resp)?.pesan ?: "Gagal menyinkronkan status pembayaran.", true)
-                    }
+                    } else showNotice(parseError(resp)?.pesan ?: "Gagal menyinkronkan status.", true)
                 }
                 .onFailure {
                     _state.value = _state.value.copy(isLoading = false)
@@ -312,9 +485,7 @@ class LaundryViewModel(application: Application) : AndroidViewModel(application)
                     if (resp.isSuccessful) {
                         showNotice(resp.body()?.pesan ?: "Status diperbarui.")
                         refreshAll()
-                    } else {
-                        showNotice(parseError(resp)?.pesan ?: "Gagal mengubah status.", true)
-                    }
+                    } else showNotice(parseError(resp)?.pesan ?: "Gagal mengubah status.", true)
                 }
                 .onFailure { showNotice("Koneksi gagal.", true) }
         }
@@ -327,11 +498,9 @@ class LaundryViewModel(application: Application) : AndroidViewModel(application)
                     if (resp.isSuccessful) {
                         showNotice(resp.body()?.pesan ?: "Tunai/COD dikonfirmasi lunas!")
                         refreshAll()
-                    } else {
-                        showNotice(parseError(resp)?.pesan ?: "Gagal konfirmasi tunai.", true)
-                    }
+                    } else showNotice(parseError(resp)?.pesan ?: "Gagal konfirmasi tunai.", true)
                 }
-                .onFailure { showNotice("Koneksi gagal saat konfirmasi tunai.", true) }
+                .onFailure { showNotice("Koneksi gagal.", true) }
         }
     }
 
@@ -343,29 +512,24 @@ class LaundryViewModel(application: Application) : AndroidViewModel(application)
                         showNotice("Pesanan berhasil dihapus.")
                         refreshAll()
                         onDeleted()
-                    } else {
-                        showNotice(parseError(resp)?.pesan ?: "Gagal menghapus pesanan.", true)
-                    }
+                    } else showNotice(parseError(resp)?.pesan ?: "Gagal menghapus pesanan.", true)
                 }
-                .onFailure { showNotice("Koneksi gagal saat menghapus pesanan.", true) }
+                .onFailure { showNotice("Koneksi gagal.", true) }
         }
     }
 
+    /* ================= SERVICES & VOUCHERS ================= */
     fun saveService(editingId: String?, payload: ServicePayload, onSaved: () -> Unit) {
         viewModelScope.launch {
             runCatching {
                 if (editingId == null) api.createService(payload) else api.updateService(editingId, payload)
-            }
-                .onSuccess { resp ->
-                    if (resp.isSuccessful) {
-                        showNotice(if (editingId == null) "Layanan ditambahkan & sinkron ke Web!" else "Layanan diperbarui!")
-                        refreshAll()
-                        onSaved()
-                    } else {
-                        showNotice(parseError(resp)?.pesan ?: "Gagal menyimpan layanan.", true)
-                    }
-                }
-                .onFailure { showNotice("Koneksi gagal saat menyimpan layanan.", true) }
+            }.onSuccess { resp ->
+                if (resp.isSuccessful) {
+                    showNotice(if (editingId == null) "Layanan ditambahkan & sinkron ke Web!" else "Layanan diperbarui!")
+                    refreshAll()
+                    onSaved()
+                } else showNotice(parseError(resp)?.pesan ?: "Gagal menyimpan layanan.", true)
+            }.onFailure { showNotice("Koneksi gagal.", true) }
         }
     }
 
@@ -376,11 +540,44 @@ class LaundryViewModel(application: Application) : AndroidViewModel(application)
                     if (resp.isSuccessful) {
                         showNotice("Layanan dihapus & tersinkron ke Web!")
                         refreshAll()
-                    } else {
-                        showNotice(parseError(resp)?.pesan ?: "Gagal menghapus layanan.", true)
-                    }
+                    } else showNotice(parseError(resp)?.pesan ?: "Gagal menghapus layanan.", true)
                 }
-                .onFailure { showNotice("Koneksi gagal saat menghapus layanan.", true) }
+                .onFailure { showNotice("Koneksi gagal.", true) }
+        }
+    }
+
+    fun createVoucher(payload: VoucherPayload, onDone: () -> Unit) {
+        viewModelScope.launch {
+            runCatching { api.createVoucher(payload) }
+                .onSuccess { resp ->
+                    if (resp.isSuccessful) {
+                        showNotice("Voucher ${payload.code} dibuat!")
+                        refreshAll()
+                        onDone()
+                    } else showNotice(parseError(resp)?.pesan ?: "Gagal membuat voucher.", true)
+                }
+                .onFailure { showNotice("Koneksi gagal.", true) }
+        }
+    }
+
+    fun deleteVoucher(id: String) {
+        viewModelScope.launch {
+            runCatching { api.deleteVoucher(id) }
+                .onSuccess { resp ->
+                    if (resp.isSuccessful) {
+                        showNotice("Voucher dihapus.")
+                        refreshAll()
+                    } else showNotice(parseError(resp)?.pesan ?: "Gagal menghapus voucher.", true)
+                }
+                .onFailure { showNotice("Koneksi gagal.", true) }
+        }
+    }
+
+    /* ================= REVIEWS ================= */
+    fun loadReviews() {
+        viewModelScope.launch {
+            runCatching { api.getReviews() }
+                .onSuccess { r -> r.body()?.data?.let { _state.value = _state.value.copy(reviews = it) } }
         }
     }
 
@@ -392,14 +589,211 @@ class LaundryViewModel(application: Application) : AndroidViewModel(application)
                         showNotice("Terima kasih atas ulasan bintang $rating Anda!")
                         loadOrderDetail(orderId)
                         refreshAll()
-                    } else {
-                        showNotice(parseError(resp)?.pesan ?: "Gagal mengirim ulasan.", true)
-                    }
+                    } else showNotice(parseError(resp)?.pesan ?: "Gagal mengirim ulasan.", true)
                 }
-                .onFailure { showNotice("Koneksi gagal saat mengirim ulasan.", true) }
+                .onFailure { showNotice("Koneksi gagal.", true) }
         }
     }
 
+    fun replyReview(reviewId: String, adminReply: String, onDone: () -> Unit) {
+        viewModelScope.launch {
+            runCatching { api.replyReview(reviewId, ReplyReviewRequest(adminReply.trim())) }
+                .onSuccess { resp ->
+                    if (resp.isSuccessful) {
+                        showNotice("Balasan ulasan disimpan!")
+                        loadReviews()
+                        onDone()
+                    } else showNotice(parseError(resp)?.pesan ?: "Gagal membalas ulasan.", true)
+                }
+                .onFailure { showNotice("Koneksi gagal.", true) }
+        }
+    }
+
+    fun deleteReview(reviewId: String) {
+        viewModelScope.launch {
+            runCatching { api.deleteReview(reviewId) }
+                .onSuccess { resp ->
+                    if (resp.isSuccessful) {
+                        showNotice("Ulasan dihapus.")
+                        loadReviews()
+                    } else showNotice(parseError(resp)?.pesan ?: "Gagal menghapus ulasan.", true)
+                }
+                .onFailure { showNotice("Koneksi gagal.", true) }
+        }
+    }
+
+    /* ================= COMPLAINTS & WARRANTY ================= */
+    fun createComplaint(orderId: String?, ticketCode: String, subject: String, description: String, onDone: () -> Unit) {
+        viewModelScope.launch {
+            runCatching {
+                api.createComplaint(ComplaintPayload(orderId, ticketCode, subject.trim(), description.trim()))
+            }.onSuccess { resp ->
+                if (resp.isSuccessful) {
+                    showNotice(resp.body()?.pesan ?: "Tiket komplain & garansi terkirim!")
+                    refreshAll()
+                    onDone()
+                } else showNotice(parseError(resp)?.pesan ?: "Gagal mengirim komplain.", true)
+            }.onFailure { showNotice("Koneksi gagal.", true) }
+        }
+    }
+
+    fun resolveComplaint(id: String, status: String, resolution: String, onDone: () -> Unit) {
+        viewModelScope.launch {
+            runCatching { api.resolveComplaint(id, ResolveComplaintRequest(status, resolution.trim())) }
+                .onSuccess { resp ->
+                    if (resp.isSuccessful) {
+                        showNotice("Komplain ditindaklanjuti & pelanggan dinotifikasi.")
+                        refreshAll()
+                        onDone()
+                    } else showNotice(parseError(resp)?.pesan ?: "Gagal menyimpan solusi.", true)
+                }
+                .onFailure { showNotice("Koneksi gagal.", true) }
+        }
+    }
+
+    /* ================= INVENTORY ================= */
+    fun loadInventory() {
+        viewModelScope.launch {
+            runCatching { api.getInventory() }
+                .onSuccess { r ->
+                    val body = r.body()
+                    if (body?.data != null) {
+                        _state.value = _state.value.copy(
+                            inventory = body.data,
+                            lowStockCount = body.lowStockCount ?: body.data.count { it.stock <= it.minStock }
+                        )
+                    }
+                }
+        }
+    }
+
+    fun adjustInventory(id: String, delta: Double) {
+        viewModelScope.launch {
+            runCatching { api.adjustInventory(id, InventoryDeltaRequest(delta)) }
+                .onSuccess { resp ->
+                    if (resp.isSuccessful) {
+                        val updated = resp.body()?.data
+                        showNotice("Stok ${updated?.name ?: ""} kini ${updated?.stock ?: ""} ${updated?.unit ?: ""}")
+                        loadInventory()
+                    } else showNotice(parseError(resp)?.pesan ?: "Gagal mengubah stok.", true)
+                }
+                .onFailure { showNotice("Koneksi gagal.", true) }
+        }
+    }
+
+    fun createInventory(payload: InventoryPayload, onDone: () -> Unit) {
+        viewModelScope.launch {
+            runCatching { api.createInventory(payload) }
+                .onSuccess { resp ->
+                    if (resp.isSuccessful) {
+                        showNotice("Bahan baku berhasil ditambahkan!")
+                        loadInventory()
+                        onDone()
+                    } else showNotice(parseError(resp)?.pesan ?: "Gagal menambah bahan baku.", true)
+                }
+                .onFailure { showNotice("Koneksi gagal.", true) }
+        }
+    }
+
+    fun deleteInventory(id: String) {
+        viewModelScope.launch {
+            runCatching { api.deleteInventory(id) }
+                .onSuccess { resp ->
+                    if (resp.isSuccessful) {
+                        showNotice("Item stok dihapus.")
+                        loadInventory()
+                    } else showNotice(parseError(resp)?.pesan ?: "Gagal menghapus stok.", true)
+                }
+                .onFailure { showNotice("Koneksi gagal.", true) }
+        }
+    }
+
+    /* ================= EXPENSES & NET PROFIT ================= */
+    fun loadExpenses() {
+        viewModelScope.launch {
+            runCatching { api.getExpenses() }
+                .onSuccess { r ->
+                    val body = r.body()
+                    if (body != null) {
+                        _state.value = _state.value.copy(
+                            expenses = body.data ?: emptyList(),
+                            financeSummary = body.summary ?: FinanceSummaryDto()
+                        )
+                    }
+                }
+        }
+    }
+
+    fun createExpense(payload: ExpensePayload, onDone: () -> Unit) {
+        viewModelScope.launch {
+            runCatching { api.createExpense(payload) }
+                .onSuccess { resp ->
+                    if (resp.isSuccessful) {
+                        showNotice("Pengeluaran dicatat!")
+                        loadExpenses()
+                        onDone()
+                    } else showNotice(parseError(resp)?.pesan ?: "Gagal mencatat pengeluaran.", true)
+                }
+                .onFailure { showNotice("Koneksi gagal.", true) }
+        }
+    }
+
+    fun deleteExpense(id: String) {
+        viewModelScope.launch {
+            runCatching { api.deleteExpense(id) }
+                .onSuccess { resp ->
+                    if (resp.isSuccessful) {
+                        showNotice("Pengeluaran dihapus.")
+                        loadExpenses()
+                    } else showNotice(parseError(resp)?.pesan ?: "Gagal menghapus pengeluaran.", true)
+                }
+                .onFailure { showNotice("Koneksi gagal.", true) }
+        }
+    }
+
+    /* ================= USERS & ACTIVITY LOGS ================= */
+    fun loadManagedUsers() {
+        viewModelScope.launch {
+            runCatching { api.getUsers() }
+                .onSuccess { r -> r.body()?.data?.let { _state.value = _state.value.copy(managedUsers = it) } }
+        }
+    }
+
+    fun createManagedUser(req: CreateUserRequest, onDone: () -> Unit) {
+        viewModelScope.launch {
+            runCatching { api.createUser(req) }
+                .onSuccess { resp ->
+                    if (resp.isSuccessful) {
+                        showNotice("Akun ${req.name} dibuat!")
+                        loadManagedUsers()
+                        onDone()
+                    } else showNotice(parseError(resp)?.pesan ?: "Gagal membuat akun.", true)
+                }
+                .onFailure { showNotice("Koneksi gagal.", true) }
+        }
+    }
+
+    fun toggleUserActive(user: UserDto) {
+        viewModelScope.launch {
+            runCatching { api.updateUser(user.id, UpdateUserActiveRequest(!user.isActive)) }
+                .onSuccess { resp ->
+                    if (resp.isSuccessful) {
+                        showNotice("Status ${user.name} diperbarui.")
+                        loadManagedUsers()
+                    } else showNotice(parseError(resp)?.pesan ?: "Gagal memperbarui akun.", true)
+                }
+                .onFailure { showNotice("Koneksi gagal.", true) }
+        }
+    }
+
+    fun loadActivityLogs() {
+        viewModelScope.launch {
+            runCatching { api.getActivityLogs() }
+                .onSuccess { r -> r.body()?.data?.let { _state.value = _state.value.copy(activityLogs = it) } }
+        }
+    }
+
+    /* ================= CHAT (MEMBER & OUTLET INBOX) ================= */
     fun loadChat() {
         val uid = _state.value.user?.id ?: return
         viewModelScope.launch {
@@ -417,7 +811,46 @@ class LaundryViewModel(application: Application) : AndroidViewModel(application)
                     if (r.isSuccessful) loadChat()
                     else showNotice(parseError(r)?.pesan ?: "Pesan gagal dikirim.", true)
                 }
-                .onFailure { showNotice("Koneksi gagal saat mengirim pesan.", true) }
+                .onFailure { showNotice("Koneksi gagal.", true) }
+        }
+    }
+
+    fun loadOutletChatThreads() {
+        viewModelScope.launch {
+            runCatching { api.getChatThreads() }
+                .onSuccess { r ->
+                    val list = r.body()?.data ?: emptyList()
+                    val active = _state.value.activeThreadKey ?: list.firstOrNull()?.threadKey
+                    _state.value = _state.value.copy(chatThreads = list, activeThreadKey = active)
+                    if (active != null) loadOutletThreadMessages(active)
+                }
+        }
+    }
+
+    fun selectOutletChatThread(threadKey: String) {
+        _state.value = _state.value.copy(activeThreadKey = threadKey)
+        loadOutletThreadMessages(threadKey)
+    }
+
+    private fun loadOutletThreadMessages(threadKey: String) {
+        viewModelScope.launch {
+            runCatching { api.getChatMessages(threadKey) }
+                .onSuccess { r -> r.body()?.data?.let { _state.value = _state.value.copy(outletChatMessages = it) } }
+        }
+    }
+
+    fun sendOutletReply(body: String) {
+        val key = _state.value.activeThreadKey ?: return
+        if (body.isBlank()) return
+        viewModelScope.launch {
+            runCatching { api.sendChatMessage(SendChatRequest(key, body.trim())) }
+                .onSuccess { r ->
+                    if (r.isSuccessful) {
+                        loadOutletThreadMessages(key)
+                        loadOutletChatThreads()
+                    } else showNotice(parseError(r)?.pesan ?: "Gagal membalas pesan.", true)
+                }
+                .onFailure { showNotice("Koneksi gagal.", true) }
         }
     }
 }

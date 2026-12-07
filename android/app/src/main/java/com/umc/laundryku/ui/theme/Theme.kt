@@ -10,14 +10,20 @@ import java.util.Locale
 val WarmAlabaster = Color(0xFFF4F2EE)
 val PureWhite = Color(0xFFFFFFFF)
 val SoftTray = Color(0xFFEAE7E0)
+val HairlineBorder = Color(0x1411181C)
 val ForestTeal = Color(0xFF156156)
-val ForestTealDark = Color(0xFF0F4B42)
+val ForestTealBright = Color(0xFF1E8A78)
+val ForestTealDark = Color(0xFF0C3A33)
 val ForestTealTint = Color(0xFFE6F2EF)
+val MintGlow = Color(0xFF8CF0DA)
 val Terracotta = Color(0xFFC86438)
 val TerracottaTint = Color(0xFFFAEDE7)
-val SapphireBlue = Color(0xFF0D5CC2)
-val SapphireDark = Color(0xFF072C65)
-val InkPrimary = Color(0xFF141715)
+val SapphireBlue = Color(0xFF1266D4)
+val SapphireMid = Color(0xFF0B469B)
+val SapphireDark = Color(0xFF072C66)
+val ObsidianLight = Color(0xFF273236)
+val ObsidianDark = Color(0xFF101618)
+val InkPrimary = Color(0xFF11181C)
 val InkSecondary = Color(0xFF4B524D)
 val InkMuted = Color(0xFF767E78)
 val StatusSuccess = Color(0xFF16794B)
@@ -72,6 +78,18 @@ fun statusLabel(status: String): String = when (status) {
     "selesai" -> "Selesai"
     "dibatalkan" -> "Dibatalkan"
     else -> status
+}
+
+fun statusProgressStep(status: String): Float = when (status) {
+    "menunggu_jemput" -> 0.16f
+    "dijemput_kurir" -> 0.30f
+    "antrean_cuci" -> 0.44f
+    "sedang_dicuci" -> 0.58f
+    "setrika_packing" -> 0.72f
+    "siap_antar" -> 0.84f
+    "diantar_kurir" -> 0.92f
+    "selesai" -> 1.0f
+    else -> 0.18f
 }
 
 fun paymentStatusLabel(status: String): String = when (status) {

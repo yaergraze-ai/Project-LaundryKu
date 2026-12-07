@@ -78,6 +78,27 @@ reviewsRouter.post('/:orderId', requireAuth, async (req, res, next) => {
   }
 });
 
+reviewsRouter.put('/:id/reply', requireAuth, requireRole('admin', 'staf'), async (req, res, next) => {
+  try {
+    if (!mongoose.isValidObjectId(req.params.id)) {
+      return res.status(400).json({ sukses: false, pesan: 'ID ulasan tidak valid.' });
+    }
+    const adminReply = String(req.body?.adminReply || '').trim();
+    if (!adminReply) {
+      return res.status(400).json({ sukses: false, pesan: 'Isi balasan tidak boleh kosong.' });
+    }
+    const updated = await Review.findByIdAndUpdate(
+      req.params.id,
+      { $set: { adminReply, repliedAt: new Date() } },
+      { new: true }
+    );
+    if (!updated) return res.status(404).json({ sukses: false, pesan: 'Ulasan tidak ditemukan.' });
+    return res.json({ sukses: true, data: updated, pesan: 'Balasan ulasan berhasil disimpan.' });
+  } catch (err) {
+    next(err);
+  }
+});
+
 reviewsRouter.delete('/:id', requireAuth, requireRole('admin'), async (req, res, next) => {
   try {
     if (!mongoose.isValidObjectId(req.params.id)) {

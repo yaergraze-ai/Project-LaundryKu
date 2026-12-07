@@ -58,6 +58,8 @@ const orderSchema = new mongoose.Schema(
     pickupType: { type: String, enum: ['pickup_courier', 'dropoff'], default: 'pickup_courier' },
     deliveryType: { type: String, enum: ['deliver_courier', 'self_pickup'], default: 'deliver_courier' },
     pickupAddress: { type: String, default: '', trim: true },
+    pickupLat: { type: Number, default: null },
+    pickupLng: { type: Number, default: null },
     pickupSlot: { type: String, default: 'Hari ini · 10:00 – 12:00 WIB', trim: true },
     deliveryAddress: { type: String, default: '', trim: true },
     notes: { type: String, default: '', trim: true },

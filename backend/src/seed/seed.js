@@ -9,6 +9,8 @@ import { Order } from '../models/Order.js';
 import { Review } from '../models/Review.js';
 import { Notification } from '../models/Notification.js';
 import { ActivityLog } from '../models/ActivityLog.js';
+import { InventoryItem } from '../models/InventoryItem.js';
+import { Expense } from '../models/Expense.js';
 
 export async function seedDatabase() {
   const defaultPassHash = await bcrypt.hash('LaundryKu2026!', 10);
@@ -425,12 +427,32 @@ export async function seedDatabase() {
     });
   }
 
+  const invCount = await InventoryItem.countDocuments();
+  if (invCount === 0) {
+    await InventoryItem.insertMany([
+      { name: 'Deterjen Cair Higienis Bio', category: 'deterjen', stock: 18, minStock: 5, unit: 'liter', costPerUnit: 22000 },
+      { name: 'Pewangi Linen Sakura Premium', category: 'pewangi', stock: 9, minStock: 4, unit: 'liter', costPerUnit: 42000 },
+      { name: 'Plastik Packing Roll 40cm', category: 'plastik', stock: 3, minStock: 5, unit: 'roll', costPerUnit: 28000 },
+      { name: 'Penghilang Noda Oksigen', category: 'deterjen', stock: 6, minStock: 3, unit: 'botol', costPerUnit: 35000 },
+    ]);
+  }
+
+  const expCount = await Expense.countDocuments();
+  if (expCount === 0) {
+    await Expense.insertMany([
+      { title: 'Restok Deterjen & Pewangi Sakura', category: 'bahan_baku', amount: 45000, note: 'Pembelian rutin mingguan' },
+      { title: 'Token Listrik & Air Outlet Kesambi', category: 'listrik_air', amount: 25000, note: 'Operasional mesin cuci & boiler uap' },
+    ]);
+  }
+
   return {
     users: await User.countDocuments(),
     services: await Service.countDocuments(),
     vouchers: await Voucher.countDocuments(),
     orders: await Order.countDocuments(),
     reviews: await Review.countDocuments(),
+    inventory: await InventoryItem.countDocuments(),
+    expenses: await Expense.countDocuments(),
   };
 }
 

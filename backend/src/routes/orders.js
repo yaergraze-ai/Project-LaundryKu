@@ -199,6 +199,8 @@ ordersRouter.post('/', requireAuth, async (req, res, next) => {
       pickupType,
       deliveryType,
       pickupAddress: String(body.pickupAddress || '').trim(),
+      pickupLat: body.pickupLat !== undefined && body.pickupLat !== null ? Number(body.pickupLat) : null,
+      pickupLng: body.pickupLng !== undefined && body.pickupLng !== null ? Number(body.pickupLng) : null,
       pickupSlot: String(body.pickupSlot || 'Hari ini · 10:00 – 12:00 WIB').trim(),
       deliveryAddress: String(body.deliveryAddress || body.pickupAddress || '').trim(),
       notes: String(body.notes || '').trim(),

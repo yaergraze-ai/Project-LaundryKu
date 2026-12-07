@@ -1,5 +1,6 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
+import { QRCodeSVG } from 'qrcode.react';
 import {
   ArrowLeft,
   CreditCard,
@@ -9,13 +10,17 @@ import {
   CheckCircle2,
   Trash2,
   XCircle,
+  ShieldAlert,
+  MessageSquareText,
 } from 'lucide-react';
 import {
   PageTransition,
   SpringButton,
   OrderStatusBadge,
   PaymentStatusBadge,
+  BottomSheetModal,
 } from '../../components/MotionPrimitives.jsx';
+import { PaymentLogo } from '../../components/PaymentLogo.jsx';
 import { api } from '../../lib/api.js';
 import { useToast } from '../../context/ToastContext.jsx';
 import { formatDateTime, formatRupiah } from '../../lib/format.js';
@@ -30,6 +35,11 @@ export function OrderDetailPage() {
   const [rating, setRating] = useState(5);
   const [comment, setComment] = useState('');
   const [submittingReview, setSubmittingReview] = useState(false);
+
+  const [complaintOpen, setComplaintOpen] = useState(false);
+  const [complaintSubject, setComplaintSubject] = useState('Pakaian kurang bersih / minta garansi cuci ulang');
+  const [complaintDesc, setComplaintDesc] = useState('');
+  const [submittingComplaint, setSubmittingComplaint] = useState(false);
 
   const loadOrder = useCallback(async () => {
     try {
@@ -82,6 +92,26 @@ export function OrderDetailPage() {
     }
   };
 
+  const handleComplaint = async (e) => {
+    e.preventDefault();
+    setSubmittingComplaint(true);
+    try {
+      const res = await api.post('/api/complaints', {
+        orderId: order._id,
+        ticketCode: order.ticketCode,
+        subject: complaintSubject,
+        description: complaintDesc,
+      });
+      showToast(res.pesan || 'Tiket komplain & garansi berhasil dikirim.');
+      setComplaintOpen(false);
+      setComplaintDesc('');
+    } catch (err) {
+      showToast(err.message, 'error');
+    } finally {
+      setSubmittingComplaint(false);
+    }
+  };
+
   if (loading) return <div className="surface-card" style={{ padding: 24 }}>Memuat detail pesanan...</div>;
   if (!order) return <div className="surface-card" style={{ padding: 24 }}>Pesanan tidak ditemukan.</div>;
 
@@ -97,7 +127,10 @@ export function OrderDetailPage() {
           </Link>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
             <SpringButton className="btn btn-secondary btn-sm" onClick={() => window.print()}>
-              <Printer size={15} /> Cetak Struk Digital
+              <Printer size={15} /> Cetak Struk
+            </SpringButton>
+            <SpringButton className="btn btn-secondary btn-sm" onClick={() => setComplaintOpen(true)}>
+              <ShieldAlert size={15} /> Komplain / Garansi
             </SpringButton>
             <Link to={`/member/chat?orderId=${order._id}`}>
               <SpringButton className="btn btn-soft btn-sm">
@@ -114,9 +147,9 @@ export function OrderDetailPage() {
           </div>
         </div>
 
-        {/* Printable Digital Receipt / Main Summary */}
+        {/* Printable Digital Receipt with Scannable QR Ticket Code */}
         <div className="surface-card receipt-printable" style={{ padding: 24 }}>
-          <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12, paddingBottom: 16, borderBottom: '1px dashed var(--border-strong)' }}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'flex-start', gap: 16, paddingBottom: 16, borderBottom: '1px dashed var(--border-strong)' }}>
             <div>
               <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--brand-primary)', textTransform: 'uppercase' }}>
                 Struk Digital LaundryKu Cirebon
@@ -128,10 +161,23 @@ export function OrderDetailPage() {
               <div style={{ fontSize: 12, color: 'var(--ink-muted)', marginTop: 2 }}>
                 Dibuat: {formatDateTime(order.createdAt)}
               </div>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 10 }}>
+                <OrderStatusBadge status={order.status} />
+                <PaymentStatusBadge status={order.paymentStatus} />
+              </div>
             </div>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-              <OrderStatusBadge status={order.status} />
-              <PaymentStatusBadge status={order.paymentStatus} />
+
+            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6, padding: 10, borderRadius: 16, background: '#fff', border: '1px solid var(--border-hairline)' }}>
+              <QRCodeSVG
+                value={`LAUNDRYKU:${order.ticketCode}`}
+                size={84}
+                bgColor="#FFFFFF"
+                fgColor="#11181C"
+                level="M"
+              />
+              <span style={{ fontSize: 10, fontWeight: 800, color: 'var(--ink-muted)', letterSpacing: '0.06em' }}>
+                QR TIKET OUTLET
+              </span>
             </div>
           </div>
 
@@ -176,14 +222,22 @@ export function OrderDetailPage() {
                 <span className="tabular">{formatRupiah(order.paymentFee)}</span>
               </div>
             )}
-            <div style={{ display: 'flex', justifyContent: 'space-between', paddingTop: 10, borderTop: '1px solid var(--border-hairline)', fontSize: 17, fontWeight: 800 }}>
-              <span>Total Akhir</span>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingTop: 10, borderTop: '1px solid var(--border-hairline)', fontSize: 17, fontWeight: 800 }}>
+              <div style={{ display: 'inline-flex', alignItems: 'center', gap: 10 }}>
+                <span>Total Akhir</span>
+                {order.payment?.channel && <PaymentLogo channel={order.payment.channel} size="sm" />}
+              </div>
               <span className="tabular" style={{ color: 'var(--brand-primary)' }}>{formatRupiah(order.grandTotal || order.totalAmount)}</span>
             </div>
           </div>
 
           <div style={{ marginTop: 12, padding: 14, borderRadius: 14, background: 'var(--bg-subtle)', fontSize: 13, color: 'var(--ink-secondary)' }}>
             <div><strong>Alamat Jemput:</strong> {order.pickupAddress || 'Antar Sendiri ke Outlet'}</div>
+            {order.pickupLat && order.pickupLng && (
+              <div style={{ marginTop: 4, fontSize: 12, color: 'var(--brand-primary)', fontWeight: 600 }}>
+                Koordinat Peta: {order.pickupLat}, {order.pickupLng}
+              </div>
+            )}
             <div style={{ marginTop: 4 }}><strong>Jadwal Slot:</strong> {order.pickupSlot}</div>
             {order.courierName && <div style={{ marginTop: 4 }}><strong>Kurir Bertugas:</strong> {order.courierName}</div>}
             {order.notes && <div style={{ marginTop: 4 }}><strong>Catatan:</strong> {order.notes}</div>}
@@ -212,13 +266,21 @@ export function OrderDetailPage() {
           <div className="surface-card-sm no-print" style={{ padding: 22 }}>
             <h2 style={{ margin: '0 0 10px', fontSize: 16, fontWeight: 800 }}>Ulasan Layanan</h2>
             {order.review ? (
-              <div>
-                <div style={{ display: 'flex', gap: 4, marginBottom: 8 }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                <div style={{ display: 'flex', gap: 4 }}>
                   {Array.from({ length: order.review.rating }).map((_, idx) => (
                     <Star key={idx} size={18} fill="#D99B26" color="#D99B26" />
                   ))}
                 </div>
                 <p style={{ margin: 0, fontSize: 14, color: 'var(--ink-secondary)' }}>“{order.review.comment}”</p>
+                {order.review.adminReply && (
+                  <div style={{ padding: '10px 14px', borderRadius: 14, background: 'var(--brand-tint)', fontSize: 13 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontWeight: 800, color: 'var(--brand-primary)', fontSize: 12, marginBottom: 3 }}>
+                      <MessageSquareText size={14} /> Balasan Outlet LaundryKu
+                    </div>
+                    {order.review.adminReply}
+                  </div>
+                )}
               </div>
             ) : (
               <form onSubmit={handleReview} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
@@ -265,6 +327,42 @@ export function OrderDetailPage() {
             </SpringButton>
           </div>
         )}
+
+        {/* Complaint / Warranty BottomSheetModal */}
+        <BottomSheetModal
+          open={complaintOpen}
+          onClose={() => setComplaintOpen(false)}
+          title="Ajukan Komplain / Garansi Cuci Ulang"
+          subtitle={`Pesanan ${order.ticketCode} · Tim outlet segera menindaklanjuti dalam 1×24 jam.`}
+        >
+          <form onSubmit={handleComplaint} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+            <div className="field-group">
+              <label className="field-label">Judul Kendala</label>
+              <input
+                className="field-input"
+                required
+                value={complaintSubject}
+                onChange={(e) => setComplaintSubject(e.target.value)}
+              />
+            </div>
+            <div className="field-group">
+              <label className="field-label">Uraian Detail</label>
+              <textarea
+                className="field-textarea"
+                rows={3}
+                required
+                placeholder="Jelaskan bagian pakaian yang perlu dicuci ulang atau kendala lainnya..."
+                value={complaintDesc}
+                onChange={(e) => setComplaintDesc(e.target.value)}
+              />
+            </div>
+            <div style={{ display: 'flex', gap: 8, marginTop: 4 }}>
+              <SpringButton type="submit" className="btn btn-primary btn-block" disabled={submittingComplaint}>
+                {submittingComplaint ? 'Mengirim Tiket...' : 'Kirim Tiket Garansi'}
+              </SpringButton>
+            </div>
+          </form>
+        </BottomSheetModal>
       </div>
     </PageTransition>
   );

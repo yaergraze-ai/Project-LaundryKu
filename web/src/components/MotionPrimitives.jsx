@@ -1,22 +1,114 @@
-import React from 'react';
+import React, { useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { X } from 'lucide-react';
+import { X, ChevronLeft, ChevronRight } from 'lucide-react';
 import { ORDER_STATUS_META, PAYMENT_STATUS_META } from '../lib/format.js';
 
-export const SPRING_SNAPPY = { type: 'spring', stiffness: 420, damping: 32 };
-export const SPRING_GENTLE = { type: 'spring', stiffness: 300, damping: 28 };
+export const SPRING_SNAPPY = { type: 'spring', stiffness: 440, damping: 30 };
+export const SPRING_GENTLE = { type: 'spring', stiffness: 290, damping: 26 };
+export const SPRING_BOUNCY = { type: 'spring', stiffness: 360, damping: 22 };
 
 export function PageTransition({ children, className = '' }) {
   return (
     <motion.div
       className={className}
-      initial={{ opacity: 0, y: 10 }}
+      initial={{ opacity: 0, y: 14 }}
       animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, y: -6 }}
-      transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+      exit={{ opacity: 0, y: -8 }}
+      transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
     >
       {children}
     </motion.div>
+  );
+}
+
+export function AnimatedCard({ children, className = 'surface-card card-glow', delay = 0, style, onClick }) {
+  return (
+    <motion.div
+      className={className}
+      style={style}
+      onClick={onClick}
+      initial={{ opacity: 0, y: 18, scale: 0.985 }}
+      whileInView={{ opacity: 1, y: 0, scale: 1 }}
+      viewport={{ once: true, amount: 0.12 }}
+      whileHover={{ y: -4, transition: SPRING_SNAPPY }}
+      whileTap={onClick ? { scale: 0.985 } : undefined}
+      transition={{ duration: 0.34, delay, ease: [0.22, 1, 0.36, 1] }}
+    >
+      {children}
+    </motion.div>
+  );
+}
+
+/* Flagship iOS App Store Smooth Touch/Mouse Swipeable Carousel */
+export function SwipeCarousel({ children, title, subtitle, action, itemMinWidth = 280 }) {
+  const trackRef = useRef(null);
+  const [canPrev, setCanPrev] = useState(false);
+  const [canNext, setCanNext] = useState(true);
+
+  const updateEdges = () => {
+    const el = trackRef.current;
+    if (!el) return;
+    setCanPrev(el.scrollLeft > 8);
+    setCanNext(el.scrollLeft + el.clientWidth < el.scrollWidth - 8);
+  };
+
+  const scrollByCard = (dir) => {
+    const el = trackRef.current;
+    if (!el) return;
+    el.scrollBy({ left: dir * (itemMinWidth + 18), behavior: 'smooth' });
+  };
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+      {(title || action) && (
+        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-end', justifyContent: 'space-between', gap: 12 }}>
+          <div>
+            {subtitle && (
+              <div style={{ fontSize: 11, fontWeight: 800, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--brand-primary)', marginBottom: 4 }}>
+                {subtitle}
+              </div>
+            )}
+            {title && <h2 style={{ margin: 0, fontSize: 'clamp(20px, 2.8vw, 28px)', fontWeight: 800 }}>{title}</h2>}
+          </div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <div style={{ display: 'inline-flex', gap: 6 }}>
+              <motion.button
+                type="button"
+                whileTap={{ scale: 0.9 }}
+                onClick={() => scrollByCard(-1)}
+                disabled={!canPrev}
+                className="btn btn-secondary btn-sm"
+                style={{ padding: 8, opacity: canPrev ? 1 : 0.4 }}
+                aria-label="Geser kiri"
+              >
+                <ChevronLeft size={16} />
+              </motion.button>
+              <motion.button
+                type="button"
+                whileTap={{ scale: 0.9 }}
+                onClick={() => scrollByCard(1)}
+                disabled={!canNext}
+                className="btn btn-secondary btn-sm"
+                style={{ padding: 8, opacity: canNext ? 1 : 0.4 }}
+                aria-label="Geser kanan"
+              >
+                <ChevronRight size={16} />
+              </motion.button>
+            </div>
+            {action}
+          </div>
+        </div>
+      )}
+
+      <div
+        ref={trackRef}
+        onScroll={updateEdges}
+        className="swipe-track"
+        style={{ '--swipe-card-w': `${itemMinWidth}px` }}
+      >
+        {children}
+      </div>
+    </div>
   );
 }
 
@@ -28,7 +120,8 @@ export function SpringButton({ children, className = 'btn btn-primary', onClick,
       disabled={disabled}
       onClick={onClick}
       style={style}
-      whileTap={disabled ? undefined : { scale: 0.965 }}
+      whileHover={disabled ? undefined : { y: -1.5 }}
+      whileTap={disabled ? undefined : { scale: 0.96 }}
       transition={SPRING_SNAPPY}
       {...rest}
     >
@@ -66,7 +159,7 @@ export function SegmentedControl({ options, value, onChange, layoutId = 'seg-pil
   );
 }
 
-export function BottomSheetModal({ open, onClose, title, subtitle, children, maxWidth = 540 }) {
+export function BottomSheetModal({ open, onClose, title, subtitle, children, maxWidth = 560 }) {
   return (
     <AnimatePresence>
       {open && (
@@ -89,15 +182,15 @@ export function BottomSheetModal({ open, onClose, title, subtitle, children, max
             style={{
               position: 'fixed',
               inset: 0,
-              background: 'rgba(17, 24, 28, 0.44)',
-              backdropFilter: 'blur(6px)',
+              background: 'rgba(17, 24, 28, 0.46)',
+              backdropFilter: 'blur(8px)',
             }}
           />
           <motion.div
-            initial={{ opacity: 0, y: 26, scale: 0.97 }}
+            initial={{ opacity: 0, y: 32, scale: 0.96 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 20, scale: 0.97 }}
-            transition={SPRING_GENTLE}
+            exit={{ opacity: 0, y: 24, scale: 0.96 }}
+            transition={SPRING_BOUNCY}
             className="surface-card"
             style={{
               position: 'relative',
@@ -142,21 +235,22 @@ export function PaymentStatusBadge({ status }) {
   return <span className={`badge ${meta.badge}`}>{meta.label}</span>;
 }
 
-/* Exact FigCraft 4-Point Sparkle Brand Mark (Page 01, 02, 05, 08) */
 export function BrandMark({ size = 36, showWordmark = true, subtitle, light = false }) {
   return (
     <div style={{ display: 'inline-flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
-      <div
+      <motion.div
+        whileHover={{ rotate: 12, scale: 1.05 }}
+        transition={SPRING_SNAPPY}
         style={{
           width: size,
           height: size,
           borderRadius: Math.round(size * 0.31),
-          background: light ? 'rgba(255,255,255,0.22)' : 'linear-gradient(145deg, #1A7A6B 0%, #156156 100%)',
+          background: light ? 'rgba(255,255,255,0.22)' : 'linear-gradient(145deg, #1E8A78 0%, #156156 62%, #0F473E 100%)',
           border: light ? '1px solid rgba(255,255,255,0.35)' : 'none',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
-          boxShadow: light ? 'none' : '0 6px 16px -2px rgba(21, 97, 86, 0.32)',
+          boxShadow: light ? 'none' : '0 8px 18px -3px rgba(21, 97, 86, 0.38)',
           flexShrink: 0,
         }}
       >
@@ -168,7 +262,7 @@ export function BrandMark({ size = 36, showWordmark = true, subtitle, light = fa
             strokeLinejoin="round"
           />
         </svg>
-      </div>
+      </motion.div>
       {showWordmark && (
         <div style={{ lineHeight: 1.15, minWidth: 0 }}>
           <div

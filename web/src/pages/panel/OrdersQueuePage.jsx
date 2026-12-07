@@ -1,8 +1,9 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Plus, Search, CheckCircle2, Banknote, Trash2, Scale } from 'lucide-react';
+import { Plus, Search, CheckCircle2, Banknote, Trash2, Scale, ArrowRight } from 'lucide-react';
 import {
   PageTransition,
+  AnimatedCard,
   SegmentedControl,
   SpringButton,
   OrderStatusBadge,
@@ -22,6 +23,15 @@ const NEXT_STAGE_MAP = {
   siap_antar: { status: 'selesai', label: 'Selesaikan Pesanan' },
 };
 
+const KANBAN_COLUMNS = [
+  { status: 'menunggu_jemput', title: 'Menunggu Jemput', accent: '#C86438' },
+  { status: 'antrean_cuci', title: 'Antrean Cuci', accent: '#0D5CC2' },
+  { status: 'sedang_dicuci', title: 'Sedang Dicuci', accent: '#156156' },
+  { status: 'setrika_packing', title: 'Setrika & Packing', accent: '#7B4FA3' },
+  { status: 'siap_antar', title: 'Siap Antar', accent: '#B4690E' },
+  { status: 'selesai', title: 'Selesai', accent: '#1E824C' },
+];
+
 export function OrdersQueuePage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const { user } = useAuth();
@@ -29,6 +39,7 @@ export function OrdersQueuePage() {
 
   const [orders, setOrders] = useState([]);
   const [services, setServices] = useState([]);
+  const [viewMode, setViewMode] = useState('list');
   const [tab, setTab] = useState('all');
   const [query, setQuery] = useState('');
   const [loading, setLoading] = useState(true);
@@ -53,7 +64,7 @@ export function OrdersQueuePage() {
   const loadOrders = useCallback(async () => {
     try {
       const params = new URLSearchParams();
-      if (tab !== 'all') params.set('status', tab);
+      if (viewMode === 'list' && tab !== 'all') params.set('status', tab);
       if (query.trim()) params.set('q', query.trim());
       const res = await api.get(`/api/orders?${params.toString()}`);
       setOrders(res.data || []);
@@ -62,7 +73,7 @@ export function OrdersQueuePage() {
     } finally {
       setLoading(false);
     }
-  }, [tab, query, showToast]);
+  }, [viewMode, tab, query, showToast]);
 
   useEffect(() => {
     loadOrders();
@@ -134,36 +145,67 @@ export function OrdersQueuePage() {
     }
   };
 
+  const getNextAction = (o) => {
+    const rawNext = NEXT_STAGE_MAP[o.status];
+    if (
+      rawNext &&
+      o.status === 'siap_antar' &&
+      o.deliveryType === 'deliver_courier' &&
+      user?.role === 'staf'
+    ) {
+      return null;
+    }
+    return rawNext;
+  };
+
   return (
     <PageTransition>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
         <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
           <div>
-            <h1 style={{ margin: 0, fontSize: 'clamp(22px, 2.8vw, 28px)', fontWeight: 800 }}>Antrean Pesanan</h1>
+            <h1 style={{ margin: 0, fontSize: 'clamp(22px, 2.8vw, 28px)', fontWeight: 800 }}>Antrean & Papan Kanban</h1>
             <p style={{ margin: '3px 0 0', fontSize: 13, color: 'var(--ink-muted)' }}>
-              Proses per tahap, catat timbang aktual, terima tamu walk-in & konfirmasi COD.
+              Kelola cucian dalam tampilan Daftar atau Papan Kanban visual, catat timbang aktual & konfirmasi COD.
             </p>
           </div>
-          <SpringButton className="btn btn-primary btn-sm" onClick={() => setWalkinOpen(true)}>
-            <Plus size={15} /> Walk-in (POS)
-          </SpringButton>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>
+            <SegmentedControl
+              layoutId="queue-view-mode"
+              value={viewMode}
+              onChange={setViewMode}
+              options={[
+                { value: 'list', label: 'Daftar' },
+                { value: 'kanban', label: 'Papan Kanban' },
+              ]}
+            />
+            <SpringButton className="btn btn-primary btn-sm" onClick={() => setWalkinOpen(true)}>
+              <Plus size={15} /> Walk-in (POS)
+            </SpringButton>
+          </div>
         </div>
 
         <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', gap: 12, alignItems: 'center' }}>
-          <SegmentedControl
-            layoutId="panel-order-tabs"
-            value={tab}
-            onChange={setTab}
-            options={[
-              { value: 'all', label: 'Semua' },
-              { value: 'menunggu_jemput', label: 'Jemput' },
-              { value: 'antrean_cuci', label: 'Antrean' },
-              { value: 'sedang_dicuci', label: 'Dicuci' },
-              { value: 'setrika_packing', label: 'Setrika' },
-              { value: 'siap_antar', label: 'Siap Antar' },
-              { value: 'selesai', label: 'Selesai' },
-            ]}
-          />
+          {viewMode === 'list' ? (
+            <SegmentedControl
+              layoutId="panel-order-tabs"
+              value={tab}
+              onChange={setTab}
+              options={[
+                { value: 'all', label: 'Semua' },
+                { value: 'menunggu_jemput', label: 'Jemput' },
+                { value: 'antrean_cuci', label: 'Antrean' },
+                { value: 'sedang_dicuci', label: 'Dicuci' },
+                { value: 'setrika_packing', label: 'Setrika' },
+                { value: 'siap_antar', label: 'Siap Antar' },
+                { value: 'selesai', label: 'Selesai' },
+              ]}
+            />
+          ) : (
+            <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--ink-secondary)' }}>
+              Geser ke kanan untuk melihat 6 tahap produksi outlet ({orders.length} pesanan)
+            </div>
+          )}
+
           <div style={{ position: 'relative', width: 'min(100%, 260px)' }}>
             <Search size={15} style={{ position: 'absolute', left: 13, top: '50%', transform: 'translateY(-50%)', color: 'var(--ink-muted)' }} />
             <input
@@ -180,20 +222,79 @@ export function OrdersQueuePage() {
 
         {loading ? (
           <div className="surface-card-sm" style={{ padding: 24 }}>Memuat antrean pesanan...</div>
+        ) : viewMode === 'kanban' ? (
+          <div className="kanban-board">
+            {KANBAN_COLUMNS.map((col) => {
+              const colOrders = orders.filter((o) => o.status === col.status);
+              return (
+                <div key={col.status} className="kanban-col">
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingBottom: 8, borderBottom: `2px solid ${col.accent}` }}>
+                    <strong style={{ fontSize: 13.5, color: 'var(--ink-primary)' }}>{col.title}</strong>
+                    <span
+                      className="tabular"
+                      style={{
+                        padding: '2px 9px',
+                        borderRadius: 99,
+                        background: `${col.accent}18`,
+                        color: col.accent,
+                        fontSize: 12,
+                        fontWeight: 800,
+                      }}
+                    >
+                      {colOrders.length}
+                    </span>
+                  </div>
+
+                  {colOrders.length === 0 ? (
+                    <div style={{ padding: '18px 10px', textAlign: 'center', fontSize: 12.5, color: 'var(--ink-muted)' }}>
+                      Tidak ada pesanan di tahap ini
+                    </div>
+                  ) : (
+                    colOrders.map((o) => {
+                      const nextAction = getNextAction(o);
+                      return (
+                        <AnimatedCard
+                          key={o._id}
+                          className="surface-card-sm card-glow"
+                          style={{ padding: 13, display: 'flex', flexDirection: 'column', gap: 8 }}
+                        >
+                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
+                            <span style={{ fontSize: 11.5, fontWeight: 800, color: 'var(--ink-muted)' }}>{o.ticketCode}</span>
+                            <PaymentStatusBadge status={o.paymentStatus} />
+                          </div>
+                          <div style={{ fontWeight: 800, fontSize: 14 }}>{o.customerName}</div>
+                          <div style={{ fontSize: 12.5, color: 'var(--ink-secondary)', lineHeight: 1.4 }}>
+                            {o.items.map((i) => `${i.serviceName} × ${i.qty} ${i.unit}`).join(', ')}
+                          </div>
+                          <div className="tabular" style={{ fontWeight: 800, fontSize: 14.5, color: 'var(--brand-primary)' }}>
+                            {formatRupiah(o.grandTotal || o.totalAmount)}
+                          </div>
+                          <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 2 }}>
+                            {nextAction && (
+                              <SpringButton className="btn btn-primary btn-sm btn-block" onClick={() => advanceOrder(o, nextAction.status)}>
+                                {nextAction.label} <ArrowRight size={13} />
+                              </SpringButton>
+                            )}
+                            {o.paymentStatus !== 'lunas' && o.status !== 'dibatalkan' && (
+                              <SpringButton className="btn btn-terracotta btn-sm btn-block" onClick={() => confirmCod(o)}>
+                                <Banknote size={13} /> Konfirmasi COD
+                              </SpringButton>
+                            )}
+                          </div>
+                        </AnimatedCard>
+                      );
+                    })
+                  )}
+                </div>
+              );
+            })}
+          </div>
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
             {orders.map((o) => {
-              const rawNext = NEXT_STAGE_MAP[o.status];
-              const nextAction =
-                rawNext &&
-                o.status === 'siap_antar' &&
-                o.deliveryType === 'deliver_courier' &&
-                user?.role === 'staf'
-                  ? null
-                  : rawNext;
-
+              const nextAction = getNextAction(o);
               return (
-                <div key={o._id} className="surface-card-sm" style={{ padding: 18 }}>
+                <AnimatedCard key={o._id} className="surface-card-sm card-glow" style={{ padding: 18 }}>
                   <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'flex-start', gap: 14 }}>
                     <div style={{ minWidth: 0, flex: '1 1 250px' }}>
                       <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
@@ -266,7 +367,7 @@ export function OrdersQueuePage() {
                       </div>
                     </div>
                   </div>
-                </div>
+                </AnimatedCard>
               );
             })}
           </div>

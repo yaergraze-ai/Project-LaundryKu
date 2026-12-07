@@ -23,11 +23,17 @@ import { MemberOrdersPage } from './pages/member/MemberOrdersPage.jsx';
 import { OrderDetailPage } from './pages/member/OrderDetailPage.jsx';
 import { MemberChatPage } from './pages/member/MemberChatPage.jsx';
 import { AddressesPage, ProfilePage } from './pages/member/MemberProfilePages.jsx';
+import { MemberComplaintsPage } from './pages/member/MemberComplaintsPage.jsx';
 
 import { AdminDashboardPage } from './pages/panel/AdminDashboardPage.jsx';
 import { OrdersQueuePage } from './pages/panel/OrdersQueuePage.jsx';
 import { CourierTasksPage } from './pages/panel/CourierTasksPage.jsx';
 import { ServicesCrudPage } from './pages/panel/ServicesCrudPage.jsx';
+import {
+  InventoryPage,
+  FinanceReportPage,
+  ComplaintsPanelPage,
+} from './pages/panel/FinanceInventoryPages.jsx';
 import {
   VouchersPage,
   UsersPage,
@@ -83,6 +89,7 @@ export default function App() {
                 <Route path="bayar/:id" element={<PaymentPage />} />
                 <Route path="chat" element={<MemberChatPage />} />
                 <Route path="alamat" element={<AddressesPage />} />
+                <Route path="komplain" element={<MemberComplaintsPage />} />
                 <Route path="profil" element={<ProfilePage />} />
               </Route>
 
@@ -99,10 +106,13 @@ export default function App() {
                 <Route path="pesanan" element={<RequireRole allowed={['admin', 'staf']}><OrdersQueuePage /></RequireRole>} />
                 <Route path="kurir" element={<RequireRole allowed={['kurir', 'admin']}><CourierTasksPage /></RequireRole>} />
                 <Route path="layanan" element={<RequireRole allowed={['admin', 'staf']}><ServicesCrudPage /></RequireRole>} />
+                <Route path="stok" element={<RequireRole allowed={['admin', 'staf']}><InventoryPage /></RequireRole>} />
+                <Route path="keuangan" element={<RequireRole allowed={['admin', 'staf']}><FinanceReportPage /></RequireRole>} />
+                <Route path="komplain" element={<RequireRole allowed={['admin', 'staf']}><ComplaintsPanelPage /></RequireRole>} />
                 <Route path="chat" element={<RequireRole allowed={['admin', 'staf']}><ChatInboxPage /></RequireRole>} />
                 <Route path="voucher" element={<RequireRole allowed={['admin']}><VouchersPage /></RequireRole>} />
                 <Route path="pengguna" element={<RequireRole allowed={['admin']}><UsersPage /></RequireRole>} />
-                <Route path="ulasan" element={<RequireRole allowed={['admin']}><ReviewsPage /></RequireRole>} />
+                <Route path="ulasan" element={<RequireRole allowed={['admin', 'staf']}><ReviewsPage /></RequireRole>} />
                 <Route path="aktivitas" element={<RequireRole allowed={['admin', 'staf']}><ActivityLogsPage /></RequireRole>} />
               </Route>
 

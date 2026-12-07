@@ -11,6 +11,7 @@ import { Bar } from 'react-chartjs-2';
 import { Wallet, ShoppingBag, Sparkles, Truck, Plus, CheckCircle2, Banknote } from 'lucide-react';
 import {
   PageTransition,
+  AnimatedCard,
   OrderStatusBadge,
   PaymentStatusBadge,
   SpringButton,
@@ -186,12 +187,12 @@ export function AdminDashboardPage() {
           </div>
         </div>
 
-        {/* 4 Apple KPI Cards (FigCraft Page 02) */}
+        {/* 4 Apple KPI Cards */}
         <div className="grid-4">
-          {kpis.map((k) => {
+          {kpis.map((k, idx) => {
             const Icon = k.icon;
             return (
-              <div key={k.label} className="surface-card-sm" style={{ padding: 18 }}>
+              <AnimatedCard key={k.label} delay={idx * 0.04} className="surface-card-sm card-glow" style={{ padding: 18 }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 14 }}>
                   <div style={{ width: 34, height: 34, borderRadius: 11, background: k.iconBg, color: k.iconColor, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
                     <Icon size={17} />
@@ -202,7 +203,7 @@ export function AdminDashboardPage() {
                   {k.value}
                 </div>
                 <div style={{ fontSize: 12, color: 'var(--ink-muted)', fontWeight: 600, marginTop: 2 }}>{k.label}</div>
-              </div>
+              </AnimatedCard>
             );
           })}
         </div>

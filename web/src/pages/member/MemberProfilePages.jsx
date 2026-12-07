@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { MapPin, Plus, Trash2, Check, User, Shield, LogOut, ChevronRight } from 'lucide-react';
+import { MapPin, Plus, Trash2, Check, User, Shield, ShieldAlert, LogOut, ChevronRight } from 'lucide-react';
 import { PageTransition, SpringButton, BottomSheetModal, EmptyState } from '../../components/MotionPrimitives.jsx';
+import { MapPicker } from '../../components/MapPicker.jsx';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { useToast } from '../../context/ToastContext.jsx';
 import { api } from '../../lib/api.js';
@@ -17,6 +18,8 @@ export function AddressesPage() {
     fullAddress: '',
     district: 'Cirebon',
     notes: '',
+    lat: -6.732023,
+    lng: 108.552316,
     isDefault: true,
   });
 
@@ -28,7 +31,7 @@ export function AddressesPage() {
       await api.post('/api/auth/addresses', form);
       await refreshUser();
       setModalOpen(false);
-      setForm({ label: 'Kantor', recipientName: user?.name || '', phone: user?.phone || '', fullAddress: '', district: 'Cirebon', notes: '', isDefault: false });
+      setForm({ label: 'Kantor', recipientName: user?.name || '', phone: user?.phone || '', fullAddress: '', district: 'Cirebon', notes: '', lat: -6.732023, lng: 108.552316, isDefault: false });
       showToast('Alamat baru berhasil disimpan.');
     } catch (err) {
       showToast(err.message, 'error');
@@ -87,6 +90,11 @@ export function AddressesPage() {
                 </div>
                 <div style={{ fontSize: 13.5, fontWeight: 600, marginTop: 6 }}>{a.recipientName} · {a.phone}</div>
                 <div style={{ fontSize: 13.5, color: 'var(--ink-secondary)', marginTop: 4 }}>{a.fullAddress}</div>
+                {a.lat && a.lng && (
+                  <div style={{ fontSize: 11.5, color: 'var(--brand-primary)', fontWeight: 600, marginTop: 4 }}>
+                    Pin GPS: {a.lat}, {a.lng}
+                  </div>
+                )}
                 {a.notes && <div style={{ fontSize: 12, color: 'var(--ink-muted)', marginTop: 4 }}>Patokan: {a.notes}</div>}
                 <div style={{ display: 'flex', gap: 8, marginTop: 14 }}>
                   {!a.isDefault && (
@@ -103,8 +111,20 @@ export function AddressesPage() {
           </div>
         )}
 
-        <BottomSheetModal open={modalOpen} onClose={() => setModalOpen(false)} title="Tambah Alamat Baru">
+        <BottomSheetModal open={modalOpen} onClose={() => setModalOpen(false)} title="Tambah Alamat Baru" maxWidth={620}>
           <form onSubmit={handleAdd} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+            <MapPicker
+              lat={form.lat}
+              lng={form.lng}
+              onChange={({ lat, lng, address }) =>
+                setForm((prev) => ({
+                  ...prev,
+                  lat,
+                  lng,
+                  fullAddress: address || prev.fullAddress,
+                }))
+              }
+            />
             <div className="grid-2">
               <div className="field-group">
                 <label className="field-label">Label Alamat</label>
@@ -237,7 +257,20 @@ export function ProfilePage() {
               </div>
               <div>
                 <div style={{ fontWeight: 700, fontSize: 14.5 }}>Buku Alamat ({user?.addresses?.length || 0})</div>
-                <div style={{ fontSize: 12.5, color: 'var(--ink-muted)' }}>Kelola alamat penjemputan utama</div>
+                <div style={{ fontSize: 12.5, color: 'var(--ink-muted)' }}>Kelola alamat penjemputan & pin peta</div>
+              </div>
+            </div>
+            <ChevronRight size={17} color="var(--ink-muted)" />
+          </Link>
+
+          <Link to="/member/komplain" className="ios-grouped-row">
+            <div style={{ display: 'flex', alignItems: 'center', gap: 13 }}>
+              <div style={{ width: 38, height: 38, borderRadius: 12, background: '#FFF4E5', color: '#B4690E', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                <ShieldAlert size={18} />
+              </div>
+              <div>
+                <div style={{ fontWeight: 700, fontSize: 14.5 }}>Komplain & Garansi</div>
+                <div style={{ fontSize: 12.5, color: 'var(--ink-muted)' }}>Klaim garansi cuci ulang & pantau tindak lanjut</div>
               </div>
             </div>
             <ChevronRight size={17} color="var(--ink-muted)" />

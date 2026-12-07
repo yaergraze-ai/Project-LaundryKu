@@ -2,6 +2,7 @@ import React, { useEffect, useState, useCallback } from 'react';
 import { Plus, Trash2, Send, Star, MessageCircle } from 'lucide-react';
 import { PageTransition, SpringButton, BottomSheetModal, EmptyState } from '../../components/MotionPrimitives.jsx';
 import { api } from '../../lib/api.js';
+import { useAuth } from '../../context/AuthContext.jsx';
 import { useToast } from '../../context/ToastContext.jsx';
 import { formatDateTime, formatRupiah } from '../../lib/format.js';
 
@@ -333,8 +334,11 @@ export function ChatInboxPage() {
 }
 
 export function ReviewsPage() {
+  const { user } = useAuth();
   const { showToast } = useToast();
   const [reviews, setReviews] = useState([]);
+  const [replyTarget, setReplyTarget] = useState(null);
+  const [replyText, setReplyText] = useState('');
 
   const load = useCallback(() => {
     api.get('/api/reviews').then((r) => setReviews(r.data || [])).catch(() => {});
@@ -355,29 +359,83 @@ export function ReviewsPage() {
     }
   };
 
+  const saveReply = async (e) => {
+    e.preventDefault();
+    if (!replyTarget || !replyText.trim()) return;
+    try {
+      await api.put(`/api/reviews/${replyTarget._id}/reply`, { adminReply: replyText.trim() });
+      showToast('Balasan ulasan berhasil dipublikasikan.');
+      setReplyTarget(null);
+      setReplyText('');
+      load();
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+  };
+
   return (
     <PageTransition>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
-        <h1 style={{ margin: 0, fontSize: 24, fontWeight: 800 }}>Ulasan Pelanggan</h1>
+        <h1 style={{ margin: 0, fontSize: 24, fontWeight: 800 }}>Ulasan Pelanggan & Balasan Outlet</h1>
         <div className="grid-3">
           {reviews.map((r) => (
-            <div key={r._id} className="surface-card-sm" style={{ padding: 18 }}>
-              <div style={{ display: 'flex', gap: 3, marginBottom: 8 }}>
+            <div key={r._id} className="surface-card-sm card-glow" style={{ padding: 18, display: 'flex', flexDirection: 'column', gap: 10 }}>
+              <div style={{ display: 'flex', gap: 3 }}>
                 {Array.from({ length: r.rating }).map((_, idx) => (
                   <Star key={idx} size={15} fill="#D99B26" color="#D99B26" />
                 ))}
               </div>
-              <p style={{ margin: '0 0 12px', fontSize: 14 }}>“{r.comment}”</p>
-              <div style={{ fontSize: 13, fontWeight: 700 }}>{r.customerName}</div>
-              <div style={{ fontSize: 12, color: 'var(--ink-muted)' }}>{r.serviceSummary}</div>
-              <div style={{ marginTop: 12 }}>
-                <button type="button" className="btn btn-danger btn-sm" onClick={() => remove(r._id)}>
-                  <Trash2 size={13} /> Hapus
-                </button>
+              <p style={{ margin: 0, fontSize: 14, lineHeight: 1.55, flex: 1 }}>“{r.comment}”</p>
+              {r.adminReply && (
+                <div style={{ padding: '10px 12px', borderRadius: 12, background: 'var(--brand-tint)', fontSize: 12.5 }}>
+                  <strong style={{ color: 'var(--brand-primary)', display: 'block', marginBottom: 2 }}>Balasan Outlet:</strong>
+                  {r.adminReply}
+                </div>
+              )}
+              <div>
+                <div style={{ fontSize: 13, fontWeight: 700 }}>{r.customerName}</div>
+                <div style={{ fontSize: 12, color: 'var(--ink-muted)' }}>{r.serviceSummary}</div>
+              </div>
+              <div style={{ display: 'flex', gap: 8, marginTop: 4 }}>
+                <SpringButton
+                  className="btn btn-soft btn-sm"
+                  onClick={() => {
+                    setReplyTarget(r);
+                    setReplyText(r.adminReply || 'Terima kasih banyak atas kepercayaannya kepada LaundryKu Cirebon!');
+                  }}
+                >
+                  <Send size={13} /> {r.adminReply ? 'Ubah Balasan' : 'Balas'}
+                </SpringButton>
+                {user?.role === 'admin' && (
+                  <button type="button" className="btn btn-danger btn-sm" onClick={() => remove(r._id)}>
+                    <Trash2 size={13} /> Hapus
+                  </button>
+                )}
               </div>
             </div>
           ))}
         </div>
+
+        <BottomSheetModal
+          open={Boolean(replyTarget)}
+          onClose={() => setReplyTarget(null)}
+          title="Balas Ulasan Pelanggan"
+          subtitle={replyTarget ? `Ulasan dari ${replyTarget.customerName}` : ''}
+        >
+          <form onSubmit={saveReply} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+            <div className="field-group">
+              <label className="field-label">Balasan Resmi Outlet</label>
+              <textarea
+                className="field-textarea"
+                rows={3}
+                required
+                value={replyText}
+                onChange={(e) => setReplyText(e.target.value)}
+              />
+            </div>
+            <SpringButton type="submit" className="btn btn-primary btn-block">Publikasikan Balasan</SpringButton>
+          </form>
+        </BottomSheetModal>
       </div>
     </PageTransition>
   );

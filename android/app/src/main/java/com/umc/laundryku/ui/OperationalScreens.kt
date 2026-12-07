@@ -1,9 +1,13 @@
 package com.umc.laundryku.ui
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -14,6 +18,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -21,63 +28,77 @@ import androidx.compose.ui.unit.sp
 import com.umc.laundryku.data.*
 import com.umc.laundryku.ui.theme.*
 
+/* ==========================================================================
+   1. COURIER TASKS SCREEN
+   ========================================================================== */
 @Composable
 fun CourierTasksScreen(
     state: UiState,
     onRefresh: () -> Unit,
-    onUpdateStatus: (String, String) -> Unit,
+    onUpdateStatus: (String, String, Double?) -> Unit,
     onConfirmCash: (String) -> Unit
 ) {
-    LazyColumn(
-        modifier = Modifier.fillMaxSize().background(WarmAlabaster),
-        contentPadding = PaddingValues(18.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        item {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Column {
-                    Text("Tugas Kurir", fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
-                    Text("Jemput, serahkan ke outlet, antar & terima COD", fontSize = 12.5.sp, color = InkSecondary)
+    AmbientMeshContainer {
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(18.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            item {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Column {
+                        Text("Tugas Kurir", fontSize = 24.sp, fontWeight = FontWeight.ExtraBold)
+                        Text("Jemput, serahkan ke outlet, antar & terima COD", fontSize = 12.5.sp, color = InkSecondary)
+                    }
+                    IconButton(onClick = onRefresh, modifier = Modifier.clip(CircleShape).background(PureWhite)) {
+                        Icon(Icons.Default.Refresh, null, tint = ForestTeal)
+                    }
                 }
-                IconButton(onClick = onRefresh) { Icon(Icons.Default.Refresh, null, tint = ForestTeal) }
             }
-        }
-        items(state.orders) { o ->
-            Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = PureWhite)) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text(o.ticketCode, fontWeight = FontWeight.ExtraBold)
-                        Text(formatRupiah(if (o.grandTotal > 0) o.grandTotal else o.totalAmount), fontWeight = FontWeight.ExtraBold, color = ForestTeal)
-                    }
-                    Text("${o.customerName} · ${o.customerPhone}", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-                    val shownAddress = if (o.status == "siap_antar" || o.status == "diantar_kurir") {
-                        o.deliveryAddress.ifBlank { o.pickupAddress }.ifBlank { "Outlet LaundryKu" }
-                    } else {
-                        o.pickupAddress.ifBlank { o.deliveryAddress }.ifBlank { "Outlet LaundryKu" }
-                    }
-                    Text(shownAddress, fontSize = 12.5.sp, color = InkSecondary)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        StatusPill(statusLabel(o.status), ForestTealTint, ForestTeal)
-                        StatusPill(paymentStatusLabel(o.paymentStatus), if (o.paymentStatus == "lunas") StatusSuccessBg else StatusWarnBg, if (o.paymentStatus == "lunas") StatusSuccess else StatusWarn)
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        when (o.status) {
-                            "menunggu_jemput" -> Button(onClick = { onUpdateStatus(o.id, "dijemput_kurir") }, shape = RoundedCornerShape(99.dp)) { Text("Klaim & Jemput") }
-                            "dijemput_kurir" -> Button(onClick = { onUpdateStatus(o.id, "antrean_cuci") }, shape = RoundedCornerShape(99.dp)) { Text("Tiba di Outlet") }
-                            "siap_antar" -> Button(onClick = { onUpdateStatus(o.id, "diantar_kurir") }, shape = RoundedCornerShape(99.dp)) { Text("Mulai Antar") }
-                            "diantar_kurir" -> {
-                                if (o.paymentStatus != "lunas") {
+            items(state.orders) { o ->
+                BouncyGlowCard(cornerRadius = 20.dp) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text(o.ticketCode, fontWeight = FontWeight.ExtraBold)
+                            Text(formatRupiah(if (o.grandTotal > 0) o.grandTotal else o.totalAmount), fontWeight = FontWeight.ExtraBold, color = ForestTeal)
+                        }
+                        Text("${o.customerName} · ${o.customerPhone}", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                        val shownAddress = if (o.status == "siap_antar" || o.status == "diantar_kurir") {
+                            o.deliveryAddress.ifBlank { o.pickupAddress }.ifBlank { "Outlet LaundryKu" }
+                        } else {
+                            o.pickupAddress.ifBlank { o.deliveryAddress }.ifBlank { "Outlet LaundryKu" }
+                        }
+                        Text(shownAddress, fontSize = 12.5.sp, color = InkSecondary)
+                        if (o.pickupLat != null && o.pickupLng != null) {
+                            Text("GPS: ${o.pickupLat}, ${o.pickupLng} (${haversineKmFromOutlet(o.pickupLat, o.pickupLng)} km)", fontSize = 11.5.sp, color = ForestTeal, fontWeight = FontWeight.Bold)
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            StatusPill(statusLabel(o.status), ForestTealTint, ForestTeal)
+                            StatusPill(
+                                paymentStatusLabel(o.paymentStatus),
+                                if (o.paymentStatus == "lunas") StatusSuccessBg else StatusWarnBg,
+                                if (o.paymentStatus == "lunas") StatusSuccess else StatusWarn
+                            )
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            when (o.status) {
+                                "menunggu_jemput" -> Button(onClick = { onUpdateStatus(o.id, "dijemput_kurir", null) }, shape = RoundedCornerShape(99.dp)) { Text("Klaim & Jemput") }
+                                "dijemput_kurir" -> Button(onClick = { onUpdateStatus(o.id, "antrean_cuci", null) }, shape = RoundedCornerShape(99.dp)) { Text("Tiba di Outlet") }
+                                "siap_antar" -> Button(onClick = { onUpdateStatus(o.id, "diantar_kurir", null) }, shape = RoundedCornerShape(99.dp)) { Text("Mulai Antar") }
+                                "diantar_kurir" -> {
+                                    if (o.paymentStatus != "lunas") {
+                                        Button(
+                                            onClick = { onConfirmCash(o.id) },
+                                            colors = ButtonDefaults.buttonColors(containerColor = Terracotta),
+                                            shape = RoundedCornerShape(99.dp)
+                                        ) { Text("Terima COD Lunas") }
+                                    }
                                     Button(
-                                        onClick = { onConfirmCash(o.id) },
-                                        colors = ButtonDefaults.buttonColors(containerColor = Terracotta),
+                                        onClick = { onUpdateStatus(o.id, "selesai", null) },
+                                        enabled = o.paymentStatus == "lunas",
                                         shape = RoundedCornerShape(99.dp)
-                                    ) { Text("Terima COD Lunas") }
+                                    ) { Text("Selesai") }
                                 }
-                                Button(
-                                    onClick = { onUpdateStatus(o.id, "selesai") },
-                                    enabled = o.paymentStatus == "lunas",
-                                    shape = RoundedCornerShape(99.dp)
-                                ) { Text("Selesai") }
                             }
                         }
                     }
@@ -87,75 +108,192 @@ fun CourierTasksScreen(
     }
 }
 
+/* ==========================================================================
+   2. ORDERS QUEUE & KANBAN STAGE BOARD + WALK-IN POS KASIR
+   ========================================================================== */
 @Composable
 fun OrdersQueueScreen(
     state: UiState,
     onRefresh: () -> Unit,
-    onUpdateStatus: (String, String) -> Unit,
+    onUpdateStatus: (String, String, Double?) -> Unit,
     onConfirmCash: (String) -> Unit,
-    onDeleteOrder: (String) -> Unit
+    onDeleteOrder: (String) -> Unit,
+    onCreateWalkIn: (String, String, String, Double, String, () -> Unit) -> Unit
 ) {
     val isAdmin = state.user?.role == "admin"
+    var selectedStage by remember { mutableStateOf("all") }
+    var walkInOpen by remember { mutableStateOf(false) }
+    var guestName by remember { mutableStateOf("") }
+    var guestPhone by remember { mutableStateOf("") }
+    var selectedSvcId by remember(state.services) { mutableStateOf(state.services.firstOrNull()?.id ?: "") }
+    var qtyText by remember { mutableStateOf("2") }
+    var walkInNote by remember { mutableStateOf("") }
+    val weightInputs = remember { mutableStateMapOf<String, String>() }
 
-    LazyColumn(
-        modifier = Modifier.fillMaxSize().background(WarmAlabaster),
-        contentPadding = PaddingValues(18.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        item {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Column {
-                    Text("Antrean Pesanan (${state.orders.size})", fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
-                    Text("Proses cuci, konfirmasi tunai, sinkron ke Web", fontSize = 12.5.sp, color = InkSecondary)
-                }
-                IconButton(onClick = onRefresh) { Icon(Icons.Default.Refresh, null, tint = ForestTeal) }
-            }
-        }
+    val stages = listOf(
+        "all" to "Semua",
+        "menunggu_jemput" to "Jemput",
+        "antrean_cuci" to "Antrean",
+        "sedang_dicuci" to "Dicuci",
+        "setrika_packing" to "Setrika",
+        "siap_antar" to "Siap Antar",
+        "selesai" to "Selesai"
+    )
 
-        items(state.orders) { o ->
-            val nextPair = when (o.status) {
-                "menunggu_jemput" -> "antrean_cuci" to "Terima Outlet"
-                "antrean_cuci" -> "sedang_dicuci" to "Mulai Cuci"
-                "sedang_dicuci" -> "setrika_packing" to "Setrika"
-                "setrika_packing" -> "siap_antar" to "Siap Antar"
-                "siap_antar" -> if (isAdmin || o.deliveryType == "self_pickup") ("selesai" to "Selesai") else null
-                else -> null
-            }
+    val visibleOrders = remember(state.orders, selectedStage) {
+        if (selectedStage == "all") state.orders else state.orders.filter { it.status == selectedStage }
+    }
 
-            Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = PureWhite)) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text(o.ticketCode, fontWeight = FontWeight.ExtraBold)
-                        Text(formatRupiah(if (o.grandTotal > 0) o.grandTotal else o.totalAmount), fontWeight = FontWeight.ExtraBold, color = ForestTeal)
-                    }
-                    Text("${o.customerName} · ${o.customerPhone}", fontSize = 13.5.sp, color = InkSecondary)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        StatusPill(statusLabel(o.status), ForestTealTint, ForestTeal)
-                        StatusPill(paymentStatusLabel(o.paymentStatus), if (o.paymentStatus == "lunas") StatusSuccessBg else StatusWarnBg, if (o.paymentStatus == "lunas") StatusSuccess else StatusWarn)
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (o.paymentStatus != "lunas" && o.status != "dibatalkan") {
-                            FilledTonalButton(onClick = { onConfirmCash(o.id) }, shape = RoundedCornerShape(99.dp)) {
-                                Text("Lunas Tunai", fontSize = 12.sp)
-                            }
+    AmbientMeshContainer {
+        Box(Modifier.fillMaxSize()) {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(18.dp, 18.dp, 18.dp, 90.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                item {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Column {
+                            Text("Antrean & Kanban (${visibleOrders.size})", fontSize = 23.sp, fontWeight = FontWeight.ExtraBold)
+                            Text("Geser tahap Kanban, timbang aktual & Walk-in POS", fontSize = 12.5.sp, color = InkSecondary)
                         }
-                        nextPair?.let { (st, lbl) ->
-                            Button(onClick = { onUpdateStatus(o.id, st) }, shape = RoundedCornerShape(99.dp)) {
-                                Text(lbl, fontSize = 12.sp)
-                            }
-                        }
-                        if (isAdmin) {
-                            IconButton(onClick = { onDeleteOrder(o.id) }) {
-                                Icon(Icons.Default.Delete, null, tint = StatusDanger)
-                            }
+                        IconButton(onClick = onRefresh, modifier = Modifier.clip(CircleShape).background(PureWhite)) {
+                            Icon(Icons.Default.Refresh, null, tint = ForestTeal)
                         }
                     }
                 }
+
+                // Swipeable Kanban Stage Pills with live order counts
+                item {
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(stages) { (key, lbl) ->
+                            val count = if (key == "all") state.orders.size else state.orders.count { it.status == key }
+                            FilterChip(
+                                selected = selectedStage == key,
+                                onClick = { selectedStage = key },
+                                label = { Text("$lbl ($count)", fontWeight = FontWeight.Bold, fontSize = 12.sp) }
+                            )
+                        }
+                    }
+                }
+
+                items(visibleOrders) { o ->
+                    val nextPair = when (o.status) {
+                        "menunggu_jemput" -> "antrean_cuci" to "Terima Outlet"
+                        "antrean_cuci" -> "sedang_dicuci" to "Mulai Cuci"
+                        "sedang_dicuci" -> "setrika_packing" to "Setrika"
+                        "setrika_packing" -> "siap_antar" to "Siap Antar"
+                        "siap_antar" -> if (isAdmin || o.deliveryType == "self_pickup") ("selesai" to "Selesai") else null
+                        else -> null
+                    }
+
+                    BouncyGlowCard(cornerRadius = 20.dp) {
+                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Text(o.ticketCode, fontWeight = FontWeight.ExtraBold)
+                                    if (o.isWalkIn) StatusPill("Walk-in", SoftTray, InkSecondary)
+                                }
+                                Text(formatRupiah(if (o.grandTotal > 0) o.grandTotal else o.totalAmount), fontWeight = FontWeight.ExtraBold, color = ForestTeal)
+                            }
+                            Text("${o.customerName} · ${o.customerPhone}", fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold)
+                            Text(o.items.joinToString(" · ") { "${it.serviceName} ×${if (it.qty % 1.0 == 0.0) it.qty.toInt() else it.qty} ${it.unit}" }, fontSize = 12.5.sp, color = InkSecondary)
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                StatusPill(statusLabel(o.status), ForestTealTint, ForestTeal)
+                                StatusPill(
+                                    paymentStatusLabel(o.paymentStatus),
+                                    if (o.paymentStatus == "lunas") StatusSuccessBg else StatusWarnBg,
+                                    if (o.paymentStatus == "lunas") StatusSuccess else StatusWarn
+                                )
+                                o.payment?.channel?.let { ch ->
+                                    Spacer(Modifier.weight(1f))
+                                    PaymentLogoPill(channel = ch, width = 52.dp, height = 24.dp)
+                                }
+                            }
+                            if (o.status == "antrean_cuci") {
+                                OutlinedTextField(
+                                    value = weightInputs[o.id] ?: "",
+                                    onValueChange = { weightInputs[o.id] = it },
+                                    label = { Text("Berat Aktual Timbang (kg, opsional)") },
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                    singleLine = true,
+                                    shape = RoundedCornerShape(14.dp),
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                            }
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                if (o.paymentStatus != "lunas" && o.status != "dibatalkan") {
+                                    Button(
+                                        onClick = { onConfirmCash(o.id) },
+                                        colors = ButtonDefaults.buttonColors(containerColor = Terracotta),
+                                        shape = RoundedCornerShape(99.dp)
+                                    ) { Text("Lunas COD", fontSize = 12.sp, fontWeight = FontWeight.Bold) }
+                                }
+                                nextPair?.let { (st, lbl) ->
+                                    Button(
+                                        onClick = { onUpdateStatus(o.id, st, weightInputs[o.id]?.toDoubleOrNull()) },
+                                        shape = RoundedCornerShape(99.dp)
+                                    ) { Text(lbl, fontSize = 12.sp, fontWeight = FontWeight.Bold) }
+                                }
+                                if (isAdmin) {
+                                    Spacer(Modifier.weight(1f))
+                                    IconButton(onClick = { onDeleteOrder(o.id) }) {
+                                        Icon(Icons.Default.Delete, "Hapus", tint = StatusDanger)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
             }
+
+            ExtendedFloatingActionButton(
+                onClick = { walkInOpen = true },
+                containerColor = ForestTeal,
+                contentColor = PureWhite,
+                icon = { Icon(Icons.Default.PointOfSale, null) },
+                text = { Text("Walk-in POS", fontWeight = FontWeight.Bold) },
+                modifier = Modifier.align(Alignment.BottomEnd).padding(18.dp)
+            )
         }
+    }
+
+    if (walkInOpen) {
+        AlertDialog(
+            onDismissRequest = { walkInOpen = false },
+            title = { Text("Terima Pesanan Walk-in (POS)", fontWeight = FontWeight.ExtraBold) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedTextField(value = guestName, onValueChange = { guestName = it }, label = { Text("Nama Pelanggan Tamu") }, singleLine = true)
+                    OutlinedTextField(value = guestPhone, onValueChange = { guestPhone = it }, label = { Text("No. WhatsApp / HP") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone), singleLine = true)
+                    Text("Pilih Layanan:", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = InkMuted)
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        items(state.services) { svc ->
+                            FilterChip(selected = selectedSvcId == svc.id, onClick = { selectedSvcId = svc.id }, label = { Text(svc.name, fontSize = 11.5.sp) })
+                        }
+                    }
+                    OutlinedTextField(value = qtyText, onValueChange = { qtyText = it }, label = { Text("Jumlah (kg / pcs)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true)
+                    OutlinedTextField(value = walkInNote, onValueChange = { walkInNote = it }, label = { Text("Catatan (Opsional)") }, singleLine = true)
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        onCreateWalkIn(guestName, guestPhone, selectedSvcId, qtyText.toDoubleOrNull() ?: 2.0, walkInNote) {
+                            walkInOpen = false; guestName = ""; guestPhone = ""; qtyText = "2"; walkInNote = ""
+                        }
+                    },
+                    enabled = guestName.isNotBlank() && guestPhone.isNotBlank() && selectedSvcId.isNotBlank()
+                ) { Text("Simpan POS") }
+            },
+            dismissButton = { TextButton(onClick = { walkInOpen = false }) { Text("Batal") } }
+        )
     }
 }
 
+/* ==========================================================================
+   3. MANAGE SERVICES CRUD SCREEN (With HD Service Photos)
+   ========================================================================== */
 @Composable
 fun ManageServicesScreen(
     state: UiState,
@@ -181,56 +319,66 @@ fun ManageServicesScreen(
         showDialog = true
     }
 
-    Box(Modifier.fillMaxSize().background(WarmAlabaster)) {
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(18.dp, 18.dp, 18.dp, 88.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            item {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Column {
-                        Text("Kelola Layanan (CRUD)", fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
-                        Text("Tambah/ubah di Android langsung sinkron ke Web!", fontSize = 12.5.sp, color = InkSecondary)
-                    }
-                    IconButton(onClick = onRefresh) { Icon(Icons.Default.Refresh, null, tint = ForestTeal) }
-                }
-            }
-            items(state.services) { svc ->
-                Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = PureWhite)) {
-                    Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text(svc.name, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                            Text("${formatRupiah(svc.price)} / ${svc.unit} · ${svc.etaHours} jam", color = ForestTeal, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                            if (svc.description.isNotBlank()) {
-                                Text(svc.description, fontSize = 12.sp, color = InkMuted, maxLines = 2)
-                            }
+    AmbientMeshContainer {
+        Box(Modifier.fillMaxSize()) {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(18.dp, 18.dp, 18.dp, 88.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                item {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Column {
+                            Text("Kelola Layanan (CRUD)", fontSize = 23.sp, fontWeight = FontWeight.ExtraBold)
+                            Text("Ubah di Android langsung sinkron ke Web!", fontSize = 12.5.sp, color = InkSecondary)
                         }
-                        Row {
-                            IconButton(onClick = { openModal(svc) }) { Icon(Icons.Default.Edit, "Ubah", tint = ForestTeal) }
-                            if (state.user?.role == "admin") {
-                                IconButton(onClick = { onDeleteService(svc.id) }) { Icon(Icons.Default.Delete, "Hapus", tint = StatusDanger) }
-                            }
+                        IconButton(onClick = onRefresh, modifier = Modifier.clip(CircleShape).background(PureWhite)) {
+                            Icon(Icons.Default.Refresh, null, tint = ForestTeal)
                         }
                     }
                 }
+                items(state.services) { svc ->
+                    BouncyGlowCard(cornerRadius = 20.dp) {
+                        Row(Modifier.fillMaxWidth().padding(14.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Image(
+                                painter = painterResource(servicePhotoDrawable(svc.imageKey, svc.category)),
+                                contentDescription = svc.name,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.size(58.dp).clip(RoundedCornerShape(14.dp))
+                            )
+                            Column(Modifier.weight(1f)) {
+                                Text(svc.name, fontWeight = FontWeight.ExtraBold, fontSize = 14.5.sp)
+                                Text("${formatRupiah(svc.price)} / ${svc.unit} · ${svc.etaHours} jam", color = ForestTeal, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                if (svc.description.isNotBlank()) {
+                                    Text(svc.description, fontSize = 11.5.sp, color = InkMuted, maxLines = 2)
+                                }
+                            }
+                            Row {
+                                IconButton(onClick = { openModal(svc) }) { Icon(Icons.Default.Edit, "Ubah", tint = ForestTeal) }
+                                if (state.user?.role == "admin") {
+                                    IconButton(onClick = { onDeleteService(svc.id) }) { Icon(Icons.Default.Delete, "Hapus", tint = StatusDanger) }
+                                }
+                            }
+                        }
+                    }
+                }
             }
-        }
 
-        FloatingActionButton(
-            onClick = { openModal(null) },
-            containerColor = ForestTeal,
-            contentColor = PureWhite,
-            modifier = Modifier.align(Alignment.BottomEnd).padding(20.dp)
-        ) {
-            Icon(Icons.Default.Add, "Tambah Layanan")
+            FloatingActionButton(
+                onClick = { openModal(null) },
+                containerColor = ForestTeal,
+                contentColor = PureWhite,
+                modifier = Modifier.align(Alignment.BottomEnd).padding(20.dp)
+            ) {
+                Icon(Icons.Default.Add, "Tambah Layanan")
+            }
         }
     }
 
     if (showDialog) {
         AlertDialog(
             onDismissRequest = { showDialog = false },
-            title = { Text(if (editing == null) "Tambah Layanan Baru" else "Ubah Layanan") },
+            title = { Text(if (editing == null) "Tambah Layanan Baru" else "Ubah Layanan", fontWeight = FontWeight.ExtraBold) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Nama Layanan") }, singleLine = true)
@@ -255,53 +403,119 @@ fun ManageServicesScreen(
                     onSaveService(editing?.id, payload) { showDialog = false }
                 }) { Text("Simpan") }
             },
-            dismissButton = {
-                TextButton(onClick = { showDialog = false }) { Text("Batal") }
-            }
+            dismissButton = { TextButton(onClick = { showDialog = false }) { Text("Batal") } }
         )
     }
 }
 
+/* ==========================================================================
+   4. STATS & ENTERPRISE HUB SCREEN (100% Web Panel Parity Launcher!)
+   ========================================================================== */
+private data class ModuleTile(
+    val key: String,
+    val title: String,
+    val subtitle: String,
+    val icon: ImageVector,
+    val tintBg: Color,
+    val tintFg: Color
+)
+
 @Composable
-fun StatsScreen(state: UiState, onRefresh: () -> Unit) {
+fun StatsScreen(
+    state: UiState,
+    onRefresh: () -> Unit,
+    onOpenModule: (String) -> Unit
+) {
     val stats = state.stats
-    LazyColumn(
-        modifier = Modifier.fillMaxSize().background(WarmAlabaster),
-        contentPadding = PaddingValues(18.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
-    ) {
-        item {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text("Ringkasan & Omzet", fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
-                IconButton(onClick = onRefresh) { Icon(Icons.Default.Refresh, null, tint = ForestTeal) }
-            }
+    val isAdmin = state.user?.role == "admin"
+
+    val modules = buildList {
+        add(ModuleTile("inventory", "Stok Bahan Baku", if (state.lowStockCount > 0) "${state.lowStockCount} stok menipis!" else "${state.inventory.size} item aman", Icons.Default.Inventory, ForestTealTint, ForestTeal))
+        add(ModuleTile("finance", "Keuangan & Laba", "Laba ${formatRupiah(state.financeSummary.netProfit)}", Icons.Default.AccountBalanceWallet, StatusSuccessBg, StatusSuccess))
+        add(ModuleTile("complaints", "Komplain & Garansi", "${state.complaints.count { it.status != "selesai" }} tiket aktif", Icons.Default.VerifiedUser, StatusWarnBg, StatusWarn))
+        add(ModuleTile("chat_inbox", "Chat Pelanggan", "${state.chatThreads.size} percakapan", Icons.Default.Chat, Color(0xFFE7F0FD), SapphireBlue))
+        add(ModuleTile("reviews", "Ulasan & Balasan", "${state.reviews.size} ulasan terbit", Icons.Default.Star, StatusWarnBg, Color(0xFFB4690E)))
+        if (isAdmin) {
+            add(ModuleTile("vouchers", "Voucher Promo", "${state.vouchers.size} kode promo", Icons.Default.ConfirmationNumber, TerracottaTint, Terracotta))
+            add(ModuleTile("users", "Akun & Peran", "${state.managedUsers.size} akun terdaftar", Icons.Default.Group, ForestTealTint, ForestTeal))
         }
-        if (stats != null) {
+        add(ModuleTile("logs", "Log Aktivitas", "Audit trail outlet", Icons.Default.Security, SoftTray, InkPrimary))
+    }
+
+    AmbientMeshContainer {
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(18.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
             item {
-                Card(shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = ForestTeal)) {
-                    Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text("TOTAL OMZET LUNAS", fontSize = 11.5.sp, color = Color(0xFFB7EAE0), fontWeight = FontWeight.Bold)
-                        Text(formatRupiah(stats.omzetLunas), fontSize = 30.sp, fontWeight = FontWeight.ExtraBold, color = PureWhite)
-                        Text("${stats.completedOrders} selesai · ${stats.activeOrders} aktif · ★ ${stats.averageRating}", fontSize = 13.sp, color = Color(0xFFDFF6F0))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Column {
+                        Text("Panel Operasional", fontSize = 25.sp, fontWeight = FontWeight.ExtraBold)
+                        Text("100% Sinkron Web Panel & MongoDB Atlas", fontSize = 12.5.sp, color = InkSecondary)
+                    }
+                    IconButton(onClick = onRefresh, modifier = Modifier.clip(CircleShape).background(PureWhite)) {
+                        Icon(Icons.Default.Refresh, null, tint = ForestTeal)
                     }
                 }
             }
-            item {
-                Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = PureWhite)) {
-                    Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text("Omzet 7 Hari Terakhir", fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                        val maxVal = maxOf(1, stats.dailyRevenue.maxOfOrNull { it.omzet } ?: 1)
-                        stats.dailyRevenue.forEach { d ->
-                            val ratio = (d.omzet.toFloat() / maxVal.toFloat()).coerceIn(0.05f, 1f)
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                Text(d.label, modifier = Modifier.width(34.dp), fontWeight = FontWeight.Bold, fontSize = 12.5.sp)
-                                Box(Modifier.weight(1f).height(14.dp).clip(RoundedCornerShape(99.dp)).background(SoftTray)) {
-                                    Box(Modifier.fillMaxWidth(ratio).fillMaxHeight().clip(RoundedCornerShape(99.dp)).background(ForestTeal))
+
+            if (stats != null) {
+                item {
+                    MetallicWalletPass(variant = PassVariant.EMERALD) {
+                        Text("TOTAL OMZET LUNAS", fontSize = 11.sp, color = MintGlow, fontWeight = FontWeight.ExtraBold)
+                        Spacer(Modifier.height(4.dp))
+                        Text(formatRupiah(stats.omzetLunas), fontSize = 32.sp, fontWeight = FontWeight.ExtraBold, color = PureWhite)
+                        Text("${stats.completedOrders} selesai · ${stats.activeOrders} aktif · ★ ${stats.averageRating}", fontSize = 13.sp, color = Color(0xDCFFFFFF))
+                    }
+                }
+
+                item {
+                    BouncyGlowCard(cornerRadius = 22.dp) {
+                        Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Text("Omzet 7 Hari Terakhir", fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
+                            val maxVal = maxOf(1, stats.dailyRevenue.maxOfOrNull { it.omzet } ?: 1)
+                            stats.dailyRevenue.forEach { d ->
+                                val ratio = (d.omzet.toFloat() / maxVal.toFloat()).coerceIn(0.06f, 1f)
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    Text(d.label, modifier = Modifier.width(34.dp), fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                    Box(Modifier.weight(1f).height(13.dp).clip(RoundedCornerShape(99.dp)).background(SoftTray)) {
+                                        Box(Modifier.fillMaxWidth(ratio).fillMaxHeight().clip(RoundedCornerShape(99.dp)).background(if (d.omzet == maxVal && maxVal > 1) ForestTeal else Color(0xFF72B5A8)))
+                                    }
+                                    Text(formatRupiah(d.omzet), fontSize = 12.sp, fontWeight = FontWeight.Bold)
                                 }
-                                Text(formatRupiah(d.omzet), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                             }
                         }
                     }
+                }
+            }
+
+            item {
+                Text("MODUL MANAJEMEN OUTLET LENGKAP", fontSize = 11.5.sp, fontWeight = FontWeight.ExtraBold, color = InkMuted)
+            }
+
+            // 2-column grid of Enterprise Modules
+            items(modules.chunked(2)) { row ->
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    row.forEach { m ->
+                        BouncyGlowCard(
+                            modifier = Modifier.weight(1f),
+                            cornerRadius = 20.dp,
+                            onClick = { onOpenModule(m.key) }
+                        ) {
+                            Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Box(
+                                    modifier = Modifier.size(40.dp).clip(RoundedCornerShape(13.dp)).background(m.tintBg),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(m.icon, null, tint = m.tintFg, modifier = Modifier.size(21.dp))
+                                }
+                                Text(m.title, fontWeight = FontWeight.ExtraBold, fontSize = 14.5.sp)
+                                Text(m.subtitle, fontSize = 12.sp, color = InkMuted, maxLines = 1)
+                            }
+                        }
+                    }
+                    if (row.size == 1) Spacer(Modifier.weight(1f))
                 }
             }
         }

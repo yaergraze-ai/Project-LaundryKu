@@ -8,6 +8,8 @@ const reviewSchema = new mongoose.Schema(
     serviceSummary: { type: String, default: '', trim: true },
     rating: { type: Number, required: true, min: 1, max: 5 },
     comment: { type: String, default: '', trim: true, maxlength: 500 },
+    adminReply: { type: String, default: '', trim: true, maxlength: 500 },
+    repliedAt: { type: Date, default: null },
     isPublished: { type: Boolean, default: true },
   },
   { timestamps: true }

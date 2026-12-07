@@ -8,6 +8,8 @@ const addressSchema = new mongoose.Schema(
     fullAddress: { type: String, required: true, trim: true },
     district: { type: String, default: 'Cirebon', trim: true },
     notes: { type: String, default: '', trim: true },
+    lat: { type: Number, default: -6.732023 },
+    lng: { type: Number, default: 108.552316 },
     isDefault: { type: Boolean, default: false },
   },
   { _id: true }

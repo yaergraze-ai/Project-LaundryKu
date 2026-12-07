@@ -552,6 +552,8 @@ export function createAuthRouter({ verifyGoogleToken = verifyGoogleIdToken } = {
         fullAddress: String(fullAddress).trim(),
         district: String(district || 'Cirebon').trim(),
         notes: String(notes || '').trim(),
+        lat: req.body?.lat !== undefined ? Number(req.body.lat) : -6.732023,
+        lng: req.body?.lng !== undefined ? Number(req.body.lng) : 108.552316,
         isDefault: shouldBeDefault,
       });
 

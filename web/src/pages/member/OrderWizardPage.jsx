@@ -18,8 +18,10 @@ import {
   SegmentedControl,
   SpringButton,
   SPRING_GENTLE,
+  SPRING_SNAPPY,
 } from '../../components/MotionPrimitives.jsx';
 import { PaymentLogo, QrisEwalletStrip } from '../../components/PaymentLogo.jsx';
+import { MapPicker } from '../../components/MapPicker.jsx';
 import { api } from '../../lib/api.js';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { useToast } from '../../context/ToastContext.jsx';
@@ -54,6 +56,7 @@ export function OrderWizardPage() {
   const [deliveryType, setDeliveryType] = useState('deliver_courier');
   const [pickupAddress, setPickupAddress] = useState('');
   const [deliveryAddress, setDeliveryAddress] = useState('');
+  const [pickupCoords, setPickupCoords] = useState({ lat: -6.732023, lng: 108.552316 });
   const [pickupSlot, setPickupSlot] = useState(PICKUP_SLOTS[0]);
   const [notes, setNotes] = useState('');
 
@@ -67,6 +70,9 @@ export function OrderWizardPage() {
     if (defAddr && !pickupAddress) {
       setPickupAddress(defAddr.fullAddress);
       setDeliveryAddress(defAddr.fullAddress);
+      if (defAddr.lat && defAddr.lng) {
+        setPickupCoords({ lat: defAddr.lat, lng: defAddr.lng });
+      }
     }
   }, [user]);
 
@@ -156,6 +162,8 @@ export function OrderWizardPage() {
         deliveryType,
         pickupAddress,
         deliveryAddress: deliveryAddress || pickupAddress,
+        pickupLat: pickupCoords.lat,
+        pickupLng: pickupCoords.lng,
         pickupSlot,
         notes,
         voucherCode: appliedVoucher?.code || undefined,
@@ -369,6 +377,9 @@ export function OrderWizardPage() {
                           onClick={() => {
                             setPickupAddress(addr.fullAddress);
                             setDeliveryAddress(addr.fullAddress);
+                            if (addr.lat && addr.lng) {
+                              setPickupCoords({ lat: addr.lat, lng: addr.lng });
+                            }
                           }}
                           className="surface-card-sm"
                           style={{
@@ -393,29 +404,42 @@ export function OrderWizardPage() {
               )}
 
               {(pickupType === 'pickup_courier' || deliveryType === 'deliver_courier') && (
-                <div className="grid-2">
-                  <div className="field-group">
-                    <label className="field-label">Alamat Penjemputan / Pengantaran</label>
-                    <textarea
-                      className="field-textarea"
-                      rows={2}
-                      placeholder="Jl. Kesambi No. 18, Cirebon..."
-                      value={pickupAddress}
-                      onChange={(e) => {
-                        setPickupAddress(e.target.value);
-                        setDeliveryAddress(e.target.value);
-                      }}
-                    />
+                <>
+                  <MapPicker
+                    lat={pickupCoords.lat}
+                    lng={pickupCoords.lng}
+                    onChange={({ lat, lng, address }) => {
+                      setPickupCoords({ lat, lng });
+                      if (address) {
+                        setPickupAddress(address);
+                        setDeliveryAddress(address);
+                      }
+                    }}
+                  />
+                  <div className="grid-2">
+                    <div className="field-group">
+                      <label className="field-label">Alamat Penjemputan / Pengantaran</label>
+                      <textarea
+                        className="field-textarea"
+                        rows={2}
+                        placeholder="Jl. Kesambi No. 18, Cirebon..."
+                        value={pickupAddress}
+                        onChange={(e) => {
+                          setPickupAddress(e.target.value);
+                          setDeliveryAddress(e.target.value);
+                        }}
+                      />
+                    </div>
+                    <div className="field-group">
+                      <label className="field-label">Slot Waktu Kurir</label>
+                      <select className="field-select" value={pickupSlot} onChange={(e) => setPickupSlot(e.target.value)}>
+                        {PICKUP_SLOTS.map((slot) => (
+                          <option key={slot} value={slot}>{slot}</option>
+                        ))}
+                      </select>
+                    </div>
                   </div>
-                  <div className="field-group">
-                    <label className="field-label">Slot Waktu Kurir</label>
-                    <select className="field-select" value={pickupSlot} onChange={(e) => setPickupSlot(e.target.value)}>
-                      {PICKUP_SLOTS.map((slot) => (
-                        <option key={slot} value={slot}>{slot}</option>
-                      ))}
-                    </select>
-                  </div>
-                </div>
+                </>
               )}
 
               <div className="field-group">
@@ -521,9 +545,12 @@ export function OrderWizardPage() {
                     const selected = selectedChannel === ch.id;
                     const fee = calculateClientPaymentFee(ch.id, totalAmount);
                     return (
-                      <button
+                      <motion.button
                         key={ch.id}
                         type="button"
+                        whileHover={{ y: -2 }}
+                        whileTap={{ scale: 0.97 }}
+                        transition={SPRING_SNAPPY}
                         onClick={() => setSelectedChannel(ch.id)}
                         style={{
                           width: '100%',
@@ -531,6 +558,7 @@ export function OrderWizardPage() {
                           borderRadius: 16,
                           border: selected ? '2px solid var(--brand-primary)' : '1px solid var(--border-hairline)',
                           background: selected ? '#F3FAF8' : 'var(--bg-subtle)',
+                          boxShadow: selected ? '0 10px 24px -10px rgba(21,97,86,0.3)' : 'none',
                           display: 'flex',
                           alignItems: 'center',
                           justifyContent: 'space-between',
@@ -566,7 +594,7 @@ export function OrderWizardPage() {
                         >
                           {selected && <Check size={12} strokeWidth={3} />}
                         </div>
-                      </button>
+                      </motion.button>
                     );
                   })}
                 </div>
@@ -590,7 +618,7 @@ export function OrderWizardPage() {
                   }`}
                 >
                   <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                    <PaymentLogo channel={selectedChannel} size="md" />
+                    <PaymentLogo channel={selectedChannel} size="md" onDark />
                     <div>
                       <div style={{ fontSize: 15, fontWeight: 800 }}>{activeChannelObj?.shortLabel || selectedChannel.toUpperCase()}</div>
                       <div style={{ fontSize: 11.5, opacity: 0.84 }}>
@@ -608,7 +636,7 @@ export function OrderWizardPage() {
                   </div>
                   {selectedChannel === 'qris' && (
                     <div style={{ marginTop: 12 }}>
-                      <QrisEwalletStrip />
+                      <QrisEwalletStrip onDark />
                     </div>
                   )}
                 </div>

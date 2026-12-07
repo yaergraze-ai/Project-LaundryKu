@@ -210,12 +210,10 @@ export function PaymentPage() {
               </div>
             ) : (
               <div className={`wallet-pass ${activeCategory === 'retail' ? 'wallet-pass-retail' : 'wallet-pass-bca'}`}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                  <div style={{ padding: '6px 12px', borderRadius: 99, background: '#fff', color: '#0060AF', fontWeight: 800, fontSize: 13 }}>
-                    {chMeta?.shortLabel || chId.toUpperCase()}
-                  </div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
+                  <PaymentLogo channel={chId} size="lg" onDark />
                   <div>
-                    <div style={{ fontSize: 16, fontWeight: 800 }}>{pay.channelLabel || 'Virtual Account'}</div>
+                    <div style={{ fontSize: 16, fontWeight: 800 }}>{pay.channelLabel || chMeta?.label || 'Virtual Account'}</div>
                     <div style={{ fontSize: 12, opacity: 0.84 }}>
                       Biaya Admin {formatRupiah(order.paymentFee || 0)} · Berlaku s/d {formatDateTime(pay.expiredAt)}
                     </div>
