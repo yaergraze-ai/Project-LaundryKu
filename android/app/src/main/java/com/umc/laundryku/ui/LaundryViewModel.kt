@@ -191,6 +191,56 @@ class LaundryViewModel(application: Application) : AndroidViewModel(application)
         _state.update { it.copy(twoFaChallenge = null) }
     }
 
+    fun loginWithGoogleIdToken(idToken: String) {
+        viewModelScope.launch {
+            _state.update { it.copy(isLoading = true) }
+            runCatching { api.loginGoogle(GoogleLoginRequest(idToken)) }
+                .onSuccess { resp ->
+                    val auth = resp.body()?.data
+                    if (resp.isSuccessful && auth != null && auth.token.isNotBlank()) {
+                        session.saveSession(auth.token, auth.user)
+                        _state.update { it.copy(user = auth.user, isLoading = false, appUnlocked = true) }
+                        showNotice("Berhasil masuk dengan Google sebagai ${auth.user.name}!")
+                        refreshAll()
+                    } else {
+                        _state.update { it.copy(isLoading = false) }
+                        showNotice(parseError(resp)?.pesan ?: "Masuk dengan Google gagal.", true)
+                    }
+                }
+                .onFailure {
+                    _state.update { it.copy(isLoading = false) }
+                    showNotice("Gagal menghubungkan akun Google: ${it.localizedMessage}", true)
+                }
+        }
+    }
+
+    fun completeExternalLogin(token: String) {
+        if (token.isBlank()) return
+        viewModelScope.launch {
+            _state.update { it.copy(isLoading = true) }
+            session.updateToken(token)
+            runCatching { api.me() }
+                .onSuccess { resp ->
+                    val u = resp.body()?.data
+                    if (resp.isSuccessful && u != null) {
+                        session.saveSession(token, u)
+                        _state.update { it.copy(user = u, isLoading = false, appUnlocked = true) }
+                        showNotice("Berhasil masuk sebagai ${u.name}!")
+                        refreshAll()
+                    } else {
+                        session.clear()
+                        _state.update { it.copy(isLoading = false) }
+                        showNotice("Sesi Google tidak valid. Coba masuk kembali.", true)
+                    }
+                }
+                .onFailure {
+                    session.clear()
+                    _state.update { it.copy(isLoading = false) }
+                    showNotice("Gagal memuat akun Google.", true)
+                }
+        }
+    }
+
     fun trackPublicOrder(code: String, onDone: (OrderDto?) -> Unit) {
         viewModelScope.launch {
             runCatching { api.trackOrder(code.trim().uppercase()) }

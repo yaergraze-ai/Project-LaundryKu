@@ -25,6 +25,9 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.Logout
+import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -1046,7 +1049,7 @@ fun OrderDetailScreen(
             item {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     IconButton(onClick = onBack, modifier = Modifier.clip(CircleShape).background(PureWhite)) {
-                        Icon(Icons.Default.ArrowBack, "Kembali")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, "Kembali")
                     }
                     Column(Modifier.weight(1f)) {
                         Text(order.ticketCode, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold)
@@ -1505,7 +1508,7 @@ fun MemberChatScreen(state: UiState, onRefresh: () -> Unit, onSend: (String) -> 
                     }
                 },
                 modifier = Modifier.clip(CircleShape).background(ForestTeal)
-            ) { Icon(Icons.Default.Send, null, tint = PureWhite) }
+            ) { Icon(Icons.AutoMirrored.Filled.Send, null, tint = PureWhite) }
         }
     }
 }
@@ -1540,7 +1543,7 @@ fun MemberAddressesScreen(
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         IconButton(onClick = onBack, modifier = Modifier.clip(CircleShape).background(PureWhite)) {
-                            Icon(Icons.Default.ArrowBack, "Kembali")
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, "Kembali")
                         }
                         Text("Buku Alamat", fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
                     }
@@ -1654,7 +1657,7 @@ fun MemberComplaintsScreen(
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         IconButton(onClick = onBack, modifier = Modifier.clip(CircleShape).background(PureWhite)) {
-                            Icon(Icons.Default.ArrowBack, "Kembali")
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, "Kembali")
                         }
                         Text("Komplain & Garansi", fontSize = 21.sp, fontWeight = FontWeight.ExtraBold)
                     }
@@ -1884,7 +1887,7 @@ fun ProfileScreen(
                     }
                     HorizontalDivider(color = HairlineBorder)
                     GroupedRowItem(
-                        icon = Icons.Default.Logout,
+                        icon = Icons.AutoMirrored.Filled.Logout,
                         iconBg = StatusDangerBg,
                         iconFg = StatusDanger,
                         title = "Keluar dari Akun",

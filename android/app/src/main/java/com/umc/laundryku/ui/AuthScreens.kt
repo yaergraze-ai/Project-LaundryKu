@@ -4,6 +4,9 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import androidx.credentials.CredentialManager
+import androidx.credentials.CustomCredential
+import androidx.credentials.GetCredentialRequest
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -33,12 +36,16 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.google.android.libraries.identity.googleid.GetGoogleIdOption
+import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
+import com.umc.laundryku.BuildConfig
 import com.umc.laundryku.R
 import com.umc.laundryku.data.AuthResponseData
 import com.umc.laundryku.data.EstimateOrderData
 import com.umc.laundryku.data.OrderDto
 import com.umc.laundryku.data.ServiceDto
 import com.umc.laundryku.ui.theme.*
+import kotlinx.coroutines.launch
 
 @Composable
 fun BrandHeader(subtitle: String) {
@@ -105,6 +112,7 @@ fun LoginScreen(
     publicServices: List<ServiceDto> = emptyList(),
     trackedOrder: OrderDto? = null,
     onLogin: (String, String) -> Unit,
+    onGoogleIdToken: (String) -> Unit = {},
     onVerify2Fa: (String) -> Unit = {},
     onCancel2Fa: () -> Unit = {},
     onTrackOrder: (String, (OrderDto?) -> Unit) -> Unit = { _, _ -> },
@@ -113,6 +121,7 @@ fun LoginScreen(
     onGoForgot: () -> Unit
 ) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     var identifier by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var twoFaCode by remember { mutableStateOf("") }
@@ -236,14 +245,49 @@ fun LoginScreen(
 
                         OutlinedButton(
                             onClick = {
-                                runCatching {
-                                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://laundryku-web.vercel.app/masuk")))
+                                val webClientId = BuildConfig.GOOGLE_WEB_CLIENT_ID
+                                if (webClientId.isNotBlank()) {
+                                    scope.launch {
+                                        val nativeResult = runCatching {
+                                            val cm = CredentialManager.create(context)
+                                            val googleOpt = GetGoogleIdOption.Builder()
+                                                .setFilterByAuthorizedAccounts(false)
+                                                .setServerClientId(webClientId)
+                                                .build()
+                                            val req = GetCredentialRequest.Builder()
+                                                .addCredentialOption(googleOpt)
+                                                .build()
+                                            val res = cm.getCredential(context, req)
+                                            val cred = res.credential
+                                            if (cred is CustomCredential && cred.type == GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) {
+                                                GoogleIdTokenCredential.createFrom(cred.data).idToken
+                                            } else null
+                                        }.getOrNull()
+
+                                        if (!nativeResult.isNullOrBlank()) {
+                                            onGoogleIdToken(nativeResult)
+                                        } else {
+                                            // Seamless deep-link fallback (auto returns to app via laundryku://auth-callback)
+                                            runCatching {
+                                                context.startActivity(
+                                                    Intent(Intent.ACTION_VIEW, Uri.parse("https://laundryku-web.vercel.app/masuk?app=android"))
+                                                )
+                                            }
+                                        }
+                                    }
+                                } else {
+                                    runCatching {
+                                        context.startActivity(
+                                            Intent(Intent.ACTION_VIEW, Uri.parse("https://laundryku-web.vercel.app/masuk?app=android"))
+                                        )
+                                    }
                                 }
                             },
+                            enabled = !isLoading,
                             shape = RoundedCornerShape(99.dp),
                             modifier = Modifier.fillMaxWidth().height(46.dp)
                         ) {
-                            Text("Lanjutkan dengan Akun Google (Web)", fontWeight = FontWeight.Bold, color = InkPrimary, fontSize = 13.sp)
+                            Text("Masuk dengan Google", fontWeight = FontWeight.Bold, color = InkPrimary, fontSize = 13.5.sp)
                         }
 
                         TextButton(onClick = onGoRegister, modifier = Modifier.align(Alignment.CenterHorizontally)) {

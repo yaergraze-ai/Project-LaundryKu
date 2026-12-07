@@ -189,7 +189,9 @@ function GoogleSignInSlot({ onCredential }) {
 export function LoginPage() {
   const { applySession } = useAuth();
   const { showToast } = useToast();
+  const location = useLocation();
   const navigate = useNavigate();
+  const isAndroidReturn = new URLSearchParams(location.search).get('app') === 'android';
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
   const [showPass, setShowPass] = useState(false);
@@ -197,6 +199,16 @@ export function LoginPage() {
   const [error, setError] = useState('');
   const [twoFaChallenge, setTwoFaChallenge] = useState(null);
   const [twoFaCode, setTwoFaCode] = useState('');
+
+  const finishAuth = (token, user, greeting) => {
+    applySession(token, user);
+    showToast(greeting);
+    if (isAndroidReturn && token) {
+      window.location.href = `laundryku://auth-callback?token=${encodeURIComponent(token)}`;
+      return;
+    }
+    navigate(roleHomePath(user.role), { replace: true });
+  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -209,9 +221,7 @@ export function LoginPage() {
         showToast(res.pesan || 'Masukkan kode verifikasi 2 langkah.', 'info');
         return;
       }
-      applySession(res.data.token, res.data.user);
-      showToast(`Selamat datang kembali, ${res.data.user.name}!`);
-      navigate(roleHomePath(res.data.user.role), { replace: true });
+      finishAuth(res.data.token, res.data.user, `Selamat datang kembali, ${res.data.user.name}!`);
     } catch (err) {
       if (err.status === 403 && err.payload?.needsVerification) {
         showToast('Email Anda belum diverifikasi. Silakan masukkan kode OTP.', 'info');
@@ -234,9 +244,7 @@ export function LoginPage() {
         challengeToken: twoFaChallenge.challengeToken,
         code: twoFaCode.trim(),
       });
-      applySession(res.data.token, res.data.user);
-      showToast(`Selamat datang kembali, ${res.data.user.name}!`);
-      navigate(roleHomePath(res.data.user.role), { replace: true });
+      finishAuth(res.data.token, res.data.user, `Selamat datang kembali, ${res.data.user.name}!`);
     } catch (err) {
       setError(err.message);
     } finally {
@@ -249,9 +257,7 @@ export function LoginPage() {
     setError('');
     try {
       const res = await api.post('/api/auth/google', { idToken: credential });
-      applySession(res.data.token, res.data.user);
-      showToast(`Berhasil masuk sebagai ${res.data.user.name}`);
-      navigate(roleHomePath(res.data.user.role), { replace: true });
+      finishAuth(res.data.token, res.data.user, `Berhasil masuk sebagai ${res.data.user.name}`);
     } catch (err) {
       setError(err.message);
     } finally {

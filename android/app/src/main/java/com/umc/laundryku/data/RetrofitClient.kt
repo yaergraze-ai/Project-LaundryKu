@@ -21,6 +21,9 @@ interface ApiService {
     @POST("api/auth/login")
     suspend fun login(@Body req: LoginRequest): Response<ApiEnvelope<AuthResponseData>>
 
+    @POST("api/auth/google")
+    suspend fun loginGoogle(@Body req: GoogleLoginRequest): Response<ApiEnvelope<AuthResponseData>>
+
     @POST("api/auth/verify-2fa")
     suspend fun verify2Fa(@Body req: Verify2FaRequest): Response<ApiEnvelope<AuthResponseData>>
 

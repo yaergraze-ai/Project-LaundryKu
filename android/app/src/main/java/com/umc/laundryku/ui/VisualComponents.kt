@@ -31,8 +31,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Backspace
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Backspace
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Star
@@ -817,7 +817,7 @@ fun AppPinLockScreen(
                                 ) {
                                     Box(contentAlignment = Alignment.Center) {
                                         if (key == "DEL") {
-                                            Icon(Icons.Default.Backspace, "Hapus", tint = InkPrimary)
+                                            Icon(Icons.AutoMirrored.Filled.Backspace, "Hapus", tint = InkPrimary)
                                         } else {
                                             Text(key, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, color = InkPrimary)
                                         }

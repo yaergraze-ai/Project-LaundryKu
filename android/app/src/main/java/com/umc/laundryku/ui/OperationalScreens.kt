@@ -11,6 +11,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Chat
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -551,7 +552,7 @@ fun StatsScreen(
         add(ModuleTile("inventory", "Stok Bahan Baku", if (state.lowStockCount > 0) "${state.lowStockCount} stok menipis!" else "${state.inventory.size} item aman", Icons.Default.Inventory, ForestTealTint, ForestTeal))
         add(ModuleTile("finance", "Keuangan & Laba", "Laba ${formatRupiah(state.financeSummary.netProfit)}", Icons.Default.AccountBalanceWallet, StatusSuccessBg, StatusSuccess))
         add(ModuleTile("complaints", "Komplain & Garansi", "${state.complaints.count { it.status != "selesai" }} tiket aktif", Icons.Default.VerifiedUser, StatusWarnBg, StatusWarn))
-        add(ModuleTile("chat_inbox", "Chat Pelanggan", "${state.chatThreads.size} percakapan", Icons.Default.Chat, Color(0xFFE7F0FD), SapphireBlue))
+        add(ModuleTile("chat_inbox", "Chat Pelanggan", "${state.chatThreads.size} percakapan", Icons.AutoMirrored.Filled.Chat, Color(0xFFE7F0FD), SapphireBlue))
         add(ModuleTile("reviews", "Ulasan & Balasan", "${state.reviews.size} ulasan terbit", Icons.Default.Star, StatusWarnBg, Color(0xFFB4690E)))
         if (isAdmin) {
             add(ModuleTile("outlets", "Cabang Outlet", "${state.outlets.size} cabang aktif", Icons.Default.Store, ForestTealTint, ForestTeal))

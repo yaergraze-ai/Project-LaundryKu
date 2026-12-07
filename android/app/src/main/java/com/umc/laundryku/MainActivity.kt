@@ -1,5 +1,6 @@
 package com.umc.laundryku
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -13,6 +14,7 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Chat
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -21,22 +23,52 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.umc.laundryku.ui.*
 import com.umc.laundryku.ui.theme.LaundryKuTheme
 import com.umc.laundryku.ui.theme.WarmAlabaster
+import kotlinx.coroutines.flow.MutableStateFlow
 
 class MainActivity : ComponentActivity() {
+    private val pendingAuthToken = MutableStateFlow<String?>(null)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        extractAuthCallback(intent)
         setContent {
             LaundryKuTheme {
-                LaundryKuApp()
+                LaundryKuApp(pendingAuthToken = pendingAuthToken)
+            }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        extractAuthCallback(intent)
+    }
+
+    private fun extractAuthCallback(intent: Intent?) {
+        val uri = intent?.data ?: return
+        if (uri.scheme == "laundryku" && uri.host == "auth-callback") {
+            uri.getQueryParameter("token")?.takeIf { it.isNotBlank() }?.let { tok ->
+                pendingAuthToken.value = tok
             }
         }
     }
 }
 
 @Composable
-fun LaundryKuApp(vm: LaundryViewModel = viewModel()) {
+fun LaundryKuApp(
+    pendingAuthToken: MutableStateFlow<String?> = remember { MutableStateFlow(null) },
+    vm: LaundryViewModel = viewModel()
+) {
     val state by vm.state.collectAsState()
+    val deepLinkToken by pendingAuthToken.collectAsState()
     val snackbarHostState = remember { SnackbarHostState() }
+
+    LaunchedEffect(deepLinkToken) {
+        deepLinkToken?.let { tok ->
+            pendingAuthToken.value = null
+            vm.completeExternalLogin(tok)
+        }
+    }
 
     LaunchedEffect(state.message) {
         state.message?.let { msg ->
@@ -84,6 +116,7 @@ fun LaundryKuApp(vm: LaundryViewModel = viewModel()) {
                                 publicServices = state.services,
                                 trackedOrder = state.trackedOrder,
                                 onLogin = { id, pw -> vm.login(id, pw) { authRoute = "otp" } },
+                                onGoogleIdToken = { idTok -> vm.loginWithGoogleIdToken(idTok) },
                                 onVerify2Fa = { code -> vm.verify2Fa(code) },
                                 onCancel2Fa = { vm.cancel2Fa() },
                                 onTrackOrder = { code, cb -> vm.trackPublicOrder(code, cb) },
@@ -135,7 +168,7 @@ private fun AuthenticatedShell(state: UiState, vm: LaundryViewModel) {
                 FloatingNavItem("home", "Beranda", Icons.Default.Home, state.unreadNotifications),
                 FloatingNavItem("create", "Pesan", Icons.Default.AddCircle),
                 FloatingNavItem("orders", "Pesanan", Icons.Default.Inventory2, activeOrdersCount),
-                FloatingNavItem("chat", "Chat", Icons.Default.Chat),
+                FloatingNavItem("chat", "Chat", Icons.AutoMirrored.Filled.Chat),
                 FloatingNavItem("profile", "Profil", Icons.Default.Person)
             )
         }

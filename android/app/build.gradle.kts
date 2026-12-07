@@ -8,6 +8,18 @@ plugins {
 
 val apiBaseUrl: String = (project.findProperty("LAUNDRYKU_API_BASE_URL") as String?)
     ?: "http://10.0.2.2:4000/"
+val googleWebClientId: String = (project.findProperty("LAUNDRYKU_GOOGLE_CLIENT_ID") as String?)
+    ?: run {
+        val webEnv = rootProject.file("../web/.env")
+        if (webEnv.exists()) {
+            webEnv.readLines()
+                .firstOrNull { it.startsWith("VITE_GOOGLE_CLIENT_ID=") }
+                ?.substringAfter("=")
+                ?.trim()
+                ?.trim('"')
+                ?: ""
+        } else ""
+    }
 
 val keystorePropsFile = rootProject.file("keystore.properties")
 val keystoreProps = Properties().apply {
@@ -27,6 +39,7 @@ android {
         versionCode = 1
         versionName = "1.0.0"
         buildConfigField("String", "API_BASE_URL", "\"$apiBaseUrl\"")
+        buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"$googleWebClientId\"")
         vectorDrawables {
             useSupportLibrary = true
         }
@@ -102,4 +115,9 @@ dependencies {
     // Coil for QRIS QR images & ZXing for scannable digital receipt QR tickets
     implementation("io.coil-kt:coil-compose:2.7.0")
     implementation("com.google.zxing:core:3.5.3")
+
+    // Android Credential Manager + Google Sign-In ID Token
+    implementation("androidx.credentials:credentials:1.3.0")
+    implementation("androidx.credentials:credentials-play-services-auth:1.3.0")
+    implementation("com.google.android.libraries.identity.googleid:googleid:1.1.1")
 }

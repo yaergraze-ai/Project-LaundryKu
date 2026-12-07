@@ -39,6 +39,13 @@ export function AuthProvider({ children }) {
 
   useEffect(() => {
     refreshUser();
+    const onUnauthorized = () => {
+      clearStoredSession();
+      setToken('');
+      setUser(null);
+    };
+    window.addEventListener('laundryku:unauthorized', onUnauthorized);
+    return () => window.removeEventListener('laundryku:unauthorized', onUnauthorized);
   }, [refreshUser]);
 
   const applySession = useCallback((newToken, newUser) => {

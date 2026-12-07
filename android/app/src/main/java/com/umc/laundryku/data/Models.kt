@@ -81,6 +81,7 @@ data class AuthResponseData(
 )
 
 data class LoginRequest(val identifier: String, val password: String)
+data class GoogleLoginRequest(val idToken: String)
 data class Verify2FaRequest(val challengeToken: String, val code: String)
 data class RegisterRequest(val name: String, val email: String, val phone: String, val password: String)
 data class VerifyOtpRequest(val email: String, val code: String)

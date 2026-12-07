@@ -47,6 +47,12 @@ export async function apiRequest(path, { method = 'GET', body, token } = {}) {
   }
 
   if (!res.ok) {
+    if (res.status === 401 && authToken && !path.includes('/api/auth/login') && !path.includes('/api/auth/verify')) {
+      clearStoredSession();
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new Event('laundryku:unauthorized'));
+      }
+    }
     const error = new Error(payload.pesan || 'Terjadi kesalahan saat memproses permintaan.');
     error.status = res.status;
     error.payload = payload;

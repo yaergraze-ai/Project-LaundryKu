@@ -12,6 +12,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -37,7 +39,7 @@ fun SubPageTopBar(title: String, onBack: () -> Unit, trailing: @Composable (() -
         verticalAlignment = Alignment.CenterVertically
     ) {
         IconButton(onClick = onBack, modifier = Modifier.clip(CircleShape).background(PureWhite)) {
-            Icon(Icons.Default.ArrowBack, "Kembali")
+            Icon(Icons.AutoMirrored.Filled.ArrowBack, "Kembali")
         }
         Text(
             text = title,
@@ -490,7 +492,7 @@ fun ChatInboxAdminScreen(
             IconButton(
                 onClick = { if (draft.isNotBlank()) { onSendReply(draft); draft = "" } },
                 modifier = Modifier.clip(CircleShape).background(ForestTeal)
-            ) { Icon(Icons.Default.Send, null, tint = PureWhite) }
+            ) { Icon(Icons.AutoMirrored.Filled.Send, null, tint = PureWhite) }
         }
     }
 }
