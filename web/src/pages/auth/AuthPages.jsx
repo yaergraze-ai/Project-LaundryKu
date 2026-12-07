@@ -1,95 +1,94 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { Eye, EyeOff, ArrowRight, Clipboard, KeyRound, MailCheck } from 'lucide-react';
+import { Eye, EyeOff, Clipboard, KeyRound, MailCheck, ShieldCheck } from 'lucide-react';
 import { BrandMark, PageTransition, SpringButton } from '../../components/MotionPrimitives.jsx';
 import { api } from '../../lib/api.js';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { useToast } from '../../context/ToastContext.jsx';
 import { roleHomePath } from '../../lib/format.js';
 
+/* FigCraft Page 08 Desktop Editorial Split-Card + Page 05 Mobile 1-Viewport Card */
 function AuthSplitLayout({ title, subtitle, children }) {
   return (
     <PageTransition>
-      <div
-        style={{
-          minHeight: '100vh',
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 420px), 1fr))',
-        }}
-      >
-        {/* Left Editorial Hero Panel (Hidden on narrow mobile via inline media rule) */}
-        <div
-          className="auth-hero-pane"
-          style={{
-            position: 'relative',
-            background: '#156156',
-            color: '#fff',
-            padding: 48,
-            display: 'flex',
-            flexDirection: 'column',
-            justifyContent: 'space-between',
-            overflow: 'hidden',
-          }}
-        >
-          <img
-            src="/images/hero-linen-atelier.jpg"
-            alt=""
+      <div className="split-auth">
+        <div className="split-auth-inner">
+          {/* Left Rounded Editorial Photo Card (Desktop >= 900px, FigCraft Page 08) */}
+          <div
+            className="auth-editorial-panel"
             style={{
-              position: 'absolute',
-              inset: 0,
-              width: '100%',
-              height: '100%',
-              objectFit: 'cover',
-              opacity: 0.28,
+              position: 'relative',
+              borderRadius: 30,
+              overflow: 'hidden',
+              minHeight: 590,
+              background: '#222825',
+              boxShadow: 'var(--shadow-float)',
+              display: 'flex',
+              flexDirection: 'column',
+              justifyContent: 'space-between',
+              padding: 32,
             }}
-          />
-          <div style={{ position: 'relative', zIndex: 1 }}>
-            <Link to="/" style={{ display: 'inline-flex', alignItems: 'center', gap: 10 }}>
-              <BrandMark showWordmark={false} />
-              <span style={{ fontWeight: 800, fontSize: 19, color: '#fff' }}>LaundryKu</span>
-            </Link>
-          </div>
-          <div style={{ position: 'relative', zIndex: 1, maxWidth: 420 }}>
-            <h2 className="font-display" style={{ margin: '0 0 12px', fontSize: 36, lineHeight: 1.15 }}>
-              Satu akun untuk pesan, lacak, dan bayar laundry lebih cepat.
-            </h2>
-            <p style={{ margin: 0, color: 'rgba(255,255,255,0.82)', fontSize: 15 }}>
-              Sinkron otomatis antara Website dan Aplikasi Android LaundryKu dengan poin loyalitas dan notifikasi real-time.
-            </p>
-          </div>
-          <div style={{ position: 'relative', zIndex: 1, fontSize: 12.5, color: 'rgba(255,255,255,0.72)' }}>
-            Jl. Kesambi No. 18, Cirebon · Buka 07:00 – 21:00 WIB
-          </div>
-        </div>
-
-        {/* Right Form Card */}
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            padding: '28px 20px',
-            background: 'var(--bg-canvas)',
-          }}
-        >
-          <div className="surface-card" style={{ width: '100%', maxWidth: 440, padding: 'clamp(22px, 4vw, 34px)' }}>
-            <div style={{ marginBottom: 20 }}>
-              <Link to="/" className="auth-mobile-brand" style={{ display: 'inline-block', marginBottom: 14 }}>
-                <BrandMark size={32} />
+          >
+            <img
+              src="/images/hero-linen-atelier.jpg"
+              alt="LaundryKu Editorial"
+              style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }}
+            />
+            <div
+              style={{
+                position: 'absolute',
+                inset: 0,
+                background: 'linear-gradient(180deg, rgba(17,24,28,0.22) 0%, rgba(17,24,28,0.08) 40%, rgba(17,24,28,0.84) 100%)',
+              }}
+            />
+            <div style={{ position: 'relative', zIndex: 1 }}>
+              <Link to="/">
+                <BrandMark size={38} light />
               </Link>
-              <h1 style={{ margin: 0, fontSize: 24, fontWeight: 800, letterSpacing: '-0.02em' }}>{title}</h1>
-              {subtitle && <p style={{ margin: '6px 0 0', fontSize: 14, color: 'var(--ink-secondary)' }}>{subtitle}</p>}
             </div>
-            {children}
+            <div style={{ position: 'relative', zIndex: 1, color: '#fff' }}>
+              <h2 className="font-display" style={{ margin: '0 0 10px', fontSize: 32, lineHeight: 1.15, color: '#fff', fontWeight: 800 }}>
+                Satu akun untuk Web & aplikasi Android.
+              </h2>
+              <p style={{ margin: '0 0 16px', fontSize: 14, color: 'rgba(255,255,255,0.84)', lineHeight: 1.55 }}>
+                Pesan jemput, bayar instan 14 kanal Midtrans, dan lacak cucian tanpa ribet.
+              </p>
+              <span
+                style={{
+                  display: 'inline-block',
+                  padding: '6px 13px',
+                  borderRadius: 99,
+                  background: 'rgba(255,255,255,0.16)',
+                  backdropFilter: 'blur(12px)',
+                  fontSize: 12,
+                  fontWeight: 600,
+                }}
+              >
+                Keamanan OTP + Google OAuth 2.0
+              </span>
+            </div>
+          </div>
+
+          {/* Right Elevated Pure White Card */}
+          <div style={{ width: '100%', maxWidth: 440, margin: '0 auto' }}>
+            <div className="auth-mobile-header" style={{ textAlign: 'center', marginBottom: 18 }}>
+              <Link to="/" style={{ display: 'inline-flex', justifyContent: 'center', marginBottom: 10 }}>
+                <BrandMark size={52} showWordmark={false} />
+              </Link>
+            </div>
+            <div className="surface-card" style={{ padding: 'clamp(22px, 4vw, 34px)' }}>
+              <div style={{ marginBottom: 20 }}>
+                <h1 style={{ margin: 0, fontSize: 'clamp(22px, 2.6vw, 26px)', fontWeight: 800 }}>{title}</h1>
+                {subtitle && <p style={{ margin: '5px 0 0', fontSize: 13.5, color: 'var(--ink-secondary)' }}>{subtitle}</p>}
+              </div>
+              {children}
+            </div>
           </div>
         </div>
       </div>
       <style>{`
-        @media (max-width: 840px) {
-          .auth-hero-pane { display: none !important; }
-        }
-        @media (min-width: 841px) {
-          .auth-mobile-brand { display: none !important; }
+        @media (min-width: 901px) {
+          .auth-mobile-header { display: none !important; }
         }
       `}</style>
     </PageTransition>
@@ -116,7 +115,7 @@ function GoogleSignInSlot({ onCredential }) {
         },
       });
       containerRef.current.innerHTML = '';
-      const btnWidth = Math.min(340, Math.max(240, containerRef.current.clientWidth || 280));
+      const btnWidth = Math.min(360, Math.max(240, containerRef.current.clientWidth || 300));
       window.google.accounts.id.renderButton(containerRef.current, {
         theme: 'outline',
         size: 'large',
@@ -141,13 +140,13 @@ function GoogleSignInSlot({ onCredential }) {
 
   if (!clientId) return null;
   return (
-    <div style={{ marginTop: 14 }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 10, margin: '14px 0', color: 'var(--ink-muted)', fontSize: 12.5 }}>
+    <div style={{ marginBottom: 14 }}>
+      <div ref={containerRef} style={{ display: 'flex', justifyContent: 'center', minHeight: 44 }} />
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10, margin: '16px 0 4px', color: 'var(--ink-muted)', fontSize: 12 }}>
         <span style={{ flex: 1, height: 1, background: 'var(--border-hairline)' }} />
-        <span>atau lanjutkan dengan</span>
+        <span>atau email / HP</span>
         <span style={{ flex: 1, height: 1, background: 'var(--border-hairline)' }} />
       </div>
-      <div ref={containerRef} style={{ display: 'flex', justifyContent: 'center' }} />
     </div>
   );
 }
@@ -199,38 +198,44 @@ export function LoginPage() {
   };
 
   return (
-    <AuthSplitLayout title="Masuk ke LaundryKu" subtitle="Gunakan email atau nomor WhatsApp Anda yang terdaftar.">
+    <AuthSplitLayout title="Selamat datang kembali" subtitle="Masuk untuk memantau pesanan atau buat penjemputan baru.">
+      {/* Google Sign-In FIRST matching FigCraft Page 05 & 08 */}
+      <GoogleSignInSlot onCredential={handleGoogle} />
+
       <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-        {error && (
-          <div style={{ padding: '11px 14px', borderRadius: 12, background: 'var(--status-danger-bg)', color: 'var(--status-danger)', fontSize: 13.5, fontWeight: 600 }}>
-            {error}
-          </div>
-        )}
         <div className="field-group">
           <label className="field-label" htmlFor="login-id">Email atau Nomor HP</label>
           <input
             id="login-id"
+            name="identifier"
+            autoComplete="username"
             type="text"
             className="field-input"
-            placeholder="nama@email.com atau 0812..."
+            placeholder="aulia.rahma@gmail.com atau 0812..."
             value={identifier}
             onChange={(e) => setIdentifier(e.target.value)}
             required
           />
         </div>
+
         <div className="field-group">
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <label className="field-label" htmlFor="login-pass">Kata Sandi</label>
-            <Link to="/lupa-sandi" style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--brand-primary)' }}>
-              Lupa kata sandi?
+            <Link to="/lupa-sandi" style={{ fontSize: 12, fontWeight: 700, color: 'var(--brand-primary)' }}>
+              Lupa sandi?
             </Link>
           </div>
           <div style={{ position: 'relative' }}>
             <input
               id="login-pass"
+              name="password"
+              autoComplete="current-password"
               type={showPass ? 'text' : 'password'}
               className="field-input"
-              style={{ paddingRight: 42 }}
+              style={{
+                paddingRight: 42,
+                borderColor: error ? 'var(--status-danger)' : undefined,
+              }}
               placeholder="Masukkan kata sandi"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
@@ -254,22 +259,20 @@ export function LoginPage() {
               {showPass ? <EyeOff size={17} /> : <Eye size={17} />}
             </button>
           </div>
+          {error && <div style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--status-danger)' }}>{error}</div>}
         </div>
 
         <SpringButton type="submit" className="btn btn-primary btn-block btn-lg" disabled={loading} style={{ marginTop: 4 }}>
-          {loading ? 'Memproses...' : 'Masuk'}
-          <ArrowRight size={16} />
+          {loading ? 'Memproses...' : 'Masuk ke LaundryKu'}
         </SpringButton>
       </form>
 
-      <GoogleSignInSlot onCredential={handleGoogle} />
-
-      <div style={{ marginTop: 20, textAlign: 'center', fontSize: 13.5, color: 'var(--ink-secondary)' }}>
-        Belum punya akun?{' '}
-        <Link to="/daftar" style={{ color: 'var(--brand-primary)', fontWeight: 700 }}>
-          Daftar Gratis
-        </Link>
+      <div style={{ marginTop: 18, textAlign: 'center', fontSize: 12.5, color: 'var(--ink-muted)' }}>
+        Belum punya akun Member?
       </div>
+      <Link to="/daftar" style={{ display: 'block', marginTop: 8 }}>
+        <SpringButton className="btn btn-soft btn-block">Daftar & Verifikasi OTP</SpringButton>
+      </Link>
     </AuthSplitLayout>
   );
 }
@@ -297,10 +300,10 @@ export function RegisterPage() {
   };
 
   return (
-    <AuthSplitLayout title="Buat Akun Member" subtitle="Daftar dalam 30 detik dan nikmati layanan jemput-antar.">
+    <AuthSplitLayout title="Daftar Akun Member" subtitle="Buat akun dalam 30 detik dan nikmati antar-jemput gratis ≥ Rp50rb.">
       <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 13 }}>
         {error && (
-          <div style={{ padding: '11px 14px', borderRadius: 12, background: 'var(--status-danger-bg)', color: 'var(--status-danger)', fontSize: 13.5, fontWeight: 600 }}>
+          <div style={{ padding: '10px 14px', borderRadius: 12, background: 'var(--status-danger-bg)', color: 'var(--status-danger)', fontSize: 13, fontWeight: 600 }}>
             {error}
           </div>
         )}
@@ -322,15 +325,11 @@ export function RegisterPage() {
         </div>
         <SpringButton type="submit" className="btn btn-primary btn-block btn-lg" disabled={loading} style={{ marginTop: 6 }}>
           {loading ? 'Mendaftarkan...' : 'Daftar & Kirim OTP'}
-          <ArrowRight size={16} />
         </SpringButton>
       </form>
-      <div style={{ marginTop: 18, textAlign: 'center', fontSize: 13.5, color: 'var(--ink-secondary)' }}>
-        Sudah memiliki akun?{' '}
-        <Link to="/masuk" style={{ color: 'var(--brand-primary)', fontWeight: 700 }}>
-          Masuk di sini
-        </Link>
-      </div>
+      <Link to="/masuk" style={{ display: 'block', marginTop: 12 }}>
+        <SpringButton className="btn btn-soft btn-block">Sudah Punya Akun? Masuk</SpringButton>
+      </Link>
     </AuthSplitLayout>
   );
 }
@@ -366,9 +365,9 @@ export function VerifyOtpPage() {
     try {
       const text = await navigator.clipboard.readText();
       fillCode(text);
-      showToast('Kode berhasil ditempel.', 'info');
+      showToast('Kode OTP berhasil ditempel.', 'info');
     } catch {
-      showToast('Tempel langsung di kotak kode OTP (Ctrl+V).', 'info');
+      showToast('Tekan Ctrl+V di kotak kode OTP.', 'info');
     }
   };
 
@@ -384,7 +383,7 @@ export function VerifyOtpPage() {
     try {
       const res = await api.post('/api/auth/verify-otp', { email, code });
       applySession(res.data.token, res.data.user);
-      showToast('Verifikasi berhasil! Selamat datang di LaundryKu.');
+      showToast('Email terverifikasi! Selamat datang di LaundryKu.');
       navigate(roleHomePath(res.data.user.role), { replace: true });
     } catch (err) {
       setError(err.message);
@@ -398,84 +397,86 @@ export function VerifyOtpPage() {
     try {
       await api.post('/api/auth/resend-otp', { email, purpose: 'register' });
       setCooldown(45);
-      showToast('Kode OTP baru telah dikirim ke email Anda.');
+      showToast('Kode OTP baru dikirim ke email Anda.');
     } catch (err) {
       setError(err.message);
     }
   };
 
   return (
-    <AuthSplitLayout title="Verifikasi Email" subtitle="Masukkan 6 digit kode OTP yang kami kirim ke kotak masuk Anda.">
-      <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+    <AuthSplitLayout title="Masukkan Kode 6 Digit" subtitle="Web & Android memakai alur verifikasi email OTP yang sama.">
+      <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 15 }}>
+        <div style={{ width: 52, height: 52, margin: '0 auto', borderRadius: 16, background: 'var(--brand-tint)', color: 'var(--brand-primary)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <ShieldCheck size={24} />
+        </div>
+
         {error && (
-          <div style={{ padding: '11px 14px', borderRadius: 12, background: 'var(--status-danger-bg)', color: 'var(--status-danger)', fontSize: 13.5, fontWeight: 600 }}>
+          <div style={{ padding: '10px 14px', borderRadius: 12, background: 'var(--status-danger-bg)', color: 'var(--status-danger)', fontSize: 13, fontWeight: 600 }}>
             {error}
           </div>
         )}
+
         <div className="field-group">
           <label className="field-label">Email Terdaftar</label>
           <input type="email" className="field-input" required value={email} onChange={(e) => setEmail(e.target.value)} />
         </div>
 
-        <div>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-            <span className="field-label">Kode OTP 6 Digit</span>
-            <button type="button" className="btn btn-soft btn-sm" onClick={handlePasteButton} style={{ padding: '4px 10px', fontSize: 12 }}>
-              <Clipboard size={13} /> Tempel Kode
-            </button>
-          </div>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(6, 1fr)', gap: 8 }}>
-            {digits.map((d, idx) => (
-              <input
-                key={idx}
-                ref={(el) => (refs.current[idx] = el)}
-                type="text"
-                inputMode="numeric"
-                maxLength={6}
-                value={d}
-                onPaste={(e) => {
-                  e.preventDefault();
-                  fillCode(e.clipboardData.getData('text'));
-                }}
-                onChange={(e) => {
-                  const val = e.target.value.replace(/\D/g, '');
-                  if (val.length > 1) {
-                    fillCode(val);
-                    return;
-                  }
-                  const next = [...digits];
-                  next[idx] = val;
-                  setDigits(next);
-                  if (val && idx < 5) refs.current[idx + 1]?.focus();
-                }}
-                onKeyDown={(e) => {
-                  if (e.key === 'Backspace' && !digits[idx] && idx > 0) {
-                    refs.current[idx - 1]?.focus();
-                  }
-                }}
-                style={{
-                  height: 52,
-                  textAlign: 'center',
-                  fontSize: 22,
-                  fontWeight: 800,
-                  borderRadius: 14,
-                  border: '1.5px solid var(--border-strong)',
-                  background: 'var(--bg-subtle)',
-                  color: 'var(--brand-primary)',
-                }}
-                aria-label={`Digit OTP ${idx + 1}`}
-              />
-            ))}
-          </div>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(6, minmax(0, 1fr))', gap: 8 }}>
+          {digits.map((d, idx) => (
+            <input
+              key={idx}
+              ref={(el) => (refs.current[idx] = el)}
+              type="text"
+              inputMode="numeric"
+              maxLength={6}
+              value={d}
+              onPaste={(e) => {
+                e.preventDefault();
+                fillCode(e.clipboardData.getData('text'));
+              }}
+              onChange={(e) => {
+                const val = e.target.value.replace(/\D/g, '');
+                if (val.length > 1) {
+                  fillCode(val);
+                  return;
+                }
+                const next = [...digits];
+                next[idx] = val;
+                setDigits(next);
+                if (val && idx < 5) refs.current[idx + 1]?.focus();
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Backspace' && !digits[idx] && idx > 0) {
+                  refs.current[idx - 1]?.focus();
+                }
+              }}
+              style={{
+                height: 54,
+                textAlign: 'center',
+                fontSize: 22,
+                fontWeight: 800,
+                borderRadius: 14,
+                border: d ? '1.8px solid var(--brand-primary)' : '1.5px solid var(--border-strong)',
+                background: '#fff',
+                color: 'var(--ink-primary)',
+                minWidth: 0,
+              }}
+              aria-label={`Digit OTP ${idx + 1}`}
+            />
+          ))}
         </div>
+
+        <SpringButton type="button" className="btn btn-soft btn-block" onClick={handlePasteButton}>
+          <Clipboard size={15} /> Tempel Kode dari Clipboard
+        </SpringButton>
 
         <SpringButton type="submit" className="btn btn-primary btn-block btn-lg" disabled={loading}>
           <MailCheck size={17} />
           {loading ? 'Memverifikasi...' : 'Verifikasi & Masuk'}
         </SpringButton>
 
-        <div style={{ textAlign: 'center', fontSize: 13.5, color: 'var(--ink-secondary)' }}>
-          Tidak menerima kode?{' '}
+        <div style={{ textAlign: 'center', fontSize: 13, color: 'var(--ink-secondary)' }}>
+          Belum menerima email?{' '}
           <button
             type="button"
             disabled={cooldown > 0}
@@ -488,7 +489,7 @@ export function VerifyOtpPage() {
               cursor: cooldown > 0 ? 'not-allowed' : 'pointer',
             }}
           >
-            {cooldown > 0 ? `Kirim ulang (${cooldown}s)` : 'Kirim Ulang OTP'}
+            {cooldown > 0 ? `Kirim ulang (${cooldown}s)` : 'Kirim Ulang Kode OTP'}
           </button>
         </div>
       </form>
@@ -538,11 +539,11 @@ export function ForgotPasswordPage() {
 
   return (
     <AuthSplitLayout
-      title={step === 1 ? 'Lupa Kata Sandi' : 'Buat Kata Sandi Baru'}
-      subtitle={step === 1 ? 'Kami akan mengirim kode OTP 6 digit ke email terdaftar Anda.' : 'Masukkan kode OTP dan kata sandi baru Anda.'}
+      title={step === 1 ? 'Atur Ulang Sandi' : 'Buat Kata Sandi Baru'}
+      subtitle={step === 1 ? 'Kami kirim kode OTP 6 digit ke email terdaftar Anda.' : 'Masukkan kode OTP dari email dan kata sandi baru minimal 8 karakter.'}
     >
       {error && (
-        <div style={{ marginBottom: 14, padding: '11px 14px', borderRadius: 12, background: 'var(--status-danger-bg)', color: 'var(--status-danger)', fontSize: 13.5, fontWeight: 600 }}>
+        <div style={{ marginBottom: 14, padding: '10px 14px', borderRadius: 12, background: 'var(--status-danger-bg)', color: 'var(--status-danger)', fontSize: 13, fontWeight: 600 }}>
           {error}
         </div>
       )}
@@ -559,11 +560,11 @@ export function ForgotPasswordPage() {
       ) : (
         <form onSubmit={resetPass} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
           <div className="field-group">
-            <label className="field-label">Kode OTP 6 Digit</label>
-            <input className="field-input" required maxLength={6} value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))} placeholder="123456" />
+            <label className="field-label">Kode OTP Email</label>
+            <input className="field-input" required maxLength={6} value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))} placeholder="849201" />
           </div>
           <div className="field-group">
-            <label className="field-label">Kata Sandi Baru (min. 8 karakter)</label>
+            <label className="field-label">Kata Sandi Baru</label>
             <input type="password" className="field-input" required minLength={8} value={newPassword} onChange={(e) => setNewPassword(e.target.value)} />
           </div>
           <SpringButton type="submit" className="btn btn-primary btn-block btn-lg" disabled={loading}>
@@ -572,7 +573,7 @@ export function ForgotPasswordPage() {
           </SpringButton>
         </form>
       )}
-      <div style={{ marginTop: 18, textAlign: 'center', fontSize: 13.5 }}>
+      <div style={{ marginTop: 16, textAlign: 'center', fontSize: 13.5 }}>
         <Link to="/masuk" style={{ color: 'var(--brand-primary)', fontWeight: 700 }}>
           Kembali ke Masuk
         </Link>

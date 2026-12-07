@@ -3,12 +3,11 @@ import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-do
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Home,
-  Package,
+  ShoppingBag,
   Plus,
   MessageCircle,
   User,
   Bell,
-  MapPin,
   LogOut,
   CheckCheck,
 } from 'lucide-react';
@@ -51,24 +50,32 @@ export function MemberLayout() {
     }
   };
 
+  const initials = (user?.name || 'M')
+    .split(' ')
+    .map((w) => w[0])
+    .slice(0, 2)
+    .join('')
+    .toUpperCase();
+
   const desktopLinks = [
     { to: '/member', label: 'Beranda', end: true },
     { to: '/member/pesan', label: 'Pesan Laundry' },
     { to: '/member/pesanan', label: 'Pesanan Saya' },
-    { to: '/member/chat', label: 'Chat Outlet' },
-    { to: '/member/alamat', label: 'Alamat' },
+    { to: '/member/alamat', label: 'Buku Alamat' },
+    { to: '/member/chat', label: 'Chat' },
     { to: '/member/profil', label: 'Profil' },
   ];
 
   return (
     <div className="member-shell">
-      <header className="member-topbar no-print">
-        <div className="container" style={{ height: 66, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 14 }}>
+      {/* FigCraft Page 08 Floating White Capsule Topbar */}
+      <header className="member-topbar-outer no-print">
+        <div className="member-topbar-pill">
           <Link to="/member">
-            <BrandMark subtitle="Portal Member" />
+            <BrandMark size={34} />
           </Link>
 
-          <nav className="nav-links desktop-only" aria-label="Navigasi Member">
+          <nav className="nav-links member-desktop-nav" aria-label="Navigasi Member">
             {desktopLinks.map((item) => (
               <NavLink
                 key={item.to}
@@ -84,47 +91,77 @@ export function MemberLayout() {
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, position: 'relative' }}>
             <button
               type="button"
-              className="btn btn-secondary btn-sm"
-              style={{ position: 'relative', padding: '8px 10px' }}
+              className="btn btn-ghost btn-sm"
+              style={{ position: 'relative', padding: 8, background: 'var(--bg-subtle)' }}
               onClick={() => setBellOpen((v) => !v)}
               aria-label="Notifikasi"
             >
-              <Bell size={17} />
+              <Bell size={17} color="var(--ink-primary)" />
               {unread > 0 && (
                 <span
                   style={{
                     position: 'absolute',
-                    top: -3,
-                    right: -3,
-                    minWidth: 18,
-                    height: 18,
+                    top: 3,
+                    right: 3,
+                    width: 8,
+                    height: 8,
                     borderRadius: 99,
                     background: 'var(--accent-terracotta)',
-                    color: '#fff',
-                    fontSize: 10.5,
-                    fontWeight: 700,
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    padding: '0 4px',
+                    boxShadow: '0 0 0 2px #fff',
                   }}
-                >
-                  {unread > 9 ? '9+' : unread}
-                </span>
+                />
               )}
             </button>
 
+            <Link
+              to="/member/profil"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 9,
+                padding: '4px 10px 4px 4px',
+                borderRadius: 999,
+                background: 'var(--bg-subtle)',
+                border: '1px solid var(--border-hairline)',
+              }}
+            >
+              <div
+                style={{
+                  width: 32,
+                  height: 32,
+                  borderRadius: 999,
+                  background: 'var(--brand-primary)',
+                  color: '#fff',
+                  fontWeight: 800,
+                  fontSize: 12,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  flexShrink: 0,
+                }}
+              >
+                {initials}
+              </div>
+              <div className="member-desktop-nav" style={{ lineHeight: 1.2, paddingRight: 4 }}>
+                <div style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--ink-primary)' }}>{user?.name}</div>
+                <div style={{ fontSize: 11, color: 'var(--ink-muted)', fontWeight: 600 }}>
+                  {user?.tier || 'Bronze'} · {user?.points || 0} Poin
+                </div>
+              </div>
+            </Link>
+
             <button
               type="button"
-              className="btn btn-ghost btn-sm desktop-only"
+              className="btn btn-ghost btn-sm member-desktop-nav"
+              style={{ padding: 8 }}
               onClick={() => {
                 logout();
                 navigate('/masuk');
               }}
               title="Keluar"
+              aria-label="Keluar"
             >
-              <LogOut size={16} />
-              Keluar
+              <LogOut size={16} color="var(--ink-muted)" />
             </button>
 
             <AnimatePresence>
@@ -168,8 +205,8 @@ export function MemberLayout() {
                             if (n.orderId) navigate(`/member/pesanan/${n.orderId}`);
                           }}
                           style={{
-                            padding: 10,
-                            borderRadius: 12,
+                            padding: 11,
+                            borderRadius: 14,
                             background: n.isRead ? 'var(--bg-subtle)' : 'var(--brand-tint)',
                             cursor: n.orderId ? 'pointer' : 'default',
                           }}
@@ -194,25 +231,25 @@ export function MemberLayout() {
         </div>
       </main>
 
-      {/* Mobile Floating Liquid-Glass Dock — Member Mobile (<768px) ONLY */}
+      {/* Floating Liquid-Glass Bottom Dock (Mobile / Narrow Tab <= 820px ONLY) */}
       <div className="mobile-dock-wrap no-print" role="navigation" aria-label="Navigasi bawah member">
         <div className="mobile-dock">
           <NavLink to="/member" end className={({ isActive }) => `dock-item ${isActive ? 'active' : ''}`}>
-            <Home size={20} />
+            <Home size={19} />
             <span>Beranda</span>
           </NavLink>
           <NavLink to="/member/pesanan" className={({ isActive }) => `dock-item ${isActive ? 'active' : ''}`}>
-            <Package size={20} />
+            <ShoppingBag size={19} />
             <span>Pesanan</span>
           </NavLink>
-          <Link to="/member/pesan" className="dock-item" style={{ color: 'var(--brand-primary)' }} aria-label="Pesan Laundry Baru">
+          <Link to="/member/pesan" className="dock-item" style={{ color: 'var(--brand-primary)', background: 'transparent' }} aria-label="Pesan Laundry Baru">
             <motion.div whileTap={{ scale: 0.9 }} transition={SPRING_SNAPPY} className="dock-orb">
               <Plus size={25} strokeWidth={2.5} />
             </motion.div>
-            <span style={{ marginTop: 2, fontWeight: 700 }}>Pesan</span>
+            <span style={{ marginTop: 2, fontWeight: 800 }}>Pesan</span>
           </Link>
           <NavLink to="/member/chat" className={({ isActive }) => `dock-item ${isActive ? 'active' : ''}`}>
-            <MessageCircle size={20} />
+            <MessageCircle size={19} />
             <span>Chat</span>
           </NavLink>
           <NavLink
@@ -221,7 +258,7 @@ export function MemberLayout() {
               `dock-item ${isActive || location.pathname.startsWith('/member/alamat') ? 'active' : ''}`
             }
           >
-            <User size={20} />
+            <User size={19} />
             <span>Profil</span>
           </NavLink>
         </div>

@@ -1,55 +1,60 @@
 :root {
-  /* Palette — Warm Alabaster & Forest Teal (FigCraft Apple HIG Blueprint) */
+  /* FigCraft Apple-Grade Palette (Page 01 Exact Tokens) */
   --bg-canvas: #F4F2EE;
   --bg-surface: #FFFFFF;
-  --bg-subtle: #FAF9F6;
+  --bg-subtle: #F7F6F3;
   --bg-tray: #EAE7E0;
-  --bg-glass: rgba(255, 255, 255, 0.8);
-  --bg-glass-strong: rgba(255, 255, 255, 0.92);
+  --bg-glass: rgba(255, 255, 255, 0.82);
+  --bg-glass-strong: rgba(255, 255, 255, 0.94);
 
-  --ink-primary: #141715;
-  --ink-secondary: #4B524D;
-  --ink-muted: #767E78;
+  --ink-primary: #11181C;
+  --ink-secondary: #4D585E;
+  --ink-muted: #7C878C;
   --ink-inverse: #FFFFFF;
 
   --brand-primary: #156156;
-  --brand-hover: #0F4B42;
-  --brand-tint: #E6F2EF;
-  --brand-border: rgba(21, 97, 86, 0.22);
+  --brand-hover: #0F4D44;
+  --brand-tint: #E1F2EE;
+  --brand-border: rgba(21, 97, 86, 0.24);
 
   --accent-terracotta: #C86438;
   --accent-terracotta-tint: #FAEDE7;
   --accent-sapphire: #0D5CC2;
+  --accent-sapphire-dark: #072E6B;
   --accent-gold: #B68425;
   --accent-gold-tint: #FBF4E2;
 
-  --status-success: #16794B;
-  --status-success-bg: #E5F6EE;
-  --status-warn: #A85E12;
-  --status-warn-bg: #FDF3E3;
+  --status-success: #157347;
+  --status-success-bg: #E1F2EE;
+  --status-warn: #A35C0E;
+  --status-warn-bg: #FEF2DE;
   --status-info: #0D5CC2;
-  --status-info-bg: #E8F1FC;
+  --status-info-bg: #E7F0FD;
   --status-danger: #C53030;
   --status-danger-bg: #FDECEC;
 
-  /* Borders & Elevation */
-  --border-hairline: rgba(20, 23, 21, 0.08);
-  --border-strong: rgba(20, 23, 21, 0.14);
-  --shadow-xs: 0 1px 2px rgba(20, 23, 21, 0.04);
-  --shadow-card: 0 8px 28px rgba(20, 23, 21, 0.055), 0 1px 3px rgba(20, 23, 21, 0.04);
-  --shadow-float: 0 18px 44px rgba(20, 23, 21, 0.12), 0 4px 12px rgba(20, 23, 21, 0.06);
-  --shadow-pill: 0 2px 8px rgba(20, 23, 21, 0.09);
+  /* Apple Ambient Depth & Hairlines */
+  --border-hairline: rgba(17, 24, 28, 0.075);
+  --border-strong: rgba(17, 24, 28, 0.14);
+  --shadow-xs: 0 1px 2px rgba(17, 24, 28, 0.04);
+  --shadow-card: 0 10px 30px -6px rgba(17, 24, 28, 0.065), 0 2px 6px rgba(17, 24, 28, 0.03);
+  --shadow-float: 0 22px 48px -12px rgba(17, 24, 28, 0.15), 0 4px 14px rgba(17, 24, 28, 0.06);
+  --shadow-pill: 0 2px 8px rgba(17, 24, 28, 0.09);
 
-  /* Radii — Continuous Apple Squircle Feel */
-  --radius-sm: 10px;
-  --radius-md: 16px;
-  --radius-lg: 22px;
-  --radius-xl: 28px;
+  /* Continuous Squircle Radii */
+  --radius-xs: 10px;
+  --radius-sm: 14px;
+  --radius-md: 20px;
+  --radius-lg: 26px;
+  --radius-xl: 32px;
   --radius-pill: 999px;
 
-  /* Typography */
-  --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', sans-serif;
-  --font-display: 'Newsreader', Georgia, serif;
+  /* Apple Geometric Sans Typography */
+  --font-display: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'SF Pro Display', sans-serif;
+  --font-sans: 'Inter', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'SF Pro Text', sans-serif;
+
+  /* Fluid Spacing */
+  --pad-page: clamp(14px, 3vw, 28px);
 }
 
 *,
@@ -58,19 +63,30 @@
   box-sizing: border-box;
 }
 
-html,
+html {
+  scroll-behavior: smooth;
+  overflow-x: clip;
+  max-width: 100%;
+}
+
 body {
   margin: 0;
   padding: 0;
   background-color: var(--bg-canvas);
   color: var(--ink-primary);
   font-family: var(--font-sans);
-  font-size: 15px;
+  font-size: 14.5px;
   line-height: 1.55;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   overflow-x: clip;
   max-width: 100%;
+}
+
+h1, h2, h3, h4 {
+  font-family: var(--font-display);
+  letter-spacing: -0.028em;
+  color: var(--ink-primary);
 }
 
 img {
@@ -96,10 +112,9 @@ textarea {
 
 .font-display {
   font-family: var(--font-display);
-  letter-spacing: -0.02em;
+  letter-spacing: -0.032em;
 }
 
-/* Focus ring accessibility */
 :focus-visible {
   outline: 2px solid var(--brand-primary);
   outline-offset: 2px;

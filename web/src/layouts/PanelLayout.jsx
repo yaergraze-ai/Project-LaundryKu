@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
-  LayoutDashboard,
+  LayoutGrid,
   ClipboardList,
   Truck,
   Sparkles,
@@ -10,7 +10,7 @@ import {
   Users,
   MessageCircle,
   Star,
-  Activity,
+  Shield,
   Menu,
   X,
   LogOut,
@@ -26,75 +26,159 @@ export function PanelLayout() {
 
   const role = user?.role || 'staf';
 
-  const navItems = [
+  const groups = [
+    {
+      label: 'OPERASIONAL',
+      items: [
+        ...(role === 'admin' || role === 'staf'
+          ? [
+              { to: '/panel', label: 'Dashboard', icon: LayoutGrid, end: true },
+              { to: '/panel/pesanan', label: 'Antrean Pesanan', icon: ClipboardList },
+            ]
+          : []),
+        ...(role === 'kurir' || role === 'admin'
+          ? [{ to: '/panel/kurir', label: 'Tugas Kurir', icon: Truck }]
+          : []),
+        ...(role === 'admin' || role === 'staf'
+          ? [{ to: '/panel/chat', label: 'Chat Pelanggan', icon: MessageCircle }]
+          : []),
+      ],
+    },
     ...(role === 'admin' || role === 'staf'
       ? [
-          { to: '/panel', label: 'Ringkasan', icon: LayoutDashboard, end: true },
-          { to: '/panel/pesanan', label: 'Antrean Pesanan', icon: ClipboardList },
-          { to: '/panel/layanan', label: 'Katalog Layanan', icon: Sparkles },
-          { to: '/panel/chat', label: 'Chat Pelanggan', icon: MessageCircle },
+          {
+            label: 'KATALOG & PROMO',
+            items: [
+              { to: '/panel/layanan', label: 'Layanan & Harga', icon: Sparkles },
+              ...(role === 'admin' ? [{ to: '/panel/voucher', label: 'Voucher Promo', icon: Ticket }] : []),
+            ],
+          },
         ]
-      : []),
-    ...(role === 'kurir' || role === 'admin'
-      ? [{ to: '/panel/kurir', label: 'Tugas Kurir', icon: Truck }]
       : []),
     ...(role === 'admin'
       ? [
-          { to: '/panel/voucher', label: 'Voucher Promo', icon: Ticket },
-          { to: '/panel/pengguna', label: 'Pengguna & Staf', icon: Users },
-          { to: '/panel/ulasan', label: 'Ulasan Pelanggan', icon: Star },
-          { to: '/panel/aktivitas', label: 'Log Aktivitas', icon: Activity },
+          {
+            label: 'MANAJEMEN',
+            items: [
+              { to: '/panel/pengguna', label: 'Akun & Peran', icon: Users },
+              { to: '/panel/ulasan', label: 'Ulasan Pelanggan', icon: Star },
+              { to: '/panel/aktivitas', label: 'Log Aktivitas', icon: Shield },
+            ],
+          },
         ]
       : []),
-  ];
+  ].filter((g) => g.items.length > 0);
 
-  const roleBadge = {
-    admin: 'Administrator',
+  const roleLabel = {
+    admin: 'Admin Outlet',
     staf: 'Staf Outlet',
     kurir: 'Kurir Antar-Jemput',
   }[role];
 
-  const renderNavContent = (onItemClick) => (
+  const initials = (user?.name || 'AD')
+    .split(' ')
+    .map((w) => w[0])
+    .slice(0, 2)
+    .join('')
+    .toUpperCase();
+
+  const renderSidebarContent = (onItemClick) => (
     <>
-      <div style={{ padding: '4px 8px 14px' }}>
-        <BrandMark subtitle={roleBadge} />
+      <div style={{ padding: '2px 8px 10px' }}>
+        <BrandMark size={36} subtitle="Panel Operasional" />
       </div>
 
-      <nav style={{ display: 'flex', flexDirection: 'column', gap: 4, flex: 1 }}>
-        {navItems.map((item) => {
-          const Icon = item.icon;
-          return (
-            <NavLink
-              key={item.to}
-              to={item.to}
-              end={item.end}
-              onClick={onItemClick}
-              className={({ isActive }) => `panel-nav-item ${isActive ? 'active' : ''}`}
-            >
-              <Icon size={18} />
-              <span>{item.label}</span>
-            </NavLink>
-          );
-        })}
-      </nav>
+      <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 2 }}>
+        {groups.map((grp) => (
+          <div key={grp.label}>
+            <div className="panel-section-label">{grp.label}</div>
+            <nav style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
+              {grp.items.map((item) => {
+                const Icon = item.icon;
+                return (
+                  <NavLink
+                    key={item.to}
+                    to={item.to}
+                    end={item.end}
+                    onClick={onItemClick}
+                    className={({ isActive }) => `panel-nav-item ${isActive ? 'active' : ''}`}
+                  >
+                    <Icon size={17} />
+                    <span>{item.label}</span>
+                  </NavLink>
+                );
+              })}
+            </nav>
+          </div>
+        ))}
+      </div>
 
-      <div style={{ borderTop: '1px solid var(--border-hairline)', paddingTop: 12, display: 'flex', flexDirection: 'column', gap: 6 }}>
-        <Link to="/" className="panel-nav-item" onClick={onItemClick}>
-          <ExternalLink size={17} />
+      {/* Bottom User Card (FigCraft Page 02 & 09) */}
+      <div style={{ marginTop: 14, paddingTop: 12, borderTop: '1px solid var(--border-hairline)', display: 'flex', flexDirection: 'column', gap: 8 }}>
+        <Link to="/" className="panel-nav-item" style={{ padding: '8px 12px' }} onClick={onItemClick}>
+          <ExternalLink size={16} />
           <span>Halaman Publik</span>
         </Link>
-        <button
-          type="button"
-          className="panel-nav-item"
-          style={{ border: 'none', background: 'transparent', cursor: 'pointer', width: '100%', textAlign: 'left', color: 'var(--status-danger)' }}
-          onClick={() => {
-            logout();
-            navigate('/masuk');
+
+        <div
+          style={{
+            padding: '10px 12px',
+            borderRadius: 16,
+            background: 'var(--bg-subtle)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 10,
           }}
         >
-          <LogOut size={17} />
-          <span>Keluar Akun</span>
-        </button>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
+            <div
+              style={{
+                width: 34,
+                height: 34,
+                borderRadius: 999,
+                background: 'var(--brand-tint)',
+                color: 'var(--brand-primary)',
+                fontWeight: 800,
+                fontSize: 12,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                flexShrink: 0,
+              }}
+            >
+              {initials}
+            </div>
+            <div style={{ minWidth: 0 }}>
+              <div style={{ fontSize: 13, fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                {roleLabel}
+              </div>
+              <div style={{ fontSize: 11, color: 'var(--ink-muted)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                {user?.email}
+              </div>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              logout();
+              navigate('/masuk');
+            }}
+            style={{
+              border: 'none',
+              background: 'transparent',
+              color: 'var(--status-danger)',
+              cursor: 'pointer',
+              padding: 6,
+              display: 'flex',
+              flexShrink: 0,
+            }}
+            title="Keluar Sesi"
+            aria-label="Keluar Sesi"
+          >
+            <LogOut size={16} />
+          </button>
+        </div>
       </div>
     </>
   );
@@ -102,9 +186,9 @@ export function PanelLayout() {
   return (
     <div className="panel-shell">
       {/* Desktop macOS Sidebar (>= 1024px) */}
-      <aside className="panel-sidebar no-print">{renderNavContent(undefined)}</aside>
+      <aside className="panel-sidebar no-print">{renderSidebarContent(undefined)}</aside>
 
-      {/* Mobile Spring Slide-Over Drawer (< 1024px) — ZERO Bottom Dock */}
+      {/* Mobile & Narrow Window Spring Slide-Over Drawer (< 1024px) — ZERO Bottom Dock */}
       <AnimatePresence>
         {drawerOpen && (
           <div style={{ position: 'fixed', inset: 0, zIndex: 70 }}>
@@ -116,7 +200,7 @@ export function PanelLayout() {
               style={{
                 position: 'fixed',
                 inset: 0,
-                background: 'rgba(20, 23, 21, 0.42)',
+                background: 'rgba(17, 24, 28, 0.42)',
                 backdropFilter: 'blur(4px)',
               }}
             />
@@ -130,29 +214,23 @@ export function PanelLayout() {
                 top: 0,
                 left: 0,
                 bottom: 0,
-                width: 280,
+                width: 276,
                 maxWidth: '84vw',
                 background: 'var(--bg-surface)',
-                padding: 18,
+                padding: '16px 14px',
                 display: 'flex',
                 flexDirection: 'column',
-                gap: 8,
                 boxShadow: 'var(--shadow-float)',
                 zIndex: 2,
                 overflowY: 'auto',
               }}
             >
-              <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-                <button
-                  type="button"
-                  className="btn btn-ghost btn-sm"
-                  onClick={() => setDrawerOpen(false)}
-                  aria-label="Tutup menu"
-                >
+              <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 4 }}>
+                <button type="button" className="btn btn-ghost btn-sm" onClick={() => setDrawerOpen(false)} aria-label="Tutup menu">
                   <X size={18} />
                 </button>
               </div>
-              {renderNavContent(() => setDrawerOpen(false))}
+              {renderSidebarContent(() => setDrawerOpen(false))}
             </motion.aside>
           </div>
         )}
@@ -170,16 +248,13 @@ export function PanelLayout() {
             >
               <Menu size={18} />
             </button>
-            <div style={{ fontWeight: 700, fontSize: 15, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-              Panel Operasional LaundryKu
+            <div style={{ fontWeight: 800, fontSize: 15, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+              LaundryKu · {roleLabel}
             </div>
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <span className="badge badge-teal">{roleBadge}</span>
-            <span style={{ fontSize: 13.5, fontWeight: 600 }} className="desktop-only">
-              {user?.name}
-            </span>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
+            <span className="badge badge-teal">Live · Atlas</span>
           </div>
         </header>
 
