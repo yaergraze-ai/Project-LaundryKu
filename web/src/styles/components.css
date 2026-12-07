@@ -328,7 +328,7 @@
   background: var(--bg-surface);
   border: 1px solid var(--border-hairline);
   border-radius: 999px;
-  padding: 6px 6px 6px 16px;
+  padding: 6px 6px 6px 14px;
   box-shadow: var(--shadow-card);
   max-width: 490px;
   width: 100%;
@@ -339,23 +339,24 @@
   min-width: 0;
   border: none;
   background: transparent;
-  font-size: 13.5px;
+  font-size: clamp(12px, 1.4vw, 13.5px);
   font-weight: 700;
   color: var(--ink-primary);
   outline: none;
   text-transform: uppercase;
-  letter-spacing: 0.03em;
+  letter-spacing: 0.02em;
 }
 
 .hero-metrics {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px;
+  gap: clamp(8px, 1.5vw, 12px);
   max-width: 490px;
 }
 
 .hero-metric-item {
   padding: 10px 4px;
+  min-width: 0;
 }
 
 @media (max-width: 640px) {
@@ -363,7 +364,7 @@
     background: var(--bg-surface);
     border: 1px solid var(--border-hairline);
     border-radius: 16px;
-    padding: 12px 8px;
+    padding: 11px 6px;
     text-align: center;
     box-shadow: var(--shadow-xs);
   }
@@ -501,7 +502,13 @@
   display: none;
 }
 
-@media (max-width: 820px) {
+@media (max-width: 1120px) {
+  .member-avatar-meta {
+    display: none !important;
+  }
+}
+
+@media (max-width: 920px) {
   .member-desktop-nav {
     display: none !important;
   }
@@ -763,10 +770,25 @@
   align-items: center;
 }
 
-@media (max-width: 1040px) {
+@media (max-width: 1080px) {
   .grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .split-dashboard { grid-template-columns: minmax(0, 1fr); }
   .split-checkout { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* Container Queries inside Panel Body — adapts smoothly EVEN when Sidebar is open! */
+@container (max-width: 960px) {
+  .split-dashboard { grid-template-columns: minmax(0, 1fr); }
+}
+@container (max-width: 820px) {
+  .grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .panel-desktop-table { display: none; }
+  .panel-mobile-cards { display: flex; flex-direction: column; gap: 12px; }
+}
+@container (max-width: 480px) {
+  .grid-4,
+  .grid-3,
+  .grid-2 { grid-template-columns: minmax(0, 1fr); gap: 12px; }
 }
 
 @media (max-width: 900px) {
@@ -789,11 +811,21 @@
   }
 }
 
+/* Step 1 Wizard Service Row — wraps cleanly on 320px-440px narrow windows */
+.service-step-row {
+  padding: 15px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
 /* Container-aware responsive table vs stacked cards */
-.panel-desktop-table { display: block; }
+.panel-desktop-table { display: block; overflow-x: auto; }
 .panel-mobile-cards { display: none; }
 
-@media (max-width: 860px) {
+@media (max-width: 900px) {
   .panel-desktop-table { display: none; }
   .panel-mobile-cards { display: flex; flex-direction: column; gap: 12px; }
 }

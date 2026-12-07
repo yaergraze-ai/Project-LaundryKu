@@ -234,19 +234,14 @@ export function OrderWizardPage() {
                   return (
                     <div
                       key={svc._id}
-                      className="surface-card-sm"
+                      className="surface-card-sm service-step-row"
                       style={{
-                        padding: 15,
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                        gap: 12,
                         borderWidth: active ? 1.8 : 1,
                         borderColor: active ? 'var(--brand-primary)' : 'var(--border-hairline)',
                         background: active ? '#F5FBF9' : 'var(--bg-surface)',
                       }}
                     >
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 12, minWidth: 0 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 12, minWidth: 0, flex: '1 1 175px' }}>
                         <img
                           src={`/images/${svc.imageKey || 'service-express-shirt.jpg'}`}
                           alt={svc.name}

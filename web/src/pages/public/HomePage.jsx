@@ -110,22 +110,22 @@ export function HomePage() {
               {/* 3 Stat Metrics */}
               <div className="hero-metrics">
                 <div className="hero-metric-item">
-                  <div className="tabular font-display" style={{ fontSize: 'clamp(18px, 2vw, 22px)', fontWeight: 800 }}>
+                  <div className="tabular font-display" style={{ fontSize: 'clamp(15px, 2vw, 22px)', fontWeight: 800, whiteSpace: 'nowrap' }}>
                     {ratingSummary.averageRating} / 5.0
                   </div>
-                  <div style={{ fontSize: 12, color: 'var(--ink-muted)', fontWeight: 600 }}>Rating Pelanggan</div>
+                  <div style={{ fontSize: 11.5, color: 'var(--ink-muted)', fontWeight: 600 }}>Rating</div>
                 </div>
                 <div className="hero-metric-item">
-                  <div className="tabular font-display" style={{ fontSize: 'clamp(18px, 2vw, 22px)', fontWeight: 800 }}>
+                  <div className="tabular font-display" style={{ fontSize: 'clamp(15px, 2vw, 22px)', fontWeight: 800, whiteSpace: 'nowrap' }}>
                     6 Jam
                   </div>
-                  <div style={{ fontSize: 12, color: 'var(--ink-muted)', fontWeight: 600 }}>Layanan Express</div>
+                  <div style={{ fontSize: 11.5, color: 'var(--ink-muted)', fontWeight: 600 }}>Express</div>
                 </div>
                 <div className="hero-metric-item">
-                  <div className="tabular font-display" style={{ fontSize: 'clamp(18px, 2vw, 22px)', fontWeight: 800 }}>
+                  <div className="tabular font-display" style={{ fontSize: 'clamp(15px, 2vw, 22px)', fontWeight: 800, whiteSpace: 'nowrap' }}>
                     14 Kanal
                   </div>
-                  <div style={{ fontSize: 12, color: 'var(--ink-muted)', fontWeight: 600 }}>Midtrans & COD</div>
+                  <div style={{ fontSize: 11.5, color: 'var(--ink-muted)', fontWeight: 600 }}>Midtrans</div>
                 </div>
               </div>
             </div>
@@ -142,6 +142,7 @@ export function HomePage() {
                 boxShadow: 'var(--shadow-float)',
                 border: '1px solid rgba(17, 24, 28, 0.08)',
                 aspectRatio: '4 / 3.25',
+                minHeight: 245,
                 background: '#DDD8CE',
               }}
             >

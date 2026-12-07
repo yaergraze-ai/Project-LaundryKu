@@ -142,7 +142,7 @@ export function MemberLayout() {
               >
                 {initials}
               </div>
-              <div className="member-desktop-nav" style={{ lineHeight: 1.2, paddingRight: 4 }}>
+              <div className="member-desktop-nav member-avatar-meta" style={{ lineHeight: 1.2, paddingRight: 4 }}>
                 <div style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--ink-primary)' }}>{user?.name}</div>
                 <div style={{ fontSize: 11, color: 'var(--ink-muted)', fontWeight: 600 }}>
                   {user?.tier || 'Bronze'} · {user?.points || 0} Poin
