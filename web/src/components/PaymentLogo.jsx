@@ -25,16 +25,18 @@ export function PaymentLogo({ channel, size = 'md' }) {
   const cfg = BRAND_STYLES[key] || { bg: '#156156', fg: '#FFFFFF', text: key.toUpperCase() };
   const dims =
     size === 'sm'
-      ? { width: 46, height: 26, fontSize: 10, radius: 7 }
+      ? { minWidth: 48, height: 26, fontSize: 10, radius: 7, padX: 8 }
       : size === 'lg'
-        ? { width: 72, height: 42, fontSize: 13, radius: 11 }
-        : { width: 58, height: 34, fontSize: 11, radius: 9 };
+        ? { minWidth: 74, height: 42, fontSize: 13, radius: 11, padX: 12 }
+        : { minWidth: 62, height: 34, fontSize: 11, radius: 9, padX: 10 };
 
   return (
     <div
       style={{
-        width: dims.width,
+        minWidth: dims.minWidth,
+        width: 'auto',
         height: dims.height,
+        padding: `0 ${dims.padX}px`,
         borderRadius: dims.radius,
         background: cfg.bg,
         color: cfg.fg,
@@ -45,9 +47,9 @@ export function PaymentLogo({ channel, size = 'md' }) {
         fontSize: dims.fontSize,
         letterSpacing: key === 'qris' ? '0.06em' : '-0.02em',
         flexShrink: 0,
+        whiteSpace: 'nowrap',
         boxShadow: 'inset 0 0 0 1px rgba(255,255,255,0.16), 0 2px 6px rgba(0,0,0,0.08)',
         position: 'relative',
-        overflow: 'hidden',
       }}
       aria-label={`Logo ${cfg.text}`}
     >

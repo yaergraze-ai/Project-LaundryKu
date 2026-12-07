@@ -160,17 +160,19 @@ export function PanelLayout() {
 
       <div className="panel-content">
         <header className="panel-topbar no-print">
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0, flex: 1 }}>
             <button
               type="button"
               className="btn btn-secondary btn-sm mobile-menu-btn"
-              style={{ padding: '8px 10px' }}
+              style={{ padding: '8px 10px', flexShrink: 0 }}
               onClick={() => setDrawerOpen(true)}
               aria-label="Buka menu navigasi"
             >
               <Menu size={18} />
             </button>
-            <div style={{ fontWeight: 700, fontSize: 15 }}>Panel Operasional LaundryKu</div>
+            <div style={{ fontWeight: 700, fontSize: 15, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+              Panel Operasional LaundryKu
+            </div>
           </div>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>

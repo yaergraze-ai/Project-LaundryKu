@@ -98,17 +98,21 @@ function AuthSplitLayout({ title, subtitle, children }) {
 
 function GoogleSignInSlot({ onCredential }) {
   const containerRef = useRef(null);
+  const callbackRef = useRef(onCredential);
+  callbackRef.current = onCredential;
   const clientId = import.meta.env.VITE_GOOGLE_CLIENT_ID;
 
   useEffect(() => {
     if (!clientId || !containerRef.current) return;
     let cancelled = false;
+    let initialized = false;
     const init = () => {
-      if (cancelled || !window.google?.accounts?.id || !containerRef.current) return;
+      if (cancelled || initialized || !window.google?.accounts?.id || !containerRef.current) return;
+      initialized = true;
       window.google.accounts.id.initialize({
         client_id: clientId,
         callback: (resp) => {
-          if (resp?.credential) onCredential(resp.credential);
+          if (resp?.credential) callbackRef.current?.(resp.credential);
         },
       });
       containerRef.current.innerHTML = '';
@@ -117,7 +121,7 @@ function GoogleSignInSlot({ onCredential }) {
         size: 'large',
         shape: 'pill',
         text: 'continue_with',
-        width: 360,
+        width: 340,
         locale: 'id',
       });
     };
@@ -132,7 +136,7 @@ function GoogleSignInSlot({ onCredential }) {
       cancelled = true;
       clearInterval(timer);
     };
-  }, [clientId, onCredential]);
+  }, [clientId]);
 
   if (!clientId) return null;
   return (

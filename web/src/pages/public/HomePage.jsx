@@ -311,7 +311,7 @@ export function HomePage() {
               Didukung 14 Kanal Pembayaran Digital Terverifikasi + Tunai COD
             </div>
             <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: 8 }}>
-              {['qris', 'dana', 'gopay', 'ovo', 'shopeepay', 'va_bca', 'va_mandiri', 'va_bni', 'va_bri', 'va_bsi', 'alfamart', 'indomaret', 'cod'].map((ch) => (
+              {['qris', 'dana', 'gopay', 'ovo', 'shopeepay', 'va_bca', 'va_mandiri', 'va_bni', 'va_bri', 'va_permata', 'va_cimb', 'va_bsi', 'alfamart', 'indomaret', 'akulaku', 'kredivo', 'cod'].map((ch) => (
                 <PaymentLogo key={ch} channel={ch} size="sm" />
               ))}
             </div>
