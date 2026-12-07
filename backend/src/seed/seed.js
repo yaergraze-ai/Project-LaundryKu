@@ -11,12 +11,50 @@ import { Notification } from '../models/Notification.js';
 import { ActivityLog } from '../models/ActivityLog.js';
 import { InventoryItem } from '../models/InventoryItem.js';
 import { Expense } from '../models/Expense.js';
+import { Outlet } from '../models/Outlet.js';
 
 export async function seedDatabase() {
   const defaultPassHash = await bcrypt.hash('LaundryKu2026!', 10);
   const now = new Date();
 
+  const defaultOutlets = [
+    {
+      code: 'KSB-01',
+      name: 'LaundryKu Kesambi',
+      address: 'Jl. Kesambi No. 18, Kesambi, Kota Cirebon',
+      phone: '081122000001',
+      openHours: '07.00 – 21.00 WIB',
+      lat: -6.732023,
+      lng: 108.552316,
+      isMain: true,
+      isActive: true,
+    },
+    {
+      code: 'WBL-02',
+      name: 'LaundryKu Watubelah',
+      address: 'Jl. Fatahillah No. 40, Watubelah, Sumber, Cirebon',
+      phone: '081122000009',
+      openHours: '07.00 – 20.00 WIB',
+      lat: -6.75891,
+      lng: 108.49325,
+      isMain: false,
+      isActive: true,
+    },
+  ];
+  for (const out of defaultOutlets) {
+    await Outlet.updateOne({ code: out.code }, { $setOnInsert: out }, { upsert: true });
+  }
+
   const demoUsers = [
+    {
+      name: 'Superadmin LaundryKu',
+      email: 'superadmin@laundryku.id',
+      phone: '081122000000',
+      passwordHash: defaultPassHash,
+      role: 'superadmin',
+      emailVerifiedAt: now,
+      points: 0,
+    },
     {
       name: 'Admin LaundryKu',
       email: 'admin@laundryku.id',

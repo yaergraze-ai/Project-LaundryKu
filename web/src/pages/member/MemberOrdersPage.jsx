@@ -80,7 +80,7 @@ export function MemberOrdersPage() {
           <EmptyState
             icon={Package}
             title="Belum ada pesanan di tab ini"
-            description="Pesanan laundry Anda akan tampil lengkap di sini beserta status real-time."
+            description="Riwayat pesanan laundry Anda akan tampil lengkap di sini beserta status terbarunya."
           />
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>

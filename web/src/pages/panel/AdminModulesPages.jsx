@@ -153,6 +153,16 @@ export function UsersPage() {
     }
   };
 
+  const unlockAccount = async (u) => {
+    try {
+      const res = await api.put(`/api/users/${u._id}/unlock`, {});
+      showToast(res.pesan);
+      load();
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+  };
+
   return (
     <PageTransition>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
@@ -171,13 +181,21 @@ export function UsersPage() {
                   <strong>{u.name}</strong>
                   <span className="badge badge-teal">{u.role}</span>
                   <span className={`badge ${u.isActive ? 'badge-success' : 'badge-danger'}`}>{u.isActive ? 'Aktif' : 'Nonaktif'}</span>
+                  {u.isLocked && <span className="badge badge-warn">Terkunci</span>}
                 </div>
                 <div style={{ fontSize: 13, color: 'var(--ink-secondary)', marginTop: 4 }}>{u.email}</div>
                 <div style={{ fontSize: 12, color: 'var(--ink-muted)' }}>{u.phone || '-'} · {u.points || 0} poin</div>
               </div>
-              <button type="button" className="btn btn-secondary btn-sm" onClick={() => toggleActive(u)}>
-                {u.isActive ? 'Nonaktifkan' : 'Aktifkan'}
-              </button>
+              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                {u.isLocked && (
+                  <button type="button" className="btn btn-primary btn-sm" onClick={() => unlockAccount(u)}>
+                    Buka Kunci
+                  </button>
+                )}
+                <button type="button" className="btn btn-secondary btn-sm" onClick={() => toggleActive(u)}>
+                  {u.isActive ? 'Nonaktifkan' : 'Aktifkan'}
+                </button>
+              </div>
             </div>
           ))}
         </div>
@@ -199,6 +217,7 @@ export function UsersPage() {
                   <option value="staf">Staf Outlet</option>
                   <option value="kurir">Kurir</option>
                   <option value="admin">Admin</option>
+                  <option value="superadmin">Superadmin</option>
                   <option value="member">Member</option>
                 </select>
               </div>
@@ -406,7 +425,7 @@ export function ReviewsPage() {
                 >
                   <Send size={13} /> {r.adminReply ? 'Ubah Balasan' : 'Balas'}
                 </SpringButton>
-                {user?.role === 'admin' && (
+                {(user?.role === 'admin' || user?.role === 'superadmin') && (
                   <button type="button" className="btn btn-danger btn-sm" onClick={() => remove(r._id)}>
                     <Trash2 size={13} /> Hapus
                   </button>
@@ -450,20 +469,130 @@ export function ActivityLogsPage() {
   return (
     <PageTransition>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-        <h1 style={{ margin: 0, fontSize: 24, fontWeight: 800 }}>Log Aktivitas Sistem</h1>
+        <h1 style={{ margin: 0, fontSize: 24, fontWeight: 800 }}>Riwayat Aktivitas Outlet</h1>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
           {logs.map((l) => (
             <div key={l._id} className="surface-card-sm" style={{ padding: 14, display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', gap: 8 }}>
               <div>
                 <div style={{ fontWeight: 700, fontSize: 14 }}>{l.summary}</div>
                 <div style={{ fontSize: 12.5, color: 'var(--ink-muted)', marginTop: 2 }}>
-                  {l.actorName} ({l.actorRole}) · <code>{l.action}</code>
+                  {l.actorName} ({l.actorRole})
                 </div>
               </div>
               <div style={{ fontSize: 12, color: 'var(--ink-muted)' }}>{formatDateTime(l.createdAt)}</div>
             </div>
           ))}
         </div>
+      </div>
+    </PageTransition>
+  );
+}
+
+export function OutletsPage() {
+  const { showToast } = useToast();
+  const [outlets, setOutlets] = useState([]);
+  const [open, setOpen] = useState(false);
+  const [form, setForm] = useState({ code: '', name: '', address: '', phone: '081122000001', openHours: '07.00 – 21.00 WIB', isMain: false });
+
+  const load = useCallback(() => {
+    api.get('/api/outlets/all').then((r) => setOutlets(r.data || [])).catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  const handleCreate = async (e) => {
+    e.preventDefault();
+    try {
+      await api.post('/api/outlets', form);
+      showToast('Cabang outlet baru berhasil ditambahkan.');
+      setOpen(false);
+      setForm({ code: '', name: '', address: '', phone: '081122000001', openHours: '07.00 – 21.00 WIB', isMain: false });
+      load();
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+  };
+
+  const toggleActive = async (out) => {
+    try {
+      await api.put(`/api/outlets/${out._id}`, { isActive: !out.isActive });
+      showToast(`Status ${out.name} diperbarui.`);
+      load();
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+  };
+
+  return (
+    <PageTransition>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 }}>
+          <div>
+            <h1 style={{ margin: 0, fontSize: 24, fontWeight: 800 }}>Cabang Outlet</h1>
+            <p style={{ margin: '4px 0 0', fontSize: 13, color: 'var(--ink-muted)' }}>
+              Kelola lokasi cabang LaundryKu yang tersedia saat pelanggan memesan.
+            </p>
+          </div>
+          <SpringButton className="btn btn-primary btn-sm" onClick={() => setOpen(true)}>
+            <Plus size={15} /> Tambah Cabang
+          </SpringButton>
+        </div>
+
+        <div className="grid-2">
+          {outlets.map((out) => (
+            <div key={out._id} className="surface-card-sm" style={{ padding: 18, display: 'flex', flexDirection: 'column', gap: 8 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <strong style={{ fontSize: 16 }}>{out.name}</strong>
+                  <span className="badge badge-neutral">{out.code}</span>
+                  {out.isMain && <span className="badge badge-teal">Pusat</span>}
+                </div>
+                <span className={`badge ${out.isActive ? 'badge-success' : 'badge-danger'}`}>
+                  {out.isActive ? 'Aktif' : 'Nonaktif'}
+                </span>
+              </div>
+              <div style={{ fontSize: 13.5, color: 'var(--ink-secondary)' }}>{out.address}</div>
+              <div style={{ fontSize: 12.5, color: 'var(--ink-muted)' }}>
+                {out.phone} · {out.openHours}
+              </div>
+              <div style={{ marginTop: 4 }}>
+                <button type="button" className="btn btn-secondary btn-sm" onClick={() => toggleActive(out)}>
+                  {out.isActive ? 'Nonaktifkan' : 'Aktifkan'}
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+
+        <BottomSheetModal open={open} onClose={() => setOpen(false)} title="Tambah Cabang Outlet Baru">
+          <form onSubmit={handleCreate} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+            <div className="grid-2">
+              <div className="field-group">
+                <label className="field-label">Kode Cabang</label>
+                <input className="field-input" required placeholder="CPT-03" value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value.toUpperCase() })} />
+              </div>
+              <div className="field-group">
+                <label className="field-label">Jam Operasional</label>
+                <input className="field-input" value={form.openHours} onChange={(e) => setForm({ ...form, openHours: e.target.value })} />
+              </div>
+            </div>
+            <div className="field-group">
+              <label className="field-label">Nama Cabang</label>
+              <input className="field-input" required placeholder="LaundryKu Cipto" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+            </div>
+            <div className="field-group">
+              <label className="field-label">Alamat Lengkap</label>
+              <textarea className="field-textarea" rows={2} required value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} />
+            </div>
+            <div className="field-group">
+              <label className="field-label">Nomor Telepon / WhatsApp</label>
+              <input className="field-input" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
+            </div>
+            <SpringButton type="submit" className="btn btn-primary btn-block">Simpan Cabang</SpringButton>
+          </form>
+        </BottomSheetModal>
       </div>
     </PageTransition>
   );

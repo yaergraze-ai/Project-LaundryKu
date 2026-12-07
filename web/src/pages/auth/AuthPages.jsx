@@ -5,7 +5,37 @@ import { BrandMark, PageTransition, SpringButton } from '../../components/Motion
 import { api } from '../../lib/api.js';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { useToast } from '../../context/ToastContext.jsx';
-import { roleHomePath } from '../../lib/format.js';
+import { roleHomePath, checkPasswordStrength } from '../../lib/format.js';
+
+function PasswordStrengthHints({ password }) {
+  if (!password) return null;
+  const { rules } = checkPasswordStrength(password);
+  const items = [
+    [rules.length, 'Min. 8 karakter'],
+    [rules.upper, 'Huruf besar'],
+    [rules.lower, 'Huruf kecil'],
+    [rules.digit, 'Angka'],
+  ];
+  return (
+    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 4 }}>
+      {items.map(([ok, label]) => (
+        <span
+          key={label}
+          style={{
+            fontSize: 11,
+            fontWeight: 700,
+            padding: '2px 8px',
+            borderRadius: 99,
+            background: ok ? 'var(--brand-tint)' : 'var(--bg-subtle)',
+            color: ok ? 'var(--brand-primary)' : 'var(--ink-muted)',
+          }}
+        >
+          {ok ? '✓' : '·'} {label}
+        </span>
+      ))}
+    </div>
+  );
+}
 
 /* FigCraft Page 08 Desktop Editorial Split-Card + Page 05 Mobile 1-Viewport Card */
 function AuthSplitLayout({ title, subtitle, children }) {
@@ -48,10 +78,10 @@ function AuthSplitLayout({ title, subtitle, children }) {
             </div>
             <div style={{ position: 'relative', zIndex: 1, color: '#fff' }}>
               <h2 className="font-display" style={{ margin: '0 0 10px', fontSize: 32, lineHeight: 1.15, color: '#fff', fontWeight: 800 }}>
-                Satu akun untuk Web & aplikasi Android.
+                Pakaian rapi, dijemput tepat waktu.
               </h2>
               <p style={{ margin: '0 0 16px', fontSize: 14, color: 'rgba(255,255,255,0.84)', lineHeight: 1.55 }}>
-                Pesan jemput, bayar instan 14 kanal Midtrans, dan lacak cucian tanpa ribet.
+                Jadwalkan penjemputan kurir, bayar praktis lewat QRIS atau transfer bank, dan pantau setiap tahap cucian.
               </p>
               <span
                 style={{
@@ -64,7 +94,7 @@ function AuthSplitLayout({ title, subtitle, children }) {
                   fontWeight: 600,
                 }}
               >
-                Keamanan OTP + Google OAuth 2.0
+                Dilindungi Verifikasi 2 Langkah
               </span>
             </div>
           </div>
@@ -165,6 +195,8 @@ export function LoginPage() {
   const [showPass, setShowPass] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [twoFaChallenge, setTwoFaChallenge] = useState(null);
+  const [twoFaCode, setTwoFaCode] = useState('');
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -172,6 +204,11 @@ export function LoginPage() {
     setError('');
     try {
       const res = await api.post('/api/auth/login', { identifier, password });
+      if (res.requires2FA || res.data?.requires2FA) {
+        setTwoFaChallenge(res.data);
+        showToast(res.pesan || 'Masukkan kode verifikasi 2 langkah.', 'info');
+        return;
+      }
       applySession(res.data.token, res.data.user);
       showToast(`Selamat datang kembali, ${res.data.user.name}!`);
       navigate(roleHomePath(res.data.user.role), { replace: true });
@@ -181,6 +218,26 @@ export function LoginPage() {
         navigate('/verifikasi-otp', { state: { email: err.payload?.data?.email || identifier } });
         return;
       }
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleVerify2FA = async (e) => {
+    e.preventDefault();
+    if (!twoFaChallenge) return;
+    setLoading(true);
+    setError('');
+    try {
+      const res = await api.post('/api/auth/verify-2fa', {
+        challengeToken: twoFaChallenge.challengeToken,
+        code: twoFaCode.trim(),
+      });
+      applySession(res.data.token, res.data.user);
+      showToast(`Selamat datang kembali, ${res.data.user.name}!`);
+      navigate(roleHomePath(res.data.user.role), { replace: true });
+    } catch (err) {
       setError(err.message);
     } finally {
       setLoading(false);
@@ -201,6 +258,51 @@ export function LoginPage() {
       setLoading(false);
     }
   };
+
+  if (twoFaChallenge) {
+    return (
+      <AuthSplitLayout
+        title="Verifikasi 2 Langkah"
+        subtitle={
+          twoFaChallenge.method === 'totp'
+            ? 'Masukkan kode 6 digit dari aplikasi Authenticator Anda.'
+            : `Masukkan kode 6 digit yang dikirim ke ${twoFaChallenge.email}.`
+        }
+      >
+        <form onSubmit={handleVerify2FA} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+          <div className="field-group">
+            <label className="field-label">Kode Verifikasi 6 Digit</label>
+            <input
+              type="text"
+              inputMode="numeric"
+              maxLength={6}
+              className="field-input"
+              style={{ textAlign: 'center', fontSize: 22, fontWeight: 800, letterSpacing: '0.35em' }}
+              placeholder="000000"
+              value={twoFaCode}
+              onChange={(e) => setTwoFaCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+              required
+            />
+          </div>
+          {error && <div style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--status-danger)' }}>{error}</div>}
+          <SpringButton type="submit" className="btn btn-primary btn-block btn-lg" disabled={loading}>
+            {loading ? 'Memeriksa...' : 'Verifikasi & Masuk'}
+          </SpringButton>
+          <button
+            type="button"
+            className="btn btn-ghost btn-sm"
+            onClick={() => {
+              setTwoFaChallenge(null);
+              setTwoFaCode('');
+              setError('');
+            }}
+          >
+            Kembali ke halaman masuk
+          </button>
+        </form>
+      </AuthSplitLayout>
+    );
+  }
 
   return (
     <AuthSplitLayout title="Selamat datang kembali" subtitle="Masuk untuk memantau pesanan atau buat penjemputan baru.">
@@ -325,8 +427,9 @@ export function RegisterPage() {
           <input type="tel" className="field-input" required placeholder="0812xxxxxxxx" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
         </div>
         <div className="field-group">
-          <label className="field-label">Kata Sandi (min. 8 karakter)</label>
-          <input type="password" className="field-input" required minLength={8} placeholder="Minimal 8 karakter" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} />
+          <label className="field-label">Kata Sandi (huruf besar, kecil & angka)</label>
+          <input type="password" className="field-input" required minLength={8} placeholder="Contoh: SandiKuat2026" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} />
+          <PasswordStrengthHints password={form.password} />
         </div>
         <SpringButton type="submit" className="btn btn-primary btn-block btn-lg" disabled={loading} style={{ marginTop: 6 }}>
           {loading ? 'Mendaftarkan...' : 'Daftar & Kirim OTP'}
@@ -409,7 +512,7 @@ export function VerifyOtpPage() {
   };
 
   return (
-    <AuthSplitLayout title="Masukkan Kode 6 Digit" subtitle="Web & Android memakai alur verifikasi email OTP yang sama.">
+    <AuthSplitLayout title="Masukkan Kode 6 Digit" subtitle="Periksa kotak masuk atau folder spam email Anda.">
       <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 15 }}>
         <div style={{ width: 52, height: 52, margin: '0 auto', borderRadius: 16, background: 'var(--brand-tint)', color: 'var(--brand-primary)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
           <ShieldCheck size={24} />

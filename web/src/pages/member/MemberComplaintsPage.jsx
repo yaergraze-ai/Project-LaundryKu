@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useCallback } from 'react';
-import { ShieldAlert, Plus, CheckCircle2, Clock } from 'lucide-react';
+import { ShieldAlert, Plus, CheckCircle2, Clock, Send } from 'lucide-react';
 import {
   PageTransition,
   AnimatedCard,
@@ -25,6 +25,20 @@ export function MemberComplaintsPage() {
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState({ orderId: '', subject: '', description: '' });
   const [submitting, setSubmitting] = useState(false);
+  const [replyDrafts, setReplyDrafts] = useState({});
+
+  const sendReply = async (complaintId) => {
+    const body = String(replyDrafts[complaintId] || '').trim();
+    if (!body) return;
+    try {
+      await api.post(`/api/complaints/${complaintId}/reply`, { body });
+      setReplyDrafts((prev) => ({ ...prev, [complaintId]: '' }));
+      showToast('Balasan terkirim.');
+      load();
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+  };
 
   const load = useCallback(async () => {
     try {
@@ -123,6 +137,38 @@ export function MemberComplaintsPage() {
                         <CheckCircle2 size={14} /> Tindak Lanjut Outlet {c.resolvedBy ? `(${c.resolvedBy})` : ''}
                       </div>
                       {c.resolution}
+                    </div>
+                  )}
+                  {(c.replies || []).length > 0 && (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 6, paddingTop: 6, borderTop: '1px solid var(--border-hairline)' }}>
+                      {c.replies.map((r, rIdx) => (
+                        <div key={r._id || rIdx} style={{ padding: '8px 12px', borderRadius: 12, background: r.senderRole === 'member' ? 'var(--bg-subtle)' : 'var(--brand-tint)', fontSize: 13 }}>
+                          <div style={{ fontSize: 11.5, fontWeight: 700, color: r.senderRole === 'member' ? 'var(--ink-secondary)' : 'var(--brand-primary)' }}>
+                            {r.senderName} · {formatDateTime(r.at)}
+                          </div>
+                          <div>{r.body}</div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                  {c.status !== 'selesai' && (
+                    <div style={{ display: 'flex', gap: 8, marginTop: 4 }}>
+                      <input
+                        className="field-input"
+                        style={{ padding: '8px 12px', fontSize: 13 }}
+                        placeholder="Tulis balasan ke outlet..."
+                        value={replyDrafts[c._id] || ''}
+                        onChange={(e) => setReplyDrafts((prev) => ({ ...prev, [c._id]: e.target.value }))}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') {
+                            e.preventDefault();
+                            sendReply(c._id);
+                          }
+                        }}
+                      />
+                      <SpringButton className="btn btn-soft btn-sm" onClick={() => sendReply(c._id)}>
+                        <Send size={14} /> Kirim
+                      </SpringButton>
                     </div>
                   )}
                 </AnimatedCard>

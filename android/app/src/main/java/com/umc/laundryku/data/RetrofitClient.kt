@@ -21,6 +21,9 @@ interface ApiService {
     @POST("api/auth/login")
     suspend fun login(@Body req: LoginRequest): Response<ApiEnvelope<AuthResponseData>>
 
+    @POST("api/auth/verify-2fa")
+    suspend fun verify2Fa(@Body req: Verify2FaRequest): Response<ApiEnvelope<AuthResponseData>>
+
     @POST("api/auth/register")
     suspend fun register(@Body req: RegisterRequest): Response<ApiEnvelope<UserDto>>
 
@@ -41,6 +44,36 @@ interface ApiService {
 
     @PUT("api/auth/profile")
     suspend fun updateProfile(@Body req: UpdateProfileRequest): Response<ApiEnvelope<UserDto>>
+
+    @POST("api/auth/request-set-password-otp")
+    suspend fun requestSetPasswordOtp(): Response<ApiEnvelope<Any>>
+
+    @GET("api/auth/sessions")
+    suspend fun getSessions(): Response<ApiEnvelope<List<LoginSessionDto>>>
+
+    @POST("api/auth/logout-all")
+    suspend fun logoutAll(@Body req: LogoutAllRequest): Response<ApiEnvelope<AuthResponseData>>
+
+    @POST("api/auth/2fa/totp/setup")
+    suspend fun setupTotp(): Response<ApiEnvelope<TotpSetupData>>
+
+    @POST("api/auth/2fa/totp/enable")
+    suspend fun enableTotp(@Body req: CodePayload): Response<ApiEnvelope<UserDto>>
+
+    @POST("api/auth/2fa/email/enable")
+    suspend fun enableEmail2Fa(): Response<ApiEnvelope<UserDto>>
+
+    @POST("api/auth/2fa/disable")
+    suspend fun disable2Fa(@Body req: Disable2FaRequest): Response<ApiEnvelope<UserDto>>
+
+    @POST("api/auth/change-email/request")
+    suspend fun requestChangeEmail(@Body req: ChangeEmailRequest): Response<ApiEnvelope<Any>>
+
+    @POST("api/auth/change-email/confirm")
+    suspend fun confirmChangeEmail(@Body req: ConfirmEmailRequest): Response<ApiEnvelope<UserDto>>
+
+    @POST("api/auth/deactivate")
+    suspend fun deactivateAccount(@Body req: DeactivateAccountRequest): Response<ApiEnvelope<Any>>
 
     @POST("api/auth/addresses")
     suspend fun addAddress(@Body payload: AddressPayload): Response<ApiEnvelope<List<AddressDto>>>
@@ -63,6 +96,18 @@ interface ApiService {
     @DELETE("api/services/{id}")
     suspend fun deleteService(@Path("id") id: String): Response<ApiEnvelope<Any>>
 
+    @GET("api/outlets")
+    suspend fun getOutlets(): Response<ApiEnvelope<List<OutletDto>>>
+
+    @GET("api/outlets/all")
+    suspend fun getAllOutlets(): Response<ApiEnvelope<List<OutletDto>>>
+
+    @POST("api/outlets")
+    suspend fun createOutlet(@Body payload: OutletPayload): Response<ApiEnvelope<OutletDto>>
+
+    @PUT("api/outlets/{id}")
+    suspend fun updateOutlet(@Path("id") id: String, @Body req: UpdateUserActiveRequest): Response<ApiEnvelope<OutletDto>>
+
     @GET("api/vouchers")
     suspend fun getVouchers(@Query("all") all: String? = null): Response<ApiEnvelope<List<VoucherDto>>>
 
@@ -75,6 +120,27 @@ interface ApiService {
     @POST("api/vouchers/validate")
     suspend fun validateVoucher(@Body req: ValidateVoucherRequest): Response<ApiEnvelope<ValidateVoucherData>>
 
+    @GET("api/points")
+    suspend fun getPoints(): Response<ApiEnvelope<PointsSummaryDto>>
+
+    @POST("api/points/redeem")
+    suspend fun redeemPoints(@Body req: RedeemPointsRequest): Response<ApiEnvelope<RedeemPointsResult>>
+
+    @GET("api/orders/addons")
+    suspend fun getOrderAddons(): Response<ApiEnvelope<List<AddonDto>>>
+
+    @POST("api/orders/estimate")
+    suspend fun estimateOrder(@Body req: EstimateOrderRequest): Response<ApiEnvelope<EstimateOrderData>>
+
+    @GET("api/orders/track/{code}")
+    suspend fun trackOrder(@Path("code") code: String): Response<ApiEnvelope<OrderDto>>
+
+    @GET("api/orders/courier/cod-summary")
+    suspend fun getCourierCodSummary(): Response<ApiEnvelope<CourierCodSummaryDto>>
+
+    @PUT("api/orders/courier/cod-settle")
+    suspend fun settleCourierCod(@Body req: SettleCodRequest): Response<ApiEnvelope<Any>>
+
     @GET("api/orders")
     suspend fun getOrders(): Response<ApiEnvelope<List<OrderDto>>>
 
@@ -84,8 +150,17 @@ interface ApiService {
     @POST("api/orders")
     suspend fun createOrder(@Body req: CreateOrderRequest): Response<ApiEnvelope<OrderDto>>
 
+    @POST("api/orders/{id}/reorder")
+    suspend fun reorderOrder(@Path("id") id: String): Response<ApiEnvelope<OrderDto>>
+
     @PUT("api/orders/{id}/status")
     suspend fun updateOrderStatus(@Path("id") id: String, @Body req: UpdateStatusRequest): Response<ApiEnvelope<OrderDto>>
+
+    @PUT("api/orders/{id}/weight-confirm")
+    suspend fun confirmWeight(@Path("id") id: String, @Body req: WeightConfirmRequest): Response<ApiEnvelope<OrderDto>>
+
+    @PUT("api/orders/{id}/courier-release")
+    suspend fun releaseCourierTask(@Path("id") id: String, @Body req: CourierReleaseRequest): Response<ApiEnvelope<OrderDto>>
 
     @PUT("api/orders/{id}/pay/confirm")
     suspend fun confirmCashPayment(@Path("id") id: String): Response<ApiEnvelope<OrderDto>>
@@ -147,6 +222,9 @@ interface ApiService {
     @PUT("api/users/{id}")
     suspend fun updateUser(@Path("id") id: String, @Body req: UpdateUserActiveRequest): Response<ApiEnvelope<UserDto>>
 
+    @PUT("api/users/{id}/unlock")
+    suspend fun unlockUser(@Path("id") id: String): Response<ApiEnvelope<UserDto>>
+
     @GET("api/inventory")
     suspend fun getInventory(): Response<ApiEnvelope<List<InventoryItemDto>>>
 
@@ -177,6 +255,9 @@ interface ApiService {
     @POST("api/complaints")
     suspend fun createComplaint(@Body payload: ComplaintPayload): Response<ApiEnvelope<ComplaintDto>>
 
+    @POST("api/complaints/{id}/reply")
+    suspend fun replyComplaint(@Path("id") id: String, @Body req: ComplaintReplyRequest): Response<ApiEnvelope<ComplaintDto>>
+
     @PUT("api/complaints/{id}/resolve")
     suspend fun resolveComplaint(@Path("id") id: String, @Body req: ResolveComplaintRequest): Response<ApiEnvelope<ComplaintDto>>
 }
@@ -188,17 +269,13 @@ object RetrofitClient {
         }
         val authInterceptor = Interceptor { chain ->
             val token = sessionManager.getToken()
-            val req = if (!token.isNullOrBlank()) {
-                chain.request().newBuilder()
-                    .header("Authorization", "Bearer $token")
-                    .header("Accept", "application/json")
-                    .build()
-            } else {
-                chain.request().newBuilder()
-                    .header("Accept", "application/json")
-                    .build()
+            val builder = chain.request().newBuilder()
+                .header("Accept", "application/json")
+                .header("X-Client-Platform", "android")
+            if (!token.isNullOrBlank()) {
+                builder.header("Authorization", "Bearer $token")
             }
-            chain.proceed(req)
+            chain.proceed(builder.build())
         }
 
         val client = OkHttpClient.Builder()

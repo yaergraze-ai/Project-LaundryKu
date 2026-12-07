@@ -12,6 +12,8 @@ import {
   XCircle,
   ShieldAlert,
   MessageSquareText,
+  RefreshCw,
+  Scale,
 } from 'lucide-react';
 import {
   PageTransition,
@@ -40,6 +42,8 @@ export function OrderDetailPage() {
   const [complaintSubject, setComplaintSubject] = useState('Pakaian kurang bersih / minta garansi cuci ulang');
   const [complaintDesc, setComplaintDesc] = useState('');
   const [submittingComplaint, setSubmittingComplaint] = useState(false);
+  const [reordering, setReordering] = useState(false);
+  const [confirmingWeight, setConfirmingWeight] = useState(false);
 
   const loadOrder = useCallback(async () => {
     try {
@@ -112,6 +116,32 @@ export function OrderDetailPage() {
     }
   };
 
+  const handleReorder = async () => {
+    setReordering(true);
+    try {
+      const res = await api.post(`/api/orders/${order._id}/reorder`, {});
+      showToast(res.pesan || 'Pesanan ulang berhasil dibuat!');
+      navigate(`/member/bayar/${res.data._id}`);
+    } catch (err) {
+      showToast(err.message, 'error');
+    } finally {
+      setReordering(false);
+    }
+  };
+
+  const handleWeightConfirm = async (decision) => {
+    setConfirmingWeight(true);
+    try {
+      const res = await api.put(`/api/orders/${order._id}/weight-confirm`, { decision });
+      setOrder(res.data);
+      showToast(res.pesan);
+    } catch (err) {
+      showToast(err.message, 'error');
+    } finally {
+      setConfirmingWeight(false);
+    }
+  };
+
   if (loading) return <div className="surface-card" style={{ padding: 24 }}>Memuat detail pesanan...</div>;
   if (!order) return <div className="surface-card" style={{ padding: 24 }}>Pesanan tidak ditemukan.</div>;
 
@@ -128,6 +158,9 @@ export function OrderDetailPage() {
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
             <SpringButton className="btn btn-secondary btn-sm" onClick={() => window.print()}>
               <Printer size={15} /> Cetak Struk
+            </SpringButton>
+            <SpringButton className="btn btn-soft btn-sm" disabled={reordering} onClick={handleReorder}>
+              <RefreshCw size={15} /> {reordering ? 'Membuat...' : 'Pesan Lagi'}
             </SpringButton>
             <SpringButton className="btn btn-secondary btn-sm" onClick={() => setComplaintOpen(true)}>
               <ShieldAlert size={15} /> Komplain / Garansi
@@ -147,12 +180,34 @@ export function OrderDetailPage() {
           </div>
         </div>
 
+        {/* Weight Adjustment Confirmation Banner */}
+        {order.weightAdjustment?.status === 'pending' && (
+          <div className="surface-card no-print" style={{ padding: 18, borderColor: 'var(--accent-terracotta)', borderWidth: 1.8, background: '#FFF7F2', display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 800, color: 'var(--accent-terracotta)' }}>
+              <Scale size={18} /> Konfirmasi Penyesuaian Berat Timbangan
+            </div>
+            <div style={{ fontSize: 13.5, color: 'var(--ink-secondary)' }}>
+              {order.weightAdjustment.note} Total berubah dari{' '}
+              <strong className="tabular">{formatRupiah(order.weightAdjustment.originalTotal)}</strong> menjadi{' '}
+              <strong className="tabular" style={{ color: 'var(--brand-primary)' }}>{formatRupiah(order.weightAdjustment.revisedTotal)}</strong>.
+            </div>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+              <SpringButton className="btn btn-primary btn-sm" disabled={confirmingWeight} onClick={() => handleWeightConfirm('approve')}>
+                Setujui Total Baru
+              </SpringButton>
+              <SpringButton className="btn btn-secondary btn-sm" disabled={confirmingWeight} onClick={() => handleWeightConfirm('reject')}>
+                Minta Cek Ulang
+              </SpringButton>
+            </div>
+          </div>
+        )}
+
         {/* Printable Digital Receipt with Scannable QR Ticket Code */}
         <div className="surface-card receipt-printable" style={{ padding: 24 }}>
           <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'flex-start', gap: 16, paddingBottom: 16, borderBottom: '1px dashed var(--border-strong)' }}>
             <div>
               <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--brand-primary)', textTransform: 'uppercase' }}>
-                Struk Digital LaundryKu Cirebon
+                Struk Digital · {order.outletName || 'LaundryKu Kesambi'}
               </div>
               <h1 style={{ margin: '4px 0 0', fontSize: 22, fontWeight: 800 }}>{order.ticketCode}</h1>
               <div style={{ fontSize: 13, color: 'var(--ink-secondary)', marginTop: 4 }}>
@@ -194,6 +249,16 @@ export function OrderDetailPage() {
                 <strong className="tabular">{formatRupiah(item.subtotal)}</strong>
               </div>
             ))}
+            {(order.addons || []).length > 0 && (
+              <div style={{ marginTop: 8, paddingTop: 8, borderTop: '1px solid var(--border-hairline)' }}>
+                {order.addons.map((a, idx) => (
+                  <div key={idx} style={{ display: 'flex', justifyContent: 'space-between', padding: '4px 0', fontSize: 13.5, color: 'var(--ink-secondary)' }}>
+                    <span>Tambahan: {a.name}</span>
+                    <strong className="tabular">+{formatRupiah(a.price)}</strong>
+                  </div>
+                ))}
+              </div>
+            )}
             {order.actualWeightKg && (
               <div style={{ marginTop: 8, fontSize: 12.5, color: 'var(--brand-primary)', fontWeight: 600 }}>
                 Berat timbang aktual di outlet: {order.actualWeightKg} kg

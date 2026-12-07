@@ -16,6 +16,29 @@ import { chatRouter } from './routes/chat.js';
 import { inventoryRouter } from './routes/inventory.js';
 import { expensesRouter } from './routes/expenses.js';
 import { complaintsRouter } from './routes/complaints.js';
+import { pointsRouter } from './routes/points.js';
+import { outletsRouter } from './routes/outlets.js';
+
+const DEFAULT_ALLOWED_ORIGINS = [
+  'https://laundryku-web.vercel.app',
+  'http://localhost:5173',
+  'http://localhost:4173',
+  'http://localhost:3000',
+  'http://127.0.0.1:5173',
+  'http://127.0.0.1:4173',
+];
+
+function isAllowedOrigin(origin) {
+  if (!origin) return true;
+  const envOrigins = String(process.env.CORS_ORIGINS || '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+  const allowed = envOrigins.length > 0 ? envOrigins : DEFAULT_ALLOWED_ORIGINS;
+  if (allowed.includes('*') || allowed.includes(origin)) return true;
+  if (/^https:\/\/laundryku-web[a-z0-9-]*\.vercel\.app$/i.test(origin)) return true;
+  return false;
+}
 
 export function createApp(routers = null) {
   const app = express();
@@ -24,7 +47,10 @@ export function createApp(routers = null) {
   app.use(helmet({ crossOriginResourcePolicy: false }));
   app.use(
     cors({
-      origin: (_origin, cb) => cb(null, true),
+      origin: (origin, cb) => {
+        if (isAllowedOrigin(origin)) return cb(null, true);
+        return cb(null, false);
+      },
       credentials: true,
     })
   );
@@ -33,10 +59,10 @@ export function createApp(routers = null) {
   app.get('/', (_req, res) => {
     res.json({
       sukses: true,
-      pesan: 'LaundryKu Multi-Platform REST API aktif.',
+      pesan: 'Layanan API LaundryKu aktif.',
       data: {
         service: 'LaundryKu API',
-        version: '1.0.0',
+        version: '2.0.0',
         docs: '/api/health',
       },
     });
@@ -71,6 +97,8 @@ export function createApp(routers = null) {
     inventory: inventoryRouter,
     expenses: expensesRouter,
     complaints: complaintsRouter,
+    points: pointsRouter,
+    outlets: outletsRouter,
   };
 
   if (resolved.auth) app.use('/api/auth', resolved.auth);
@@ -94,6 +122,8 @@ export function createApp(routers = null) {
   if (resolved.inventory) app.use('/api/inventory', resolved.inventory);
   if (resolved.expenses) app.use('/api/expenses', resolved.expenses);
   if (resolved.complaints) app.use('/api/complaints', resolved.complaints);
+  if (resolved.points) app.use('/api/points', resolved.points);
+  if (resolved.outlets) app.use('/api/outlets', resolved.outlets);
 
   app.use(notFoundHandler);
   app.use(errorHandler);

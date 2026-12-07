@@ -10,16 +10,45 @@ expensesRouter.use(requireAuth, requireRole('admin', 'staf'));
 
 expensesRouter.get('/', async (_req, res, next) => {
   try {
-    const [expenses, paidOrders] = await Promise.all([
+    const [expenses, expenseAgg, orderAgg] = await Promise.all([
       Expense.find({}).sort({ date: -1, createdAt: -1 }).limit(120).lean(),
-      Order.find({ paymentStatus: 'lunas' }).select('totalAmount payment.channel createdAt').lean(),
+      Expense.aggregate([
+        {
+          $group: {
+            _id: null,
+            totalExpenses: { $sum: '$amount' },
+          },
+        },
+      ]),
+      Order.aggregate([
+        { $match: { paymentStatus: 'lunas' } },
+        {
+          $group: {
+            _id: null,
+            omzetLunas: { $sum: '$totalAmount' },
+            cashOmzet: {
+              $sum: {
+                $cond: [
+                  {
+                    $or: [
+                      { $eq: ['$payment.channel', null] },
+                      { $eq: ['$payment.channel', 'cod'] },
+                      { $eq: ['$payment.channel', 'cash'] },
+                    ],
+                  },
+                  '$totalAmount',
+                  0,
+                ],
+              },
+            },
+          },
+        },
+      ]),
     ]);
 
-    const totalExpenses = expenses.reduce((sum, e) => sum + Number(e.amount || 0), 0);
-    const omzetLunas = paidOrders.reduce((sum, o) => sum + Number(o.totalAmount || 0), 0);
-    const cashOmzet = paidOrders
-      .filter((o) => !o.payment?.channel || o.payment.channel === 'cod' || o.payment.channel === 'cash')
-      .reduce((sum, o) => sum + Number(o.totalAmount || 0), 0);
+    const totalExpenses = Number(expenseAgg[0]?.totalExpenses || 0);
+    const omzetLunas = Number(orderAgg[0]?.omzetLunas || 0);
+    const cashOmzet = Number(orderAgg[0]?.cashOmzet || 0);
     const digitalOmzet = omzetLunas - cashOmzet;
     const netProfit = omzetLunas - totalExpenses;
 

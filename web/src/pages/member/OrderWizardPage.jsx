@@ -27,7 +27,7 @@ import { useAuth } from '../../context/AuthContext.jsx';
 import { useToast } from '../../context/ToastContext.jsx';
 import {
   CATEGORY_LABELS,
-  calculateClientPaymentFee,
+  computeFeeFromChannel,
   formatRupiah,
 } from '../../lib/format.js';
 
@@ -47,6 +47,10 @@ export function OrderWizardPage() {
 
   const [step, setStep] = useState(1);
   const [services, setServices] = useState([]);
+  const [addonsCatalog, setAddonsCatalog] = useState([]);
+  const [selectedAddons, setSelectedAddons] = useState([]);
+  const [outlets, setOutlets] = useState([]);
+  const [selectedOutletId, setSelectedOutletId] = useState('');
   const [vouchers, setVouchers] = useState([]);
   const [channelsData, setChannelsData] = useState({ channels: [], cod: null });
   const [category, setCategory] = useState('all');
@@ -88,6 +92,12 @@ export function OrderWizardPage() {
       }),
       api.get('/api/vouchers').then((r) => setVouchers(r.data || [])),
       api.get('/api/payments/channels').then((r) => setChannelsData(r.data || { channels: [], cod: null })),
+      api.get('/api/orders/addons').then((r) => setAddonsCatalog(r.data || [])),
+      api.get('/api/outlets').then((r) => {
+        const list = r.data || [];
+        setOutlets(list);
+        if (list[0]?._id && list[0]._id !== 'default-kesambi') setSelectedOutletId(list[0]._id);
+      }),
     ]).catch(() => {});
   }, [searchParams]);
 
@@ -112,7 +122,19 @@ export function OrderWizardPage() {
       .filter(Boolean);
   }, [cart, services]);
 
-  const subtotal = useMemo(() => selectedItems.reduce((sum, i) => sum + i.subtotal, 0), [selectedItems]);
+  const toggleAddon = (code) => {
+    setSelectedAddons((prev) => (prev.includes(code) ? prev.filter((c) => c !== code) : [...prev, code]));
+  };
+
+  const selectedAddonObjs = useMemo(
+    () => addonsCatalog.filter((a) => selectedAddons.includes(a.code)),
+    [addonsCatalog, selectedAddons]
+  );
+  const addonsTotal = useMemo(() => selectedAddonObjs.reduce((s, a) => s + a.price, 0), [selectedAddonObjs]);
+  const subtotal = useMemo(
+    () => selectedItems.reduce((sum, i) => sum + i.subtotal, 0) + addonsTotal,
+    [selectedItems, addonsTotal]
+  );
   useEffect(() => {
     setAppliedVoucher(null);
   }, [subtotal]);
@@ -123,7 +145,11 @@ export function OrderWizardPage() {
   }, [subtotal, pickupType, deliveryType]);
   const discountAmount = appliedVoucher?.discountAmount || 0;
   const totalAmount = Math.max(0, subtotal + deliveryFee - discountAmount);
-  const paymentFee = calculateClientPaymentFee(selectedChannel, totalAmount);
+  const allChannels = useMemo(() => {
+    return [...(channelsData.channels || []), ...(channelsData.cod ? [channelsData.cod] : [])];
+  }, [channelsData]);
+  const activeChannelObj = allChannels.find((c) => c.id === selectedChannel);
+  const paymentFee = computeFeeFromChannel(activeChannelObj, totalAmount);
   const grandTotal = totalAmount + paymentFee;
 
   const validateVoucher = async (codeOverride) => {
@@ -158,6 +184,8 @@ export function OrderWizardPage() {
     try {
       const orderRes = await api.post('/api/orders', {
         items: selectedItems.map((i) => ({ serviceId: i.serviceId, qty: i.qty })),
+        addons: selectedAddons,
+        outletId: selectedOutletId || undefined,
         pickupType,
         deliveryType,
         pickupAddress,
@@ -192,10 +220,6 @@ export function OrderWizardPage() {
 
   const filteredServices = services.filter((s) => category === 'all' || s.category === category);
   const catOptions = Object.entries(CATEGORY_LABELS).map(([value, label]) => ({ value, label }));
-  const allChannels = useMemo(() => {
-    return [...(channelsData.channels || []), ...(channelsData.cod ? [channelsData.cod] : [])];
-  }, [channelsData]);
-  const activeChannelObj = allChannels.find((c) => c.id === selectedChannel);
 
   return (
     <PageTransition>
@@ -323,6 +347,30 @@ export function OrderWizardPage() {
                   );
                 })}
               </div>
+
+              {addonsCatalog.length > 0 && (
+                <div className="surface-card-sm" style={{ padding: 16 }}>
+                  <div style={{ fontWeight: 800, fontSize: 14.5, marginBottom: 4 }}>Tambahan Perawatan (Opsional)</div>
+                  <div style={{ fontSize: 12.5, color: 'var(--ink-muted)', marginBottom: 10 }}>
+                    Pilih parfum khusus, anti-noda, atau kemasan vakum untuk cucian Anda.
+                  </div>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                    {addonsCatalog.map((a) => {
+                      const active = selectedAddons.includes(a.code);
+                      return (
+                        <button
+                          key={a.code}
+                          type="button"
+                          onClick={() => toggleAddon(a.code)}
+                          className={`btn btn-sm ${active ? 'btn-primary' : 'btn-soft'}`}
+                        >
+                          {active && <Check size={13} />} {a.name} (+{formatRupiah(a.price)})
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
             </motion.div>
           )}
 
@@ -337,6 +385,18 @@ export function OrderWizardPage() {
               className="surface-card"
               style={{ padding: 24, display: 'flex', flexDirection: 'column', gap: 18 }}
             >
+              {outlets.length > 0 && (
+                <div className="field-group">
+                  <label className="field-label">Cabang Outlet Tujuan</label>
+                  <select className="field-select" value={selectedOutletId} onChange={(e) => setSelectedOutletId(e.target.value)}>
+                    {outlets.map((out) => (
+                      <option key={out._id} value={out._id === 'default-kesambi' ? '' : out._id}>
+                        {out.name} — {out.address}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
               <div className="grid-2">
                 <div>
                   <div className="field-label" style={{ marginBottom: 8 }}>Metode Penjemputan</div>
@@ -528,7 +588,7 @@ export function OrderWizardPage() {
               <div className="surface-card" style={{ padding: 'clamp(16px, 2.5vw, 24px)' }}>
                 <h2 style={{ margin: '0 0 4px', fontSize: 18, fontWeight: 800 }}>Pilih Metode Pembayaran</h2>
                 <p style={{ margin: '0 0 14px', fontSize: 13, color: 'var(--ink-muted)' }}>
-                  Biaya layanan transparan per metode · Verifikasi otomatis Midtrans Core API
+                  Pilih QRIS, dompet digital, transfer bank, gerai retail, atau bayar tunai di tempat.
                 </p>
 
                 {appliedVoucher && (
@@ -543,7 +603,7 @@ export function OrderWizardPage() {
                 <div className="grid-2" style={{ gap: 10 }}>
                   {allChannels.map((ch) => {
                     const selected = selectedChannel === ch.id;
-                    const fee = calculateClientPaymentFee(ch.id, totalAmount);
+                    const fee = computeFeeFromChannel(ch, totalAmount);
                     return (
                       <motion.button
                         key={ch.id}
@@ -604,7 +664,7 @@ export function OrderWizardPage() {
               <div className="surface-card" style={{ padding: 'clamp(16px, 2.5vw, 22px)', display: 'flex', flexDirection: 'column', gap: 16 }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                   <h2 style={{ margin: 0, fontSize: 17, fontWeight: 800 }}>Instruksi & Rincian Tagihan</h2>
-                  <span className="badge badge-teal">Transparan</span>
+                  <span className="badge badge-teal">Rincian</span>
                 </div>
 
                 {/* Live Wallet Preview matching selected method */}
@@ -643,11 +703,17 @@ export function OrderWizardPage() {
 
                 {/* Transparent Breakdown */}
                 <div style={{ padding: 14, borderRadius: 16, background: 'var(--bg-subtle)', display: 'flex', flexDirection: 'column', gap: 7, fontSize: 13 }}>
-                  <div style={{ fontWeight: 800, fontSize: 13.5, marginBottom: 2 }}>Rincian Biaya Transparan</div>
+                  <div style={{ fontWeight: 800, fontSize: 13.5, marginBottom: 2 }}>Rincian Biaya</div>
                   {selectedItems.map((i) => (
                     <div key={i.serviceId} style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
                       <span style={{ color: 'var(--ink-secondary)' }}>{i.svc.name} ({i.qty} {i.svc.unit})</span>
                       <strong className="tabular">{formatRupiah(i.subtotal)}</strong>
+                    </div>
+                  ))}
+                  {selectedAddonObjs.map((a) => (
+                    <div key={a.code} style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
+                      <span style={{ color: 'var(--ink-secondary)' }}>Tambahan: {a.name}</span>
+                      <strong className="tabular">+{formatRupiah(a.price)}</strong>
                     </div>
                   ))}
                   <div style={{ display: 'flex', justifyContent: 'space-between' }}>

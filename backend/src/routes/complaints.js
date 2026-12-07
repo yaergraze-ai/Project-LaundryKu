@@ -11,7 +11,7 @@ complaintsRouter.use(requireAuth, requireRole('member', 'staf', 'admin'));
 
 complaintsRouter.get('/', async (req, res, next) => {
   try {
-    const isOutlet = req.user.role === 'admin' || req.user.role === 'staf';
+    const isOutlet = ['admin', 'superadmin', 'staf'].includes(req.user.role);
     const filter = isOutlet ? {} : { memberId: req.user._id };
     const items = await Complaint.find(filter).sort({ createdAt: -1 }).limit(100).lean();
     return res.json({
@@ -99,6 +99,55 @@ complaintsRouter.put('/:id/resolve', requireRole('admin', 'staf'), async (req, r
     });
 
     return res.json({ sukses: true, data: updated, pesan: 'Tindak lanjut komplain berhasil disimpan.' });
+  } catch (err) {
+    next(err);
+  }
+});
+
+complaintsRouter.post('/:id/reply', async (req, res, next) => {
+  try {
+    if (!mongoose.isValidObjectId(req.params.id)) {
+      return res.status(400).json({ sukses: false, pesan: 'ID komplain tidak valid.' });
+    }
+    const body = String(req.body?.body || '').trim();
+    if (!body) {
+      return res.status(400).json({ sukses: false, pesan: 'Isi balasan tidak boleh kosong.' });
+    }
+    const complaint = await Complaint.findById(req.params.id);
+    if (!complaint) {
+      return res.status(404).json({ sukses: false, pesan: 'Komplain tidak ditemukan.' });
+    }
+    const isOutlet = ['admin', 'superadmin', 'staf'].includes(req.user.role);
+    if (!isOutlet && String(complaint.memberId) !== String(req.user._id)) {
+      return res.status(403).json({ sukses: false, pesan: 'Anda tidak berhak membalas komplain ini.' });
+    }
+
+    complaint.replies.push({
+      senderId: req.user._id,
+      senderName: req.user.name,
+      senderRole: req.user.role,
+      body,
+      at: new Date(),
+    });
+    if (isOutlet && complaint.status === 'terbuka') {
+      complaint.status = 'diproses';
+    }
+    await complaint.save();
+
+    if (isOutlet) {
+      await Notification.create({
+        userId: complaint.memberId,
+        title: `Balasan Komplain: ${complaint.subject}`,
+        message: `${req.user.name}: ${body}`,
+        orderId: complaint.orderId,
+      });
+    }
+
+    return res.status(201).json({
+      sukses: true,
+      data: complaint,
+      pesan: 'Balasan berhasil dikirim.',
+    });
   } catch (err) {
     next(err);
   }

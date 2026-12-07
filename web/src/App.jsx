@@ -24,6 +24,7 @@ import { OrderDetailPage } from './pages/member/OrderDetailPage.jsx';
 import { MemberChatPage } from './pages/member/MemberChatPage.jsx';
 import { AddressesPage, ProfilePage } from './pages/member/MemberProfilePages.jsx';
 import { MemberComplaintsPage } from './pages/member/MemberComplaintsPage.jsx';
+import { MemberPointsPage } from './pages/member/MemberPointsPage.jsx';
 
 import { AdminDashboardPage } from './pages/panel/AdminDashboardPage.jsx';
 import { OrdersQueuePage } from './pages/panel/OrdersQueuePage.jsx';
@@ -40,13 +41,15 @@ import {
   ChatInboxPage,
   ReviewsPage,
   ActivityLogsPage,
+  OutletsPage,
 } from './pages/panel/AdminModulesPages.jsx';
 
 function RequireRole({ allowed, children }) {
   const { isAuthenticated, user, loading } = useAuth();
   if (loading) return <div style={{ padding: 48, textAlign: 'center' }}>Memuat sesi LaundryKu...</div>;
   if (!isAuthenticated) return <Navigate to="/masuk" replace />;
-  if (allowed && !allowed.includes(user.role)) {
+  const effectiveAllowed = allowed?.includes('admin') ? [...allowed, 'superadmin'] : allowed;
+  if (effectiveAllowed && !effectiveAllowed.includes(user.role)) {
     return <Navigate to={roleHomePath(user.role)} replace />;
   }
   return children;
@@ -89,6 +92,7 @@ export default function App() {
                 <Route path="bayar/:id" element={<PaymentPage />} />
                 <Route path="chat" element={<MemberChatPage />} />
                 <Route path="alamat" element={<AddressesPage />} />
+                <Route path="poin" element={<MemberPointsPage />} />
                 <Route path="komplain" element={<MemberComplaintsPage />} />
                 <Route path="profil" element={<ProfilePage />} />
               </Route>
@@ -112,6 +116,7 @@ export default function App() {
                 <Route path="chat" element={<RequireRole allowed={['admin', 'staf']}><ChatInboxPage /></RequireRole>} />
                 <Route path="voucher" element={<RequireRole allowed={['admin']}><VouchersPage /></RequireRole>} />
                 <Route path="pengguna" element={<RequireRole allowed={['admin']}><UsersPage /></RequireRole>} />
+                <Route path="cabang" element={<RequireRole allowed={['admin']}><OutletsPage /></RequireRole>} />
                 <Route path="ulasan" element={<RequireRole allowed={['admin', 'staf']}><ReviewsPage /></RequireRole>} />
                 <Route path="aktivitas" element={<RequireRole allowed={['admin', 'staf']}><ActivityLogsPage /></RequireRole>} />
               </Route>

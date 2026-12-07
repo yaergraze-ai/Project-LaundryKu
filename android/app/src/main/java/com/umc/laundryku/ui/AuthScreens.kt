@@ -2,6 +2,8 @@ package com.umc.laundryku.ui
 
 import android.content.ClipboardManager
 import android.content.Context
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -13,6 +15,9 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.Calculate
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.VerifiedUser
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -29,6 +34,10 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.umc.laundryku.R
+import com.umc.laundryku.data.AuthResponseData
+import com.umc.laundryku.data.EstimateOrderData
+import com.umc.laundryku.data.OrderDto
+import com.umc.laundryku.data.ServiceDto
 import com.umc.laundryku.ui.theme.*
 
 @Composable
@@ -83,7 +92,7 @@ private fun AuthHeroBanner() {
             }
             Column {
                 Text("Cucian bersih, rapi, dijemput ke rumah.", fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, color = PureWhite)
-                Text("100% Sinkron Web, Android & 14 Kanal Midtrans", fontSize = 12.sp, color = Color(0xE0FFFFFF))
+                Text("Bayar praktis lewat QRIS, transfer bank, atau tunai", fontSize = 12.sp, color = Color(0xE0FFFFFF))
             }
         }
     }
@@ -92,12 +101,27 @@ private fun AuthHeroBanner() {
 @Composable
 fun LoginScreen(
     isLoading: Boolean,
+    twoFaChallenge: AuthResponseData? = null,
+    publicServices: List<ServiceDto> = emptyList(),
+    trackedOrder: OrderDto? = null,
     onLogin: (String, String) -> Unit,
+    onVerify2Fa: (String) -> Unit = {},
+    onCancel2Fa: () -> Unit = {},
+    onTrackOrder: (String, (OrderDto?) -> Unit) -> Unit = { _, _ -> },
+    onEstimatePrice: (String, Double, List<String>, Boolean, Boolean, (EstimateOrderData?) -> Unit) -> Unit = { _, _, _, _, _, _ -> },
     onGoRegister: () -> Unit,
     onGoForgot: () -> Unit
 ) {
+    val context = LocalContext.current
     var identifier by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
+    var twoFaCode by remember { mutableStateOf("") }
+    var trackOpen by remember { mutableStateOf(false) }
+    var trackInput by remember { mutableStateOf("") }
+    var calcOpen by remember { mutableStateOf(false) }
+    var calcSvcId by remember(publicServices) { mutableStateOf(publicServices.firstOrNull()?.id ?: "") }
+    var calcQty by remember { mutableStateOf(3.0) }
+    var calcEstimate by remember { mutableStateOf<EstimateOrderData?>(null) }
 
     AmbientMeshContainer {
         Column(
@@ -105,55 +129,126 @@ fun LoginScreen(
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
                 .padding(22.dp),
-            verticalArrangement = Arrangement.spacedBy(18.dp, Alignment.CenterVertically)
+            verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically)
         ) {
-            BrandHeader("Cirebon · Multi-Platform Laundry")
+            BrandHeader("Layanan Laundry Cirebon")
             AuthHeroBanner()
 
-            BouncyGlowCard(cornerRadius = 26.dp) {
-                Column(modifier = Modifier.padding(22.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
-                    Text("Masuk Akun", fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, color = InkPrimary)
-                    Text("Gunakan email atau nomor WhatsApp Anda.", fontSize = 13.5.sp, color = InkSecondary)
+            // Quick public access chips before login: Track Resi & Price Estimator
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilledTonalButton(
+                    onClick = { trackOpen = true },
+                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Icon(Icons.Default.Search, null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Lacak Resi", fontWeight = FontWeight.Bold, fontSize = 12.5.sp)
+                }
+                FilledTonalButton(
+                    onClick = {
+                        calcOpen = true
+                        if (calcSvcId.isNotBlank()) onEstimatePrice(calcSvcId, calcQty, emptyList(), true, true) { calcEstimate = it }
+                    },
+                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Icon(Icons.Default.Calculate, null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Cek Tarif", fontWeight = FontWeight.Bold, fontSize = 12.5.sp)
+                }
+            }
 
-                    OutlinedTextField(
-                        value = identifier,
-                        onValueChange = { identifier = it },
-                        label = { Text("Email atau Nomor HP") },
-                        singleLine = true,
-                        shape = RoundedCornerShape(15.dp),
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    OutlinedTextField(
-                        value = password,
-                        onValueChange = { password = it },
-                        label = { Text("Kata Sandi") },
-                        singleLine = true,
-                        visualTransformation = PasswordVisualTransformation(),
-                        shape = RoundedCornerShape(15.dp),
-                        modifier = Modifier.fillMaxWidth()
-                    )
-
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                        TextButton(onClick = onGoForgot, contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)) {
-                            Text("Lupa Kata Sandi?", color = Terracotta, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+            if (twoFaChallenge != null) {
+                BouncyGlowCard(cornerRadius = 26.dp) {
+                    Column(modifier = Modifier.padding(22.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Icon(Icons.Default.VerifiedUser, null, tint = ForestTeal)
+                            Text("Verifikasi 2 Langkah", fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
+                        }
+                        Text(
+                            if (twoFaChallenge.method == "totp") "Masukkan kode 6 digit dari aplikasi Authenticator Anda."
+                            else "Masukkan kode 6 digit yang dikirim ke ${twoFaChallenge.email ?: "email Anda"}.",
+                            fontSize = 13.sp, color = InkSecondary
+                        )
+                        OutlinedTextField(
+                            value = twoFaCode,
+                            onValueChange = { twoFaCode = it.filter(Char::isDigit).take(6) },
+                            label = { Text("Kode 6 Digit") },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            singleLine = true,
+                            shape = RoundedCornerShape(15.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        Button(
+                            onClick = { onVerify2Fa(twoFaCode) },
+                            enabled = !isLoading && twoFaCode.length == 6,
+                            shape = RoundedCornerShape(99.dp),
+                            modifier = Modifier.fillMaxWidth().height(50.dp)
+                        ) { Text(if (isLoading) "Memeriksa..." else "Verifikasi & Masuk", fontWeight = FontWeight.Bold) }
+                        TextButton(onClick = { twoFaCode = ""; onCancel2Fa() }, modifier = Modifier.align(Alignment.CenterHorizontally)) {
+                            Text("Kembali", color = InkMuted)
                         }
                     }
+                }
+            } else {
+                BouncyGlowCard(cornerRadius = 26.dp) {
+                    Column(modifier = Modifier.padding(22.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
+                        Text("Masuk Akun", fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, color = InkPrimary)
+                        Text("Gunakan email atau nomor WhatsApp Anda.", fontSize = 13.5.sp, color = InkSecondary)
 
-                    Button(
-                        onClick = { onLogin(identifier, password) },
-                        enabled = !isLoading && identifier.isNotBlank() && password.isNotBlank(),
-                        shape = RoundedCornerShape(99.dp),
-                        modifier = Modifier.fillMaxWidth().height(52.dp)
-                    ) {
-                        if (isLoading) {
-                            CircularProgressIndicator(modifier = Modifier.size(20.dp), color = PureWhite, strokeWidth = 2.dp)
-                        } else {
-                            Text("Masuk Sekarang", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                        OutlinedTextField(
+                            value = identifier,
+                            onValueChange = { identifier = it },
+                            label = { Text("Email atau Nomor HP") },
+                            singleLine = true,
+                            shape = RoundedCornerShape(15.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        OutlinedTextField(
+                            value = password,
+                            onValueChange = { password = it },
+                            label = { Text("Kata Sandi") },
+                            singleLine = true,
+                            visualTransformation = PasswordVisualTransformation(),
+                            shape = RoundedCornerShape(15.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                            TextButton(onClick = onGoForgot, contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)) {
+                                Text("Lupa Kata Sandi?", color = Terracotta, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                            }
                         }
-                    }
 
-                    TextButton(onClick = onGoRegister, modifier = Modifier.align(Alignment.CenterHorizontally)) {
-                        Text("Belum punya akun? Daftar Member", color = ForestTeal, fontWeight = FontWeight.Bold)
+                        Button(
+                            onClick = { onLogin(identifier, password) },
+                            enabled = !isLoading && identifier.isNotBlank() && password.isNotBlank(),
+                            shape = RoundedCornerShape(99.dp),
+                            modifier = Modifier.fillMaxWidth().height(52.dp)
+                        ) {
+                            if (isLoading) {
+                                CircularProgressIndicator(modifier = Modifier.size(20.dp), color = PureWhite, strokeWidth = 2.dp)
+                            } else {
+                                Text("Masuk Sekarang", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                            }
+                        }
+
+                        OutlinedButton(
+                            onClick = {
+                                runCatching {
+                                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://laundryku-web.vercel.app/masuk")))
+                                }
+                            },
+                            shape = RoundedCornerShape(99.dp),
+                            modifier = Modifier.fillMaxWidth().height(46.dp)
+                        ) {
+                            Text("Lanjutkan dengan Akun Google (Web)", fontWeight = FontWeight.Bold, color = InkPrimary, fontSize = 13.sp)
+                        }
+
+                        TextButton(onClick = onGoRegister, modifier = Modifier.align(Alignment.CenterHorizontally)) {
+                            Text("Belum punya akun? Daftar Member", color = ForestTeal, fontWeight = FontWeight.Bold)
+                        }
                     }
                 }
             }
@@ -161,7 +256,7 @@ fun LoginScreen(
             // Official PNG Payment Partners Strip
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    "DIDUKUNG 14 KANAL MIDTRANS + COD TUNAI",
+                    "METODE PEMBAYARAN YANG DIDUKUNG",
                     fontSize = 10.5.sp,
                     fontWeight = FontWeight.ExtraBold,
                     color = InkMuted
@@ -173,6 +268,90 @@ fun LoginScreen(
                 }
             }
         }
+    }
+
+    if (trackOpen) {
+        AlertDialog(
+            onDismissRequest = { trackOpen = false },
+            title = { Text("Lacak Status Resi", fontWeight = FontWeight.ExtraBold) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedTextField(
+                        value = trackInput,
+                        onValueChange = { trackInput = it.uppercase() },
+                        label = { Text("Nomor Resi (mis. LDR-...)") },
+                        singleLine = true
+                    )
+                    trackedOrder?.let { ord ->
+                        Column(
+                            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(ForestTealTint).padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Text(ord.ticketCode, fontWeight = FontWeight.ExtraBold, color = ForestTeal)
+                            Text("Pelanggan: ${ord.customerName}", fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                            Text("Status: ${statusLabel(ord.status)} · ${paymentStatusLabel(ord.paymentStatus)}", fontSize = 12.5.sp)
+                            Text("Total: ${formatRupiah(if (ord.grandTotal > 0) ord.grandTotal else ord.totalAmount)}", fontWeight = FontWeight.Bold, color = ForestTeal)
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                Button(onClick = { onTrackOrder(trackInput) {} }, enabled = trackInput.isNotBlank()) { Text("Lacak") }
+            },
+            dismissButton = { TextButton(onClick = { trackOpen = false }) { Text("Tutup") } }
+        )
+    }
+
+    if (calcOpen) {
+        AlertDialog(
+            onDismissRequest = { calcOpen = false },
+            title = { Text("Daftar Harga & Estimasi", fontWeight = FontWeight.ExtraBold) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    publicServices.take(5).forEach { s ->
+                        val active = calcSvcId == s.id
+                        Row(
+                            modifier = Modifier.fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(if (active) ForestTealTint else SoftTray)
+                                .padding(horizontal = 10.dp, vertical = 8.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(Modifier.weight(1f)) {
+                                Text(s.name, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                Text("${formatRupiah(s.price)} / ${s.unit} · ${s.etaHours} jam", fontSize = 11.5.sp, color = InkSecondary)
+                            }
+                            TextButton(onClick = {
+                                calcSvcId = s.id
+                                onEstimatePrice(s.id, calcQty, emptyList(), true, true) { calcEstimate = it }
+                            }) { Text(if (active) "Dipilih" else "Pilih", fontSize = 12.sp) }
+                        }
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text("Berat/Qty:", fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
+                        OutlinedButton(onClick = {
+                            calcQty = maxOf(1.0, calcQty - 1.0)
+                            if (calcSvcId.isNotBlank()) onEstimatePrice(calcSvcId, calcQty, emptyList(), true, true) { calcEstimate = it }
+                        }) { Text("-") }
+                        Text("${calcQty.toInt()}", fontWeight = FontWeight.ExtraBold)
+                        OutlinedButton(onClick = {
+                            calcQty += 1.0
+                            if (calcSvcId.isNotBlank()) onEstimatePrice(calcSvcId, calcQty, emptyList(), true, true) { calcEstimate = it }
+                        }) { Text("+") }
+                    }
+                    calcEstimate?.let { est ->
+                        Text(
+                            "Perkiraan Total (+jemput-antar): ${formatRupiah(est.totalAmount)}",
+                            fontWeight = FontWeight.ExtraBold,
+                            color = ForestTeal,
+                            fontSize = 14.sp
+                        )
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { calcOpen = false }) { Text("Tutup") } }
+        )
     }
 }
 
@@ -200,7 +379,7 @@ fun RegisterScreen(
             BouncyGlowCard(cornerRadius = 26.dp) {
                 Column(modifier = Modifier.padding(22.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text("Buat Akun", fontSize = 21.sp, fontWeight = FontWeight.ExtraBold)
-                    Text("Akun Anda otomatis aktif di Aplikasi Android & Website.", fontSize = 13.sp, color = InkSecondary)
+                    Text("Daftar cepat untuk pesan antar-jemput dan kumpulkan poin.", fontSize = 13.sp, color = InkSecondary)
 
                     OutlinedTextField(
                         value = name,
@@ -231,12 +410,24 @@ fun RegisterScreen(
                     OutlinedTextField(
                         value = password,
                         onValueChange = { password = it },
-                        label = { Text("Kata Sandi (min. 8 karakter)") },
+                        label = { Text("Kata Sandi (min. 8, A-z & angka)") },
                         singleLine = true,
                         visualTransformation = PasswordVisualTransformation(),
                         shape = RoundedCornerShape(15.dp),
                         modifier = Modifier.fillMaxWidth()
                     )
+                    if (password.isNotEmpty()) {
+                        val hasLen = password.length >= 8
+                        val hasUp = password.any { it.isUpperCase() }
+                        val hasLo = password.any { it.isLowerCase() }
+                        val hasNum = password.any { it.isDigit() }
+                        Text(
+                            "${if (hasLen) "✓" else "·"} 8+ kar · ${if (hasUp) "✓" else "·"} Huruf besar · ${if (hasLo) "✓" else "·"} Huruf kecil · ${if (hasNum) "✓" else "·"} Angka",
+                            fontSize = 11.5.sp,
+                            color = if (hasLen && hasUp && hasLo && hasNum) ForestTeal else InkMuted,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
 
                     Button(
                         onClick = { onRegister(name, email, phone, password) },

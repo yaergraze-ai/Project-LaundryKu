@@ -2,9 +2,21 @@ package com.umc.laundryku.ui
 
 import android.graphics.Bitmap
 import androidx.annotation.DrawableRes
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -20,6 +32,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Backspace
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Icon
@@ -35,13 +49,17 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
@@ -53,6 +71,7 @@ import com.google.zxing.BarcodeFormat
 import com.google.zxing.EncodeHintType
 import com.google.zxing.qrcode.QRCodeWriter
 import com.umc.laundryku.R
+import com.umc.laundryku.data.ChannelMetaDto
 import com.umc.laundryku.ui.theme.*
 import kotlin.math.*
 
@@ -534,6 +553,285 @@ fun InteractiveCirebonMap(
                 fontWeight = FontWeight.Bold,
                 color = InkPrimary
             )
+        }
+    }
+}
+
+/* Single source of truth fee calculation from server /api/payments/channels metadata */
+fun computeFeeFromChannel(ch: ChannelMetaDto?, baseAmount: Int): Int {
+    val base = maxOf(0, baseAmount)
+    if (ch == null || ch.id == "cod" || ch.id == "cash") return 0
+    return if (ch.feeType == "percent_min") {
+        maxOf(ch.feeMin, (base * ch.feeRate).roundToInt())
+    } else {
+        maxOf(0, ch.feeFlat)
+    }
+}
+
+data class FloatingNavItem(
+    val key: String,
+    val label: String,
+    val icon: ImageVector,
+    val badgeCount: Int = 0
+)
+
+/* ==========================================================================
+   ANIMATED FLOATING LIQUID-GLASS BOTTOM BAR (Spring Glide + Bounce + Haptic)
+   ========================================================================== */
+@Composable
+fun AnimatedFloatingBottomBar(
+    items: List<FloatingNavItem>,
+    selectedKey: String,
+    onSelect: (String) -> Unit
+) {
+    if (items.isEmpty()) return
+    val haptic = LocalHapticFeedback.current
+    val selectedIndex = items.indexOfFirst { it.key == selectedKey }.coerceAtLeast(0)
+    val pulseTransition = rememberInfiniteTransition(label = "badge-pulse")
+    val badgeScale by pulseTransition.animateFloat(
+        initialValue = 0.9f,
+        targetValue = 1.18f,
+        animationSpec = infiniteRepeatable(tween(900), RepeatMode.Reverse),
+        label = "badge-scale"
+    )
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .navigationBarsPadding()
+            .padding(horizontal = 14.dp, vertical = 10.dp)
+    ) {
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(70.dp)
+                .shadow(
+                    elevation = 20.dp,
+                    shape = RoundedCornerShape(30.dp),
+                    ambientColor = Color(0x30156156),
+                    spotColor = Color(0x38156156)
+                ),
+            shape = RoundedCornerShape(30.dp),
+            color = Color(0xFAFFFFFF),
+            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x1E156156))
+        ) {
+            BoxWithConstraints(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 6.dp, vertical = 6.dp)
+            ) {
+                val slotWidth = maxWidth / items.size
+                val indicatorOffset by animateDpAsState(
+                    targetValue = slotWidth * selectedIndex,
+                    animationSpec = spring(
+                        dampingRatio = Spring.DampingRatioMediumBouncy,
+                        stiffness = Spring.StiffnessMediumLow
+                    ),
+                    label = "bottombar-slide"
+                )
+
+                // Gliding Spring Active Pill with Teal Gradient Glow
+                Box(
+                    modifier = Modifier
+                        .offset(x = indicatorOffset)
+                        .width(slotWidth)
+                        .fillMaxHeight()
+                        .padding(horizontal = 2.dp)
+                        .clip(RoundedCornerShape(24.dp))
+                        .background(
+                            Brush.linearGradient(
+                                listOf(ForestTealBright, ForestTeal, ForestTealDark)
+                            )
+                        )
+                )
+
+                Row(
+                    modifier = Modifier.fillMaxSize(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    items.forEach { item ->
+                        val isSelected = item.key == selectedKey
+                        val iconScale by animateFloatAsState(
+                            targetValue = if (isSelected) 1.16f else 0.95f,
+                            animationSpec = spring(
+                                dampingRatio = Spring.DampingRatioMediumBouncy,
+                                stiffness = Spring.StiffnessMedium
+                            ),
+                            label = "icon-scale-${item.key}"
+                        )
+                        val iconLift by animateDpAsState(
+                            targetValue = if (isSelected) (-1).dp else 1.dp,
+                            animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
+                            label = "icon-lift-${item.key}"
+                        )
+                        val tint by animateColorAsState(
+                            targetValue = if (isSelected) PureWhite else InkMuted,
+                            animationSpec = tween(220),
+                            label = "icon-tint-${item.key}"
+                        )
+                        val interaction = remember { MutableInteractionSource() }
+
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
+                                .clip(RoundedCornerShape(24.dp))
+                                .clickable(interactionSource = interaction, indication = null) {
+                                    if (!isSelected) {
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        onSelect(item.key)
+                                    }
+                                },
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center
+                        ) {
+                            Box(contentAlignment = Alignment.TopEnd) {
+                                Icon(
+                                    imageVector = item.icon,
+                                    contentDescription = item.label,
+                                    tint = tint,
+                                    modifier = Modifier
+                                        .offset(y = iconLift)
+                                        .size(22.dp)
+                                        .graphicsLayer {
+                                            scaleX = iconScale
+                                            scaleY = iconScale
+                                        }
+                                )
+                                if (item.badgeCount > 0) {
+                                    Box(
+                                        modifier = Modifier
+                                            .offset(x = 6.dp, y = (-3).dp)
+                                            .size(9.dp)
+                                            .graphicsLayer {
+                                                scaleX = badgeScale
+                                                scaleY = badgeScale
+                                            }
+                                            .clip(CircleShape)
+                                            .background(Terracotta)
+                                            .border(1.5.dp, PureWhite, CircleShape)
+                                    )
+                                }
+                            }
+                            Spacer(Modifier.height(2.dp))
+                            Text(
+                                text = item.label,
+                                fontSize = if (isSelected) 11.sp else 10.sp,
+                                fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.SemiBold,
+                                color = tint,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/* ==========================================================================
+   LOCAL PIN APP LOCK OVERLAY (4-Digit Security Lock)
+   ========================================================================== */
+@Composable
+fun AppPinLockScreen(
+    userName: String,
+    onVerifyPin: (String) -> Boolean,
+    onUnlocked: () -> Unit,
+    onLogoutInstead: () -> Unit
+) {
+    var pin by remember { mutableStateOf("") }
+    var errorMsg by remember { mutableStateOf<String?>(null) }
+
+    fun pushDigit(d: String) {
+        if (pin.length >= 4) return
+        val next = pin + d
+        pin = next
+        errorMsg = null
+        if (next.length == 4) {
+            if (onVerifyPin(next)) {
+                onUnlocked()
+            } else {
+                errorMsg = "PIN salah. Coba lagi."
+                pin = ""
+            }
+        }
+    }
+
+    AmbientMeshContainer {
+        Column(
+            modifier = Modifier.fillMaxSize().padding(28.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            Box(
+                modifier = Modifier.size(64.dp).clip(CircleShape).background(ForestTealTint),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(Icons.Default.Lock, null, tint = ForestTeal, modifier = Modifier.size(30.dp))
+            }
+            Spacer(Modifier.height(16.dp))
+            Text("Kunci Keamanan LaundryKu", fontSize = 21.sp, fontWeight = FontWeight.ExtraBold, color = InkPrimary)
+            Text("Masukkan PIN 4 digit untuk akun $userName", fontSize = 13.sp, color = InkSecondary)
+            Spacer(Modifier.height(22.dp))
+
+            Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                repeat(4) { idx ->
+                    val filled = idx < pin.length
+                    Box(
+                        modifier = Modifier
+                            .size(16.dp)
+                            .clip(CircleShape)
+                            .background(if (filled) ForestTeal else SoftTray)
+                            .border(1.5.dp, if (filled) ForestTeal else HairlineBorder, CircleShape)
+                    )
+                }
+            }
+
+            if (errorMsg != null) {
+                Spacer(Modifier.height(10.dp))
+                Text(errorMsg!!, color = StatusDanger, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            }
+
+            Spacer(Modifier.height(28.dp))
+            val rows = listOf(listOf("1", "2", "3"), listOf("4", "5", "6"), listOf("7", "8", "9"), listOf("", "0", "DEL"))
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                rows.forEach { row ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+                        row.forEach { key ->
+                            if (key.isEmpty()) {
+                                Spacer(Modifier.size(68.dp))
+                            } else {
+                                Surface(
+                                    modifier = Modifier
+                                        .size(68.dp)
+                                        .clip(CircleShape)
+                                        .clickable {
+                                            if (key == "DEL") {
+                                                if (pin.isNotEmpty()) pin = pin.dropLast(1)
+                                            } else pushDigit(key)
+                                        },
+                                    shape = CircleShape,
+                                    color = PureWhite,
+                                    shadowElevation = 2.dp
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        if (key == "DEL") {
+                                            Icon(Icons.Default.Backspace, "Hapus", tint = InkPrimary)
+                                        } else {
+                                            Text(key, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, color = InkPrimary)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            Spacer(Modifier.height(24.dp))
+            androidx.compose.material3.TextButton(onClick = onLogoutInstead) {
+                Text("Lupa PIN? Keluar & Masuk Ulang", color = Terracotta, fontWeight = FontWeight.Bold)
+            }
         }
     }
 }

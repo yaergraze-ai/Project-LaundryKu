@@ -36,22 +36,63 @@ fun CourierTasksScreen(
     state: UiState,
     onRefresh: () -> Unit,
     onUpdateStatus: (String, String, Double?) -> Unit,
-    onConfirmCash: (String) -> Unit
+    onConfirmCash: (String) -> Unit,
+    onReleaseTask: (String, String) -> Unit = { _, _ -> },
+    onToggleAvailable: (Boolean) -> Unit = {},
+    onSettleCod: () -> Unit = {}
 ) {
+    val isOnline = state.user?.courierAvailable != false
+    val isAdminOrStaf = state.user?.role in listOf("admin", "superadmin", "staf")
+    var releaseTarget by remember { mutableStateOf<OrderDto?>(null) }
+    var releaseReason by remember { mutableStateOf("Pelanggan belum dapat dihubungi") }
+
     AmbientMeshContainer {
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(18.dp),
+            contentPadding = PaddingValues(18.dp, 18.dp, 18.dp, 100.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             item {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Column {
+                    Column(Modifier.weight(1f)) {
                         Text("Tugas Kurir", fontSize = 24.sp, fontWeight = FontWeight.ExtraBold)
                         Text("Jemput, serahkan ke outlet, antar & terima COD", fontSize = 12.5.sp, color = InkSecondary)
                     }
                     IconButton(onClick = onRefresh, modifier = Modifier.clip(CircleShape).background(PureWhite)) {
                         Icon(Icons.Default.Refresh, null, tint = ForestTeal)
+                    }
+                }
+            }
+            if (state.user?.role == "kurir") {
+                item {
+                    BouncyGlowCard(cornerRadius = 18.dp) {
+                        Row(
+                            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column {
+                                Text(if (isOnline) "Status: Aktif Menerima Tugas" else "Status: Sedang Istirahat", fontWeight = FontWeight.ExtraBold, fontSize = 14.sp, color = if (isOnline) ForestTeal else InkMuted)
+                                Text("Atur ketersediaan antar-jemput Anda", fontSize = 12.sp, color = InkSecondary)
+                            }
+                            Switch(checked = isOnline, onCheckedChange = onToggleAvailable)
+                        }
+                    }
+                }
+            }
+            state.codSummary?.let { cod ->
+                item {
+                    BouncyGlowCard(cornerRadius = 18.dp, containerColor = ForestTealTint) {
+                        Column(Modifier.fillMaxWidth().padding(15.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text("REKAP TUNAI COD (${cod.unsettledCount} BELUM DISETOR)", fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, color = ForestTeal)
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text("Di Tangan: ${formatRupiah(cod.unsettledAmount)}", fontWeight = FontWeight.ExtraBold, fontSize = 13.5.sp)
+                                Text("Disetor: ${formatRupiah(cod.settledAmount)}", fontWeight = FontWeight.SemiBold, fontSize = 13.sp, color = InkSecondary)
+                            }
+                            if (isAdminOrStaf && cod.unsettledCount > 0) {
+                                Button(onClick = onSettleCod, shape = RoundedCornerShape(99.dp)) { Text("Catat Setoran Diterima") }
+                            }
+                        }
                     }
                 }
             }
@@ -82,8 +123,11 @@ fun CourierTasksScreen(
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             when (o.status) {
-                                "menunggu_jemput" -> Button(onClick = { onUpdateStatus(o.id, "dijemput_kurir", null) }, shape = RoundedCornerShape(99.dp)) { Text("Klaim & Jemput") }
-                                "dijemput_kurir" -> Button(onClick = { onUpdateStatus(o.id, "antrean_cuci", null) }, shape = RoundedCornerShape(99.dp)) { Text("Tiba di Outlet") }
+                                "menunggu_jemput" -> Button(onClick = { onUpdateStatus(o.id, "dijemput_kurir", null) }, shape = RoundedCornerShape(99.dp)) { Text("Ambil & Jemput") }
+                                "dijemput_kurir" -> {
+                                    Button(onClick = { onUpdateStatus(o.id, "antrean_cuci", null) }, shape = RoundedCornerShape(99.dp)) { Text("Tiba di Outlet") }
+                                    OutlinedButton(onClick = { releaseTarget = o }, shape = RoundedCornerShape(99.dp)) { Text("Lepas") }
+                                }
                                 "siap_antar" -> Button(onClick = { onUpdateStatus(o.id, "diantar_kurir", null) }, shape = RoundedCornerShape(99.dp)) { Text("Mulai Antar") }
                                 "diantar_kurir" -> {
                                     if (o.paymentStatus != "lunas") {
@@ -91,13 +135,14 @@ fun CourierTasksScreen(
                                             onClick = { onConfirmCash(o.id) },
                                             colors = ButtonDefaults.buttonColors(containerColor = Terracotta),
                                             shape = RoundedCornerShape(99.dp)
-                                        ) { Text("Terima COD Lunas") }
+                                        ) { Text("Terima COD") }
                                     }
                                     Button(
                                         onClick = { onUpdateStatus(o.id, "selesai", null) },
                                         enabled = o.paymentStatus == "lunas",
                                         shape = RoundedCornerShape(99.dp)
                                     ) { Text("Selesai") }
+                                    OutlinedButton(onClick = { releaseTarget = o }, shape = RoundedCornerShape(99.dp)) { Text("Lepas") }
                                 }
                             }
                         }
@@ -105,6 +150,25 @@ fun CourierTasksScreen(
                 }
             }
         }
+    }
+
+    releaseTarget?.let { target ->
+        AlertDialog(
+            onDismissRequest = { releaseTarget = null },
+            title = { Text("Lepas Tugas ${target.ticketCode}", fontWeight = FontWeight.ExtraBold) },
+            text = {
+                OutlinedTextField(
+                    value = releaseReason,
+                    onValueChange = { releaseReason = it },
+                    label = { Text("Alasan kendala di lapangan") },
+                    minLines = 2
+                )
+            },
+            confirmButton = {
+                Button(onClick = { onReleaseTask(target.id, releaseReason); releaseTarget = null }) { Text("Kembalikan ke Antrean") }
+            },
+            dismissButton = { TextButton(onClick = { releaseTarget = null }) { Text("Batal") } }
+        )
     }
 }
 
@@ -120,8 +184,11 @@ fun OrdersQueueScreen(
     onDeleteOrder: (String) -> Unit,
     onCreateWalkIn: (String, String, String, Double, String, () -> Unit) -> Unit
 ) {
-    val isAdmin = state.user?.role == "admin"
+    val isAdmin = state.user?.role == "admin" || state.user?.role == "superadmin"
     var selectedStage by remember { mutableStateOf("all") }
+    var searchCode by remember { mutableStateOf("") }
+    var qrLookupOpen by remember { mutableStateOf(false) }
+    var labelOrder by remember { mutableStateOf<OrderDto?>(null) }
     var walkInOpen by remember { mutableStateOf(false) }
     var guestName by remember { mutableStateOf("") }
     var guestPhone by remember { mutableStateOf("") }
@@ -140,9 +207,16 @@ fun OrdersQueueScreen(
         Triple("selesai", "Selesai", listOf("selesai"))
     )
 
-    val visibleOrders = remember(state.orders, selectedStage) {
+    val visibleOrders = remember(state.orders, selectedStage, searchCode) {
         val match = stages.find { it.first == selectedStage }?.third.orEmpty()
-        if (match.isEmpty()) state.orders else state.orders.filter { it.status in match }
+        val byStage = if (match.isEmpty()) state.orders else state.orders.filter { it.status in match }
+        val q = searchCode.trim().removePrefix("LAUNDRYKU:").trim()
+        if (q.isBlank()) byStage
+        else byStage.filter {
+            it.ticketCode.contains(q, ignoreCase = true) ||
+                it.customerName.contains(q, ignoreCase = true) ||
+                it.customerPhone.contains(q, ignoreCase = true)
+        }
     }
 
     AmbientMeshContainer {
@@ -154,12 +228,17 @@ fun OrdersQueueScreen(
             ) {
                 item {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Column {
-                            Text("Antrean & Kanban (${visibleOrders.size})", fontSize = 23.sp, fontWeight = FontWeight.ExtraBold)
-                            Text("Geser tahap Kanban, timbang aktual & Walk-in POS", fontSize = 12.5.sp, color = InkSecondary)
+                        Column(Modifier.weight(1f)) {
+                            Text("Antrean Cucian (${visibleOrders.size})", fontSize = 23.sp, fontWeight = FontWeight.ExtraBold)
+                            Text("Kelola tahapan cucian, timbang aktual & kasir outlet", fontSize = 12.5.sp, color = InkSecondary)
                         }
-                        IconButton(onClick = onRefresh, modifier = Modifier.clip(CircleShape).background(PureWhite)) {
-                            Icon(Icons.Default.Refresh, null, tint = ForestTeal)
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            IconButton(onClick = { qrLookupOpen = true }, modifier = Modifier.clip(CircleShape).background(PureWhite)) {
+                                Icon(Icons.Default.QrCodeScanner, "Cari QR Tiket", tint = ForestTeal)
+                            }
+                            IconButton(onClick = onRefresh, modifier = Modifier.clip(CircleShape).background(PureWhite)) {
+                                Icon(Icons.Default.Refresh, null, tint = ForestTeal)
+                            }
                         }
                     }
                 }
@@ -193,7 +272,7 @@ fun OrdersQueueScreen(
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                                     Text(o.ticketCode, fontWeight = FontWeight.ExtraBold)
-                                    if (o.isWalkIn) StatusPill("Walk-in", SoftTray, InkSecondary)
+                                    if (o.isWalkIn) StatusPill("Kasir Outlet", SoftTray, InkSecondary)
                                 }
                                 Text(formatRupiah(if (o.grandTotal > 0) o.grandTotal else o.totalAmount), fontWeight = FontWeight.ExtraBold, color = ForestTeal)
                             }
@@ -236,6 +315,9 @@ fun OrdersQueueScreen(
                                         shape = RoundedCornerShape(99.dp)
                                     ) { Text(lbl, fontSize = 12.sp, fontWeight = FontWeight.Bold) }
                                 }
+                                IconButton(onClick = { labelOrder = o }) {
+                                    Icon(Icons.Default.QrCode2, "Label Kantong", tint = ForestTeal)
+                                }
                                 if (isAdmin) {
                                     Spacer(Modifier.weight(1f))
                                     IconButton(onClick = { onDeleteOrder(o.id) }) {
@@ -253,16 +335,51 @@ fun OrdersQueueScreen(
                 containerColor = ForestTeal,
                 contentColor = PureWhite,
                 icon = { Icon(Icons.Default.PointOfSale, null) },
-                text = { Text("Walk-in POS", fontWeight = FontWeight.Bold) },
-                modifier = Modifier.align(Alignment.BottomEnd).padding(18.dp)
+                text = { Text("Kasir Outlet", fontWeight = FontWeight.Bold) },
+                modifier = Modifier.align(Alignment.BottomEnd).padding(start = 18.dp, end = 18.dp, bottom = 96.dp)
             )
         }
+    }
+
+    if (qrLookupOpen) {
+        AlertDialog(
+            onDismissRequest = { qrLookupOpen = false },
+            title = { Text("Cari / Pindai Kode Tiket", fontWeight = FontWeight.ExtraBold) },
+            text = {
+                OutlinedTextField(
+                    value = searchCode,
+                    onValueChange = { searchCode = it },
+                    label = { Text("Kode Resi / Nama Pelanggan") },
+                    placeholder = { Text("LDR-...") },
+                    singleLine = true
+                )
+            },
+            confirmButton = { Button(onClick = { qrLookupOpen = false }) { Text("Terapkan") } },
+            dismissButton = { TextButton(onClick = { searchCode = ""; qrLookupOpen = false }) { Text("Reset") } }
+        )
+    }
+
+    labelOrder?.let { lblOrd ->
+        AlertDialog(
+            onDismissRequest = { labelOrder = null },
+            title = { Text("Label Kantong Cucian", fontWeight = FontWeight.ExtraBold) },
+            text = {
+                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    QrTicketImage(content = "LAUNDRYKU:${lblOrd.ticketCode}", size = 140.dp)
+                    Text(lblOrd.ticketCode, fontWeight = FontWeight.ExtraBold, fontSize = 18.sp)
+                    Text("${lblOrd.customerName} · ${lblOrd.customerPhone}", fontWeight = FontWeight.Bold, fontSize = 13.5.sp)
+                    Text(lblOrd.items.joinToString(", ") { "${it.serviceName} (${it.qty} ${it.unit})" }, fontSize = 12.5.sp, color = InkSecondary)
+                    lblOrd.actualWeightKg?.let { Text("Berat Aktual: $it kg", fontWeight = FontWeight.Bold, color = ForestTeal) }
+                }
+            },
+            confirmButton = { Button(onClick = { labelOrder = null }) { Text("Tutup") } }
+        )
     }
 
     if (walkInOpen) {
         AlertDialog(
             onDismissRequest = { walkInOpen = false },
-            title = { Text("Terima Pesanan Walk-in (POS)", fontWeight = FontWeight.ExtraBold) },
+            title = { Text("Terima Cucian Langsung", fontWeight = FontWeight.ExtraBold) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     OutlinedTextField(value = guestName, onValueChange = { guestName = it }, label = { Text("Nama Pelanggan Tamu") }, singleLine = true)
@@ -285,7 +402,7 @@ fun OrdersQueueScreen(
                         }
                     },
                     enabled = guestName.isNotBlank() && guestPhone.isNotBlank() && selectedSvcId.isNotBlank()
-                ) { Text("Simpan POS") }
+                ) { Text("Simpan Pesanan") }
             },
             dismissButton = { TextButton(onClick = { walkInOpen = false }) { Text("Batal") } }
         )
@@ -330,8 +447,8 @@ fun ManageServicesScreen(
                 item {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         Column {
-                            Text("Kelola Layanan (CRUD)", fontSize = 23.sp, fontWeight = FontWeight.ExtraBold)
-                            Text("Ubah di Android langsung sinkron ke Web!", fontSize = 12.5.sp, color = InkSecondary)
+                            Text("Daftar Layanan", fontSize = 23.sp, fontWeight = FontWeight.ExtraBold)
+                            Text("Atur paket, estimasi pengerjaan & harga outlet", fontSize = 12.5.sp, color = InkSecondary)
                         }
                         IconButton(onClick = onRefresh, modifier = Modifier.clip(CircleShape).background(PureWhite)) {
                             Icon(Icons.Default.Refresh, null, tint = ForestTeal)
@@ -356,7 +473,7 @@ fun ManageServicesScreen(
                             }
                             Row {
                                 IconButton(onClick = { openModal(svc) }) { Icon(Icons.Default.Edit, "Ubah", tint = ForestTeal) }
-                                if (state.user?.role == "admin") {
+                                if (state.user?.role in listOf("admin", "superadmin")) {
                                     IconButton(onClick = { onDeleteService(svc.id) }) { Icon(Icons.Default.Delete, "Hapus", tint = StatusDanger) }
                                 }
                             }
@@ -428,7 +545,7 @@ fun StatsScreen(
     onOpenModule: (String) -> Unit
 ) {
     val stats = state.stats
-    val isAdmin = state.user?.role == "admin"
+    val isAdmin = state.user?.role == "admin" || state.user?.role == "superadmin"
 
     val modules = buildList {
         add(ModuleTile("inventory", "Stok Bahan Baku", if (state.lowStockCount > 0) "${state.lowStockCount} stok menipis!" else "${state.inventory.size} item aman", Icons.Default.Inventory, ForestTealTint, ForestTeal))
@@ -437,23 +554,24 @@ fun StatsScreen(
         add(ModuleTile("chat_inbox", "Chat Pelanggan", "${state.chatThreads.size} percakapan", Icons.Default.Chat, Color(0xFFE7F0FD), SapphireBlue))
         add(ModuleTile("reviews", "Ulasan & Balasan", "${state.reviews.size} ulasan terbit", Icons.Default.Star, StatusWarnBg, Color(0xFFB4690E)))
         if (isAdmin) {
+            add(ModuleTile("outlets", "Cabang Outlet", "${state.outlets.size} cabang aktif", Icons.Default.Store, ForestTealTint, ForestTeal))
             add(ModuleTile("vouchers", "Voucher Promo", "${state.vouchers.size} kode promo", Icons.Default.ConfirmationNumber, TerracottaTint, Terracotta))
             add(ModuleTile("users", "Akun & Peran", "${state.managedUsers.size} akun terdaftar", Icons.Default.Group, ForestTealTint, ForestTeal))
         }
-        add(ModuleTile("logs", "Log Aktivitas", "Audit trail outlet", Icons.Default.Security, SoftTray, InkPrimary))
+        add(ModuleTile("logs", "Riwayat Aktivitas", "Catatan kegiatan outlet", Icons.Default.Security, SoftTray, InkPrimary))
     }
 
     AmbientMeshContainer {
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(18.dp),
+            contentPadding = PaddingValues(18.dp, 18.dp, 18.dp, 100.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             item {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Column {
                         Text("Panel Operasional", fontSize = 25.sp, fontWeight = FontWeight.ExtraBold)
-                        Text("100% Sinkron Web Panel & MongoDB Atlas", fontSize = 12.5.sp, color = InkSecondary)
+                        Text("Ringkasan pemasukan & operasional outlet", fontSize = 12.5.sp, color = InkSecondary)
                     }
                     IconButton(onClick = onRefresh, modifier = Modifier.clip(CircleShape).background(PureWhite)) {
                         Icon(Icons.Default.Refresh, null, tint = ForestTeal)

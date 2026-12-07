@@ -30,7 +30,7 @@ import com.umc.laundryku.ui.theme.*
 import java.io.File
 
 @Composable
-private fun SubPageTopBar(title: String, onBack: () -> Unit, trailing: @Composable (() -> Unit)? = null) {
+fun SubPageTopBar(title: String, onBack: () -> Unit, trailing: @Composable (() -> Unit)? = null) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -61,7 +61,7 @@ fun InventoryAdminScreen(
     onCreate: (InventoryPayload, () -> Unit) -> Unit,
     onDelete: (String) -> Unit
 ) {
-    val isAdmin = state.user?.role == "admin"
+    val isAdmin = state.user?.role == "admin" || state.user?.role == "superadmin"
     var addOpen by remember { mutableStateOf(false) }
     var name by remember { mutableStateOf("") }
     var unit by remember { mutableStateOf("liter") }
@@ -152,7 +152,7 @@ fun FinanceAdminScreen(
     onDeleteExpense: (String) -> Unit
 ) {
     val context = LocalContext.current
-    val isAdmin = state.user?.role == "admin"
+    val isAdmin = state.user?.role == "admin" || state.user?.role == "superadmin"
     val sum = state.financeSummary
     var addOpen by remember { mutableStateOf(false) }
     var title by remember { mutableStateOf("") }
@@ -280,10 +280,13 @@ fun FinanceAdminScreen(
 fun ComplaintsAdminScreen(
     state: UiState,
     onBack: () -> Unit,
-    onResolve: (String, String, String, () -> Unit) -> Unit
+    onResolve: (String, String, String, () -> Unit) -> Unit,
+    onReply: (String, String, () -> Unit) -> Unit = { _, _, _ -> }
 ) {
     var active by remember { mutableStateOf<ComplaintDto?>(null) }
     var resolution by remember { mutableStateOf("") }
+    var replyTarget by remember { mutableStateOf<ComplaintDto?>(null) }
+    var replyBody by remember { mutableStateOf("") }
 
     AmbientMeshContainer {
         LazyColumn(
@@ -308,13 +311,25 @@ fun ComplaintsAdminScreen(
                         if (c.resolution.isNotBlank()) {
                             Text("Solusi: ${c.resolution}", fontSize = 12.5.sp, color = ForestTeal, fontWeight = FontWeight.SemiBold)
                         }
-                        Button(
-                            onClick = {
-                                active = c
-                                resolution = c.resolution.ifBlank { "Pakaian sudah dicuci ulang gratis & dikirim kembali." }
-                            },
-                            shape = RoundedCornerShape(99.dp)
-                        ) { Text(if (c.status == "selesai") "Ubah Solusi" else "Tindak Lanjuti") }
+                        if (c.replies.isNotEmpty()) {
+                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                c.replies.forEach { r ->
+                                    Text("${r.senderName}: ${r.body}", fontSize = 12.sp, color = if (r.senderRole == "member") InkSecondary else ForestTeal)
+                                }
+                            }
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            FilledTonalButton(onClick = { replyTarget = c; replyBody = "" }, shape = RoundedCornerShape(99.dp)) {
+                                Text("Balas")
+                            }
+                            Button(
+                                onClick = {
+                                    active = c
+                                    resolution = c.resolution.ifBlank { "Pakaian sudah dicuci ulang gratis & dikirim kembali." }
+                                },
+                                shape = RoundedCornerShape(99.dp)
+                            ) { Text(if (c.status == "selesai") "Ubah Solusi" else "Tindak Lanjuti") }
+                        }
                     }
                 }
             }
@@ -334,6 +349,20 @@ fun ComplaintsAdminScreen(
                 }
             },
             dismissButton = { TextButton(onClick = { active = null }) { Text("Batal") } }
+        )
+    }
+
+    replyTarget?.let { target ->
+        AlertDialog(
+            onDismissRequest = { replyTarget = null },
+            title = { Text("Balas Komplain ${target.customerName}", fontWeight = FontWeight.ExtraBold) },
+            text = {
+                OutlinedTextField(value = replyBody, onValueChange = { replyBody = it }, label = { Text("Pesan balasan") }, minLines = 2)
+            },
+            confirmButton = {
+                Button(onClick = { onReply(target.id, replyBody) { replyTarget = null } }, enabled = replyBody.isNotBlank()) { Text("Kirim") }
+            },
+            dismissButton = { TextButton(onClick = { replyTarget = null }) { Text("Batal") } }
         )
     }
 }
@@ -474,7 +503,8 @@ fun UsersAdminScreen(
     state: UiState,
     onBack: () -> Unit,
     onCreateUser: (CreateUserRequest, () -> Unit) -> Unit,
-    onToggleActive: (UserDto) -> Unit
+    onToggleActive: (UserDto) -> Unit,
+    onUnlockUser: (String) -> Unit = {}
 ) {
     var open by remember { mutableStateOf(false) }
     var name by remember { mutableStateOf("") }
@@ -501,12 +531,20 @@ fun UsersAdminScreen(
                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Text(u.name, fontWeight = FontWeight.ExtraBold, fontSize = 14.5.sp)
                                 StatusPill(u.role.uppercase(), ForestTealTint, ForestTeal)
+                                if (u.isLocked) StatusPill("Terkunci", StatusWarnBg, StatusWarn)
                             }
                             Text(u.email, fontSize = 12.5.sp, color = InkSecondary)
                             Text("${u.phone.ifBlank { "-" }} · ${u.points} poin", fontSize = 11.5.sp, color = InkMuted)
                         }
-                        FilledTonalButton(onClick = { onToggleActive(u) }, shape = RoundedCornerShape(99.dp)) {
-                            Text(if (u.isActive) "Aktif" else "Nonaktif", fontSize = 12.sp)
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            if (u.isLocked) {
+                                Button(onClick = { onUnlockUser(u.id) }, shape = RoundedCornerShape(99.dp)) {
+                                    Text("Buka", fontSize = 11.sp)
+                                }
+                            }
+                            FilledTonalButton(onClick = { onToggleActive(u) }, shape = RoundedCornerShape(99.dp)) {
+                                Text(if (u.isActive) "Aktif" else "Nonaktif", fontSize = 12.sp)
+                            }
                         }
                     }
                 }
@@ -556,7 +594,7 @@ fun ReviewsAdminScreen(
     onReply: (String, String, () -> Unit) -> Unit,
     onDelete: (String) -> Unit
 ) {
-    val isAdmin = state.user?.role == "admin"
+    val isAdmin = state.user?.role == "admin" || state.user?.role == "superadmin"
     var target by remember { mutableStateOf<ReviewDto?>(null) }
     var replyText by remember { mutableStateOf("") }
 
@@ -623,12 +661,12 @@ fun ActivityLogsAdminScreen(state: UiState, onBack: () -> Unit) {
             contentPadding = PaddingValues(18.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            item { SubPageTopBar("Log Aktivitas Sistem", onBack) }
+            item { SubPageTopBar("Riwayat Aktivitas Outlet", onBack) }
             items(state.activityLogs) { l ->
                 BouncyGlowCard(cornerRadius = 16.dp) {
                     Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(l.summary, fontWeight = FontWeight.Bold, fontSize = 13.5.sp)
-                        Text("${l.actorName} (${l.actorRole}) · ${l.action}", fontSize = 12.sp, color = InkMuted)
+                        Text("${l.actorName} (${l.actorRole})", fontSize = 12.sp, color = InkMuted)
                     }
                 }
             }

@@ -83,7 +83,7 @@ export function ServicesCrudPage() {
         showToast('Layanan berhasil diperbarui.');
       } else {
         await api.post('/api/services', form);
-        showToast('Layanan baru ditambahkan & tersinkron ke Android!');
+        showToast('Layanan baru berhasil disimpan.');
       }
       setModalOpen(false);
       loadServices().catch(() => {});
@@ -122,7 +122,7 @@ export function ServicesCrudPage() {
       if (walkin.paidNow && res.data?._id) {
         await api.put(`/api/orders/${res.data._id}/pay/confirm`, { note: 'Lunas tunai saat diterima di kasir.' });
       }
-      showToast(`Pesanan Walk-in ${res.data.ticketCode} berhasil disimpan!`);
+      showToast(`Pesanan kasir ${res.data.ticketCode} berhasil disimpan.`);
       setWalkin((w) => ({ ...w, customerName: '', customerPhone: '', notes: '' }));
     } catch (err) {
       showToast(err.message, 'error');
@@ -136,9 +136,9 @@ export function ServicesCrudPage() {
       <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
         <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
           <div>
-            <h1 style={{ margin: 0, fontSize: 'clamp(22px, 2.8vw, 28px)', fontWeight: 800 }}>Layanan & Kasir Walk-in</h1>
+            <h1 style={{ margin: 0, fontSize: 'clamp(22px, 2.8vw, 28px)', fontWeight: 800 }}>Layanan & Kasir Outlet</h1>
             <p style={{ margin: '3px 0 0', fontSize: 13, color: 'var(--ink-muted)' }}>
-              Perubahan katalog otomatis tersinkron ke MongoDB Atlas, Web, dan Android.
+              Atur daftar harga layanan dan catat pesanan pelanggan yang datang langsung.
             </p>
           </div>
           <SpringButton className="btn btn-primary btn-sm" onClick={openCreate}>
@@ -151,7 +151,7 @@ export function ServicesCrudPage() {
           {/* Left: Clean CRUD Rows */}
           <div className="surface-card" style={{ padding: 20 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
-              <h2 style={{ margin: 0, fontSize: 16.5, fontWeight: 800 }}>Daftar Layanan (CRUD /api/services)</h2>
+              <h2 style={{ margin: 0, fontSize: 16.5, fontWeight: 800 }}>Daftar Layanan</h2>
               <span className="badge badge-teal">{services.length} Paket Aktif</span>
             </div>
 
@@ -185,7 +185,7 @@ export function ServicesCrudPage() {
                     <button type="button" className="btn btn-secondary btn-sm" style={{ padding: 7 }} onClick={() => openEdit(s)} aria-label={`Ubah ${s.name}`}>
                       <Pencil size={14} />
                     </button>
-                    {user?.role === 'admin' && (
+                    {(user?.role === 'admin' || user?.role === 'superadmin') && (
                       <button type="button" className="btn btn-danger btn-sm" style={{ padding: 7 }} onClick={() => handleDelete(s)} aria-label={`Hapus ${s.name}`}>
                         <Trash2 size={14} />
                       </button>
@@ -209,10 +209,10 @@ export function ServicesCrudPage() {
             }}
           >
             <div>
-              <span className="badge badge-teal" style={{ marginBottom: 8 }}>POS KASIR OUTLET · WALK-IN</span>
-              <h2 style={{ margin: 0, fontSize: 18, fontWeight: 800 }}>Terima Pesanan Walk-in</h2>
+              <span className="badge badge-teal" style={{ marginBottom: 8 }}>KASIR OUTLET</span>
+              <h2 style={{ margin: 0, fontSize: 18, fontWeight: 800 }}>Terima Cucian Langsung</h2>
               <p style={{ margin: '3px 0 0', fontSize: 12.5, color: 'var(--ink-muted)' }}>
-                Pelanggan datang langsung tanpa perlu akun member.
+                Untuk pelanggan yang mengantar cucian langsung ke konter.
               </p>
             </div>
 
@@ -288,7 +288,7 @@ export function ServicesCrudPage() {
             </div>
 
             <SpringButton type="submit" className="btn btn-primary btn-block" disabled={savingWalkin}>
-              <Check size={16} /> {savingWalkin ? 'Menyimpan...' : 'Simpan Pesanan Walk-in'}
+              <Check size={16} /> {savingWalkin ? 'Menyimpan...' : 'Simpan Pesanan Kasir'}
             </SpringButton>
           </form>
         </div>

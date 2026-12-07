@@ -203,7 +203,7 @@ export function InventoryPage() {
                     <SpringButton className="btn btn-primary btn-sm" aria-label={`Tambah 5 ${item.name}`} onClick={() => adjustStock(item, 5)}>
                       <Plus size={13} /> 5
                     </SpringButton>
-                    {user?.role === 'admin' && (
+                    {(user?.role === 'admin' || user?.role === 'superadmin') && (
                       <button
                         type="button"
                         className="btn btn-danger btn-sm"
@@ -374,7 +374,7 @@ export function FinanceReportPage() {
                 {formatRupiah(summary.netProfit)}
               </div>
               <div style={{ fontSize: 13, opacity: 0.86, marginTop: 4 }}>
-                Sinkron otomatis dari seluruh pembayaran lunas Midtrans & COD di MongoDB Atlas
+                Dihitung otomatis dari seluruh pesanan lunas dan catatan pengeluaran outlet
               </div>
             </div>
             <div style={{ width: 54, height: 54, borderRadius: 18, background: 'rgba(255,255,255,0.16)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
@@ -436,7 +436,7 @@ export function FinanceReportPage() {
                     <strong className="tabular" style={{ fontSize: 15.5, color: 'var(--accent-terracotta)' }}>
                       -{formatRupiah(exp.amount)}
                     </strong>
-                    {user?.role === 'admin' && (
+                    {(user?.role === 'admin' || user?.role === 'superadmin') && (
                       <button
                         type="button"
                         className="btn btn-danger btn-sm no-print"
@@ -495,6 +495,20 @@ export function ComplaintsPanelPage() {
   const [active, setActive] = useState(null);
   const [status, setStatus] = useState('selesai');
   const [resolution, setResolution] = useState('');
+  const [replyDrafts, setReplyDrafts] = useState({});
+
+  const sendReply = async (complaintId) => {
+    const body = String(replyDrafts[complaintId] || '').trim();
+    if (!body) return;
+    try {
+      await api.post(`/api/complaints/${complaintId}/reply`, { body });
+      setReplyDrafts((prev) => ({ ...prev, [complaintId]: '' }));
+      showToast('Balasan terkirim ke pelanggan.');
+      load();
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+  };
 
   const load = useCallback(async () => {
     try {
@@ -582,7 +596,29 @@ export function ComplaintsPanelPage() {
                     <strong style={{ color: 'var(--brand-primary)' }}>Solusi ({c.resolvedBy}):</strong> {c.resolution}
                   </div>
                 )}
-                <div>
+                {(c.replies || []).length > 0 && (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 6, paddingTop: 6, borderTop: '1px solid var(--border-hairline)' }}>
+                    {c.replies.map((r, rIdx) => (
+                      <div key={r._id || rIdx} style={{ padding: '8px 12px', borderRadius: 12, background: r.senderRole === 'member' ? 'var(--bg-subtle)' : 'var(--brand-tint)', fontSize: 13 }}>
+                        <div style={{ fontSize: 11.5, fontWeight: 700, color: r.senderRole === 'member' ? 'var(--ink-secondary)' : 'var(--brand-primary)' }}>
+                          {r.senderName} · {formatDateTime(r.at)}
+                        </div>
+                        <div>{r.body}</div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
+                  <input
+                    className="field-input"
+                    style={{ flex: '1 1 200px', padding: '7px 11px', fontSize: 13 }}
+                    placeholder="Balas langsung ke pelanggan..."
+                    value={replyDrafts[c._id] || ''}
+                    onChange={(e) => setReplyDrafts((prev) => ({ ...prev, [c._id]: e.target.value }))}
+                  />
+                  <SpringButton className="btn btn-soft btn-sm" onClick={() => sendReply(c._id)}>
+                    Kirim Balasan
+                  </SpringButton>
                   <SpringButton className="btn btn-primary btn-sm" onClick={() => openResolve(c)}>
                     <CheckCircle2 size={14} /> {c.status === 'selesai' ? 'Ubah Solusi' : 'Tindak Lanjuti / Selesaikan'}
                   </SpringButton>

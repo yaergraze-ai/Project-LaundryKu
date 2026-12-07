@@ -5,6 +5,7 @@ import { Service } from '../models/Service.js';
 import { Review } from '../models/Review.js';
 import { ActivityLog } from '../models/ActivityLog.js';
 import { requireAuth, requireRole } from '../middleware/auth.js';
+import { getWibDayRange } from '../utils/security.js';
 
 const DAY_LABELS = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
 
@@ -12,81 +13,110 @@ export const dashboardRouter = express.Router();
 
 dashboardRouter.get('/stats', requireAuth, requireRole('admin', 'staf', 'kurir'), async (_req, res, next) => {
   try {
-    const [orders, totalMembers, totalServices, reviews] = await Promise.all([
-      Order.find({}).sort({ createdAt: -1 }).lean(),
+    const sevenDaysAgo = getWibDayRange(-6).start;
+
+    const [orderAgg, dailyAgg, recentOrders, totalMembers, totalServices, reviewAgg] = await Promise.all([
+      Order.aggregate([
+        {
+          $group: {
+            _id: null,
+            totalOrders: { $sum: 1 },
+            omzetLunas: {
+              $sum: { $cond: [{ $eq: ['$paymentStatus', 'lunas'] }, '$totalAmount', 0] },
+            },
+            completedOrders: {
+              $sum: { $cond: [{ $eq: ['$status', 'selesai'] }, 1, 0] },
+            },
+            activeOrders: {
+              $sum: { $cond: [{ $in: ['$status', ['selesai', 'dibatalkan']] }, 0, 1] },
+            },
+            pendingPickup: {
+              $sum: { $cond: [{ $in: ['$status', ['menunggu_jemput', 'dijemput_kurir']] }, 1, 0] },
+            },
+            inProcess: {
+              $sum: { $cond: [{ $in: ['$status', ['antrean_cuci', 'sedang_dicuci', 'setrika_packing']] }, 1, 0] },
+            },
+            readyDelivery: {
+              $sum: { $cond: [{ $in: ['$status', ['siap_antar', 'diantar_kurir']] }, 1, 0] },
+            },
+          },
+        },
+      ]),
+      Order.aggregate([
+        { $match: { createdAt: { $gte: sevenDaysAgo } } },
+        {
+          $group: {
+            _id: {
+              $dateToString: {
+                format: '%Y-%m-%d',
+                date: '$createdAt',
+                timezone: '+07:00',
+              },
+            },
+            count: { $sum: 1 },
+            omzet: {
+              $sum: { $cond: [{ $eq: ['$paymentStatus', 'lunas'] }, '$totalAmount', 0] },
+            },
+          },
+        },
+      ]),
+      Order.find({}).sort({ createdAt: -1 }).limit(6).lean(),
       User.countDocuments({ role: 'member' }),
       Service.countDocuments({ isActive: true }),
-      Review.find({ isPublished: true }).lean(),
+      Review.aggregate([
+        { $match: { isPublished: true } },
+        {
+          $group: {
+            _id: null,
+            totalReviews: { $sum: 1 },
+            avgRating: { $avg: '$rating' },
+          },
+        },
+      ]),
     ]);
 
-    let omzetLunas = 0;
-    let activeOrders = 0;
-    let completedOrders = 0;
-    let pendingPickup = 0;
-    let inProcess = 0;
-    let readyDelivery = 0;
+    const summary = orderAgg[0] || {
+      totalOrders: 0,
+      omzetLunas: 0,
+      completedOrders: 0,
+      activeOrders: 0,
+      pendingPickup: 0,
+      inProcess: 0,
+      readyDelivery: 0,
+    };
 
-    for (const o of orders) {
-      if (o.paymentStatus === 'lunas') {
-        omzetLunas += Number(o.totalAmount || 0);
-      }
-      if (o.status === 'selesai') completedOrders += 1;
-      else if (o.status !== 'dibatalkan') activeOrders += 1;
-
-      if (o.status === 'menunggu_jemput' || o.status === 'dijemput_kurir') pendingPickup += 1;
-      if (['antrean_cuci', 'sedang_dicuci', 'setrika_packing'].includes(o.status)) inProcess += 1;
-      if (o.status === 'siap_antar' || o.status === 'diantar_kurir') readyDelivery += 1;
-    }
-
-    // Build 7-day rolling revenue series
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
+    const dailyMap = new Map(dailyAgg.map((d) => [d._id, d]));
     const dailyRevenue = [];
-
-    for (let i = 6; i >= 0; i -= 1) {
-      const start = new Date(today.getTime() - i * 86400000);
-      const end = new Date(start.getTime() + 86400000);
-      let omzet = 0;
-      let count = 0;
-      for (const o of orders) {
-        const dt = new Date(o.createdAt);
-        if (dt >= start && dt < end) {
-          count += 1;
-          if (o.paymentStatus === 'lunas') {
-            omzet += Number(o.totalAmount || 0);
-          }
-        }
-      }
+    for (let offset = -6; offset <= 0; offset += 1) {
+      const range = getWibDayRange(offset);
+      const hit = dailyMap.get(range.date);
       dailyRevenue.push({
-        date: start.toISOString().slice(0, 10),
-        label: DAY_LABELS[start.getDay()],
-        omzet,
-        count,
+        date: range.date,
+        label: DAY_LABELS[range.dayOfWeek],
+        omzet: hit?.omzet || 0,
+        count: hit?.count || 0,
       });
     }
 
-    const totalReviews = reviews.length;
-    const averageRating =
-      totalReviews > 0
-        ? Number((reviews.reduce((acc, r) => acc + r.rating, 0) / totalReviews).toFixed(1))
-        : 5.0;
+    const totalReviews = reviewAgg[0]?.totalReviews || 0;
+    const averageRating = totalReviews > 0 ? Number((reviewAgg[0].avgRating || 5).toFixed(1)) : 5.0;
 
     return res.json({
       sukses: true,
       data: {
-        totalOrders: orders.length,
-        activeOrders,
-        completedOrders,
-        pendingPickup,
-        inProcess,
-        readyDelivery,
-        omzetLunas,
+        totalOrders: summary.totalOrders,
+        activeOrders: summary.activeOrders,
+        completedOrders: summary.completedOrders,
+        pendingPickup: summary.pendingPickup,
+        inProcess: summary.inProcess,
+        readyDelivery: summary.readyDelivery,
+        omzetLunas: summary.omzetLunas,
         totalMembers,
         totalServices,
         averageRating,
         totalReviews,
         dailyRevenue,
-        recentOrders: orders.slice(0, 6),
+        recentOrders,
       },
       pesan: 'Statistik operasional berhasil dimuat.',
     });
@@ -102,7 +132,7 @@ dashboardRouter.get('/logs', requireAuth, requireRole('admin', 'staf'), async (_
       sukses: true,
       jumlah: logs.length,
       data: logs,
-      pesan: 'Log aktivitas berhasil dimuat.',
+      pesan: 'Riwayat aktivitas berhasil dimuat.',
     });
   } catch (err) {
     next(err);

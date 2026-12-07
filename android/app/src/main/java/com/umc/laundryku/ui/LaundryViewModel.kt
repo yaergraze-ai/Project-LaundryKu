@@ -18,8 +18,17 @@ data class UiState(
     val message: String? = null,
     val isError: Boolean = false,
     val pendingOtpEmail: String? = null,
+    val twoFaChallenge: AuthResponseData? = null,
+    val hasAppPin: Boolean = false,
+    val appUnlocked: Boolean = true,
     val services: List<ServiceDto> = emptyList(),
+    val addons: List<AddonDto> = emptyList(),
+    val outlets: List<OutletDto> = emptyList(),
     val vouchers: List<VoucherDto> = emptyList(),
+    val pointsSummary: PointsSummaryDto = PointsSummaryDto(),
+    val loginSessions: List<LoginSessionDto> = emptyList(),
+    val codSummary: CourierCodSummaryDto? = null,
+    val trackedOrder: OrderDto? = null,
     val channels: List<ChannelMetaDto> = emptyList(),
     val codChannel: ChannelMetaDto? = null,
     val orders: List<OrderDto> = emptyList(),
@@ -46,13 +55,43 @@ class LaundryViewModel(application: Application) : AndroidViewModel(application)
     private val api = RetrofitClient.create(session)
     private val gson = Gson()
 
-    private val _state = MutableStateFlow(UiState(user = session.getUser()))
+    private val _state = MutableStateFlow(
+        UiState(
+            user = session.getUser(),
+            hasAppPin = session.hasAppPin(),
+            appUnlocked = !session.hasAppPin() || session.getUser() == null
+        )
+    )
     val state: StateFlow<UiState> = _state.asStateFlow()
 
     init {
+        loadPublicCatalog()
         if (session.getToken() != null) {
             refreshAll()
         }
+    }
+
+    fun loadPublicCatalog() {
+        viewModelScope.launch {
+            runCatching { api.getServices(null) }
+                .onSuccess { r -> r.body()?.data?.let { list -> _state.update { it.copy(services = list) } } }
+            runCatching { api.getOrderAddons() }
+                .onSuccess { r -> r.body()?.data?.let { list -> _state.update { it.copy(addons = list) } } }
+            runCatching { api.getOutlets() }
+                .onSuccess { r -> r.body()?.data?.let { list -> _state.update { it.copy(outlets = list) } } }
+        }
+    }
+
+    fun verifyAppPin(pin: String): Boolean = session.verifyAppPin(pin)
+
+    fun unlockApp() {
+        _state.update { it.copy(appUnlocked = true) }
+    }
+
+    fun setAppPin(pin: String?) {
+        session.setAppPin(pin)
+        _state.update { it.copy(hasAppPin = session.hasAppPin()) }
+        showNotice(if (pin.isNullOrBlank()) "Kunci PIN aplikasi dinonaktifkan." else "Kunci PIN 4 digit berhasil diaktifkan.")
     }
 
     fun clearMessage() {
@@ -88,32 +127,104 @@ class LaundryViewModel(application: Application) : AndroidViewModel(application)
     /* ================= AUTH ================= */
     fun login(identifier: String, password: String, onNeedOtp: (String) -> Unit) {
         viewModelScope.launch {
-            _state.value = _state.value.copy(isLoading = true)
+            _state.update { it.copy(isLoading = true) }
             runCatching { api.login(LoginRequest(identifier.trim(), password)) }
                 .onSuccess { resp ->
-                    if (resp.isSuccessful && resp.body()?.data != null) {
-                        val auth = resp.body()!!.data!!
+                    val body = resp.body()
+                    if (resp.isSuccessful && body?.data != null) {
+                        val auth = body.data
+                        if (body.requires2FA == true || auth.requires2FA) {
+                            _state.update { it.copy(isLoading = false, twoFaChallenge = auth) }
+                            showNotice(body.pesan ?: "Masukkan kode verifikasi 2 langkah.")
+                            return@onSuccess
+                        }
                         session.saveSession(auth.token, auth.user)
-                        _state.value = _state.value.copy(user = auth.user, isLoading = false)
+                        _state.update { it.copy(user = auth.user, isLoading = false, twoFaChallenge = null, appUnlocked = true) }
                         showNotice("Selamat datang, ${auth.user.name}!")
                         refreshAll()
                     } else {
                         val errBody = parseError(resp)
-                        _state.value = _state.value.copy(isLoading = false)
+                        _state.update { it.copy(isLoading = false) }
                         if (resp.code() == 403 && errBody?.needsVerification == true) {
                             val email = extractErrorEmail(resp) ?: identifier.trim()
-                            _state.value = _state.value.copy(pendingOtpEmail = email)
+                            _state.update { it.copy(pendingOtpEmail = email) }
                             showNotice("Email belum diverifikasi. Masukkan kode OTP Anda.")
                             onNeedOtp(email)
                         } else {
-                            showNotice(errBody?.pesan ?: "Login gagal. Periksa email & kata sandi.", true)
+                            showNotice(errBody?.pesan ?: "Masuk gagal. Periksa email & kata sandi.", true)
                         }
                     }
                 }
                 .onFailure {
-                    _state.value = _state.value.copy(isLoading = false)
+                    _state.update { it.copy(isLoading = false) }
                     showNotice("Gagal terhubung ke server: ${it.localizedMessage}", true)
                 }
+        }
+    }
+
+    fun verify2Fa(code: String) {
+        val ch = _state.value.twoFaChallenge ?: return
+        val tokenStr = ch.challengeToken ?: return
+        viewModelScope.launch {
+            _state.update { it.copy(isLoading = true) }
+            runCatching { api.verify2Fa(Verify2FaRequest(tokenStr, code.trim())) }
+                .onSuccess { resp ->
+                    if (resp.isSuccessful && resp.body()?.data != null) {
+                        val auth = resp.body()!!.data!!
+                        session.saveSession(auth.token, auth.user)
+                        _state.update { it.copy(user = auth.user, isLoading = false, twoFaChallenge = null, appUnlocked = true) }
+                        showNotice("Verifikasi 2 langkah berhasil!")
+                        refreshAll()
+                    } else {
+                        _state.update { it.copy(isLoading = false) }
+                        showNotice(parseError(resp)?.pesan ?: "Kode 2FA salah.", true)
+                    }
+                }
+                .onFailure {
+                    _state.update { it.copy(isLoading = false) }
+                    showNotice("Koneksi gagal.", true)
+                }
+        }
+    }
+
+    fun cancel2Fa() {
+        _state.update { it.copy(twoFaChallenge = null) }
+    }
+
+    fun trackPublicOrder(code: String, onDone: (OrderDto?) -> Unit) {
+        viewModelScope.launch {
+            runCatching { api.trackOrder(code.trim().uppercase()) }
+                .onSuccess { resp ->
+                    if (resp.isSuccessful && resp.body()?.data != null) {
+                        val ord = resp.body()!!.data!!
+                        _state.update { it.copy(trackedOrder = ord) }
+                        onDone(ord)
+                    } else {
+                        _state.update { it.copy(trackedOrder = null) }
+                        showNotice(parseError(resp)?.pesan ?: "Nomor resi tidak ditemukan.", true)
+                        onDone(null)
+                    }
+                }
+                .onFailure {
+                    showNotice("Gagal memeriksa nomor resi.", true)
+                    onDone(null)
+                }
+        }
+    }
+
+    fun estimatePublicPrice(serviceId: String, qty: Double, addons: List<String>, pickup: Boolean, deliver: Boolean, onResult: (EstimateOrderData?) -> Unit) {
+        viewModelScope.launch {
+            runCatching {
+                api.estimateOrder(
+                    EstimateOrderRequest(
+                        items = listOf(CreateOrderItemInput(serviceId, qty)),
+                        addons = addons,
+                        pickupType = if (pickup) "pickup_courier" else "dropoff",
+                        deliveryType = if (deliver) "deliver_courier" else "self_pickup"
+                    )
+                )
+            }.onSuccess { r -> onResult(r.body()?.data) }
+                .onFailure { onResult(null) }
         }
     }
 
@@ -213,26 +324,167 @@ class LaundryViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
-    fun updateProfile(name: String, phone: String, currentPw: String?, newPw: String?, onDone: () -> Unit) {
+    fun updateProfile(
+        name: String? = null,
+        phone: String? = null,
+        currentPw: String? = null,
+        newPw: String? = null,
+        setPasswordOtp: String? = null,
+        preferences: UserPreferencesDto? = null,
+        courierAvailable: Boolean? = null,
+        onDone: () -> Unit = {}
+    ) {
         viewModelScope.launch {
             runCatching {
                 api.updateProfile(
                     UpdateProfileRequest(
-                        name = name.trim(),
-                        phone = phone.trim(),
+                        name = name?.trim(),
+                        phone = phone?.trim(),
+                        preferences = preferences,
+                        courierAvailable = courierAvailable,
                         currentPassword = currentPw?.takeIf { it.isNotBlank() },
-                        newPassword = newPw?.takeIf { it.isNotBlank() }
+                        newPassword = newPw?.takeIf { it.isNotBlank() },
+                        setPasswordOtp = setPasswordOtp?.takeIf { it.isNotBlank() }
                     )
                 )
             }.onSuccess { resp ->
                 if (resp.isSuccessful) {
-                    showNotice("Profil berhasil diperbarui!")
+                    val body = resp.body()
+                    body?.token?.takeIf { it.isNotBlank() }?.let { session.updateToken(it) }
+                    showNotice(body?.pesan ?: "Profil berhasil diperbarui.")
                     refreshAll()
                     onDone()
                 } else {
                     showNotice(parseError(resp)?.pesan ?: "Gagal memperbarui profil.", true)
                 }
             }.onFailure { showNotice("Koneksi gagal saat memperbarui profil.", true) }
+        }
+    }
+
+    fun requestSetPasswordOtp() {
+        viewModelScope.launch {
+            runCatching { api.requestSetPasswordOtp() }
+                .onSuccess { r -> showNotice(r.body()?.pesan ?: parseError(r)?.pesan ?: "Kode OTP dikirim ke email Anda.", !r.isSuccessful) }
+                .onFailure { showNotice("Koneksi gagal.", true) }
+        }
+    }
+
+    fun loadSessions() {
+        viewModelScope.launch {
+            runCatching { api.getSessions() }
+                .onSuccess { r -> r.body()?.data?.let { list -> _state.update { it.copy(loginSessions = list) } } }
+        }
+    }
+
+    fun logoutAllOtherDevices() {
+        viewModelScope.launch {
+            runCatching { api.logoutAll(LogoutAllRequest(keepCurrent = true)) }
+                .onSuccess { r ->
+                    if (r.isSuccessful) {
+                        val d = r.body()?.data
+                        if (d != null && d.token.isNotBlank()) {
+                            session.saveSession(d.token, d.user)
+                            _state.update { it.copy(user = d.user) }
+                        }
+                        showNotice(r.body()?.pesan ?: "Semua perangkat lain telah dikeluarkan.")
+                        loadSessions()
+                    } else showNotice(parseError(r)?.pesan ?: "Gagal mengeluarkan perangkat lain.", true)
+                }
+                .onFailure { showNotice("Koneksi gagal.", true) }
+        }
+    }
+
+    fun setupTotp(onReady: (TotpSetupData) -> Unit) {
+        viewModelScope.launch {
+            runCatching { api.setupTotp() }
+                .onSuccess { r ->
+                    val data = r.body()?.data
+                    if (r.isSuccessful && data != null) onReady(data)
+                    else showNotice(parseError(r)?.pesan ?: "Gagal menyiapkan Authenticator.", true)
+                }
+                .onFailure { showNotice("Koneksi gagal.", true) }
+        }
+    }
+
+    fun enableTotp(code: String, onDone: () -> Unit) {
+        viewModelScope.launch {
+            runCatching { api.enableTotp(CodePayload(code.trim())) }
+                .onSuccess { r ->
+                    if (r.isSuccessful) {
+                        showNotice(r.body()?.pesan ?: "Authenticator 2FA diaktifkan.")
+                        refreshAll()
+                        onDone()
+                    } else showNotice(parseError(r)?.pesan ?: "Kode tidak cocok.", true)
+                }
+                .onFailure { showNotice("Koneksi gagal.", true) }
+        }
+    }
+
+    fun enableEmail2Fa() {
+        viewModelScope.launch {
+            runCatching { api.enableEmail2Fa() }
+                .onSuccess { r ->
+                    if (r.isSuccessful) {
+                        showNotice(r.body()?.pesan ?: "2FA OTP Email diaktifkan.")
+                        refreshAll()
+                    } else showNotice(parseError(r)?.pesan ?: "Gagal mengaktifkan 2FA.", true)
+                }
+                .onFailure { showNotice("Koneksi gagal.", true) }
+        }
+    }
+
+    fun disable2Fa(password: String, onDone: () -> Unit) {
+        viewModelScope.launch {
+            runCatching { api.disable2Fa(Disable2FaRequest(password)) }
+                .onSuccess { r ->
+                    if (r.isSuccessful) {
+                        showNotice(r.body()?.pesan ?: "2FA dinonaktifkan.")
+                        refreshAll()
+                        onDone()
+                    } else showNotice(parseError(r)?.pesan ?: "Gagal menonaktifkan 2FA.", true)
+                }
+                .onFailure { showNotice("Koneksi gagal.", true) }
+        }
+    }
+
+    fun requestChangeEmail(newEmail: String, onSent: () -> Unit) {
+        viewModelScope.launch {
+            runCatching { api.requestChangeEmail(ChangeEmailRequest(newEmail.trim())) }
+                .onSuccess { r ->
+                    if (r.isSuccessful) {
+                        showNotice(r.body()?.pesan ?: "Kode OTP dikirim ke email baru.")
+                        onSent()
+                    } else showNotice(parseError(r)?.pesan ?: "Gagal mengirim OTP.", true)
+                }
+                .onFailure { showNotice("Koneksi gagal.", true) }
+        }
+    }
+
+    fun confirmChangeEmail(newEmail: String, code: String, onDone: () -> Unit) {
+        viewModelScope.launch {
+            runCatching { api.confirmChangeEmail(ConfirmEmailRequest(newEmail.trim(), code.trim())) }
+                .onSuccess { r ->
+                    if (r.isSuccessful) {
+                        showNotice(r.body()?.pesan ?: "Email berhasil diperbarui.")
+                        refreshAll()
+                        onDone()
+                    } else showNotice(parseError(r)?.pesan ?: "Kode OTP tidak cocok.", true)
+                }
+                .onFailure { showNotice("Koneksi gagal.", true) }
+        }
+    }
+
+    fun deactivateAccount(password: String?, confirmText: String?, onDone: () -> Unit) {
+        viewModelScope.launch {
+            runCatching { api.deactivateAccount(DeactivateAccountRequest(password, confirmText)) }
+                .onSuccess { r ->
+                    if (r.isSuccessful) {
+                        showNotice(r.body()?.pesan ?: "Akun dinonaktifkan.")
+                        logout()
+                        onDone()
+                    } else showNotice(parseError(r)?.pesan ?: "Gagal menonaktifkan akun.", true)
+                }
+                .onFailure { showNotice("Koneksi gagal.", true) }
         }
     }
 
@@ -278,7 +530,8 @@ class LaundryViewModel(application: Application) : AndroidViewModel(application)
 
     fun logout() {
         session.clear()
-        _state.value = UiState()
+        _state.value = UiState(hasAppPin = session.hasAppPin(), appUnlocked = true)
+        loadPublicCatalog()
     }
 
     /* ================= SYNC ALL ================= */
@@ -298,10 +551,15 @@ class LaundryViewModel(application: Application) : AndroidViewModel(application)
             }
 
             val role = _state.value.user?.role ?: "member"
-            val isOutlet = role == "admin" || role == "staf"
+            val isAdmin = role == "admin" || role == "superadmin"
+            val isOutlet = isAdmin || role == "staf"
 
             runCatching { api.getServices(if (isOutlet) "true" else null) }
                 .onSuccess { r -> r.body()?.data?.let { list -> _state.update { it.copy(services = list) } } }
+            runCatching { api.getOrderAddons() }
+                .onSuccess { r -> r.body()?.data?.let { list -> _state.update { it.copy(addons = list) } } }
+            runCatching { if (isOutlet) api.getAllOutlets() else api.getOutlets() }
+                .onSuccess { r -> r.body()?.data?.let { list -> _state.update { it.copy(outlets = list) } } }
             runCatching { api.getVouchers(if (isOutlet) "true" else null) }
                 .onSuccess { r -> r.body()?.data?.let { list -> _state.update { it.copy(vouchers = list) } } }
             runCatching { api.getPaymentChannels() }
@@ -330,10 +588,13 @@ class LaundryViewModel(application: Application) : AndroidViewModel(application)
             }
             if (role == "member") {
                 loadChat()
+                loadPoints()
             }
             if (isOutlet || role == "kurir") {
                 runCatching { api.getDashboardStats() }
                     .onSuccess { r -> r.body()?.data?.let { st -> _state.update { it.copy(stats = st) } } }
+                runCatching { api.getCourierCodSummary() }
+                    .onSuccess { r -> r.body()?.data?.let { cod -> _state.update { it.copy(codSummary = cod) } } }
             }
             if (isOutlet) {
                 loadInventory()
@@ -341,7 +602,7 @@ class LaundryViewModel(application: Application) : AndroidViewModel(application)
                 loadReviews()
                 loadActivityLogs()
                 loadOutletChatThreads()
-                if (role == "admin") {
+                if (isAdmin) {
                     loadManagedUsers()
                 }
             }
@@ -435,10 +696,10 @@ class LaundryViewModel(application: Application) : AndroidViewModel(application)
                 )
             }.onSuccess { resp ->
                 if (resp.isSuccessful) {
-                    showNotice("Walk-in ${resp.body()?.data?.ticketCode ?: ""} berhasil dicatat!")
+                    showNotice("Pesanan kasir ${resp.body()?.data?.ticketCode ?: ""} berhasil disimpan.")
                     refreshAll()
                     onDone()
-                } else showNotice(parseError(resp)?.pesan ?: "Gagal mencatat Walk-in.", true)
+                } else showNotice(parseError(resp)?.pesan ?: "Gagal mencatat pesanan kasir.", true)
             }.onFailure { showNotice("Koneksi gagal.", true) }
         }
     }
@@ -528,7 +789,7 @@ class LaundryViewModel(application: Application) : AndroidViewModel(application)
                 if (editingId == null) api.createService(payload) else api.updateService(editingId, payload)
             }.onSuccess { resp ->
                 if (resp.isSuccessful) {
-                    showNotice(if (editingId == null) "Layanan ditambahkan & sinkron ke Web!" else "Layanan diperbarui!")
+                    showNotice(if (editingId == null) "Layanan baru berhasil disimpan." else "Layanan berhasil diperbarui.")
                     refreshAll()
                     onSaved()
                 } else showNotice(parseError(resp)?.pesan ?: "Gagal menyimpan layanan.", true)
@@ -541,7 +802,7 @@ class LaundryViewModel(application: Application) : AndroidViewModel(application)
             runCatching { api.deleteService(id) }
                 .onSuccess { resp ->
                     if (resp.isSuccessful) {
-                        showNotice("Layanan dihapus & tersinkron ke Web!")
+                        showNotice("Layanan berhasil dihapus.")
                         refreshAll()
                     } else showNotice(parseError(resp)?.pesan ?: "Gagal menghapus layanan.", true)
                 }
@@ -872,6 +1133,141 @@ class LaundryViewModel(application: Application) : AndroidViewModel(application)
                         loadOutletThreadMessages(key)
                         loadOutletChatThreads()
                     } else showNotice(parseError(r)?.pesan ?: "Gagal membalas pesan.", true)
+                }
+                .onFailure { showNotice("Koneksi gagal.", true) }
+        }
+    }
+
+    /* ================= POINTS, REORDER, WEIGHT, COURIER, OUTLETS, REPLIES ================= */
+    fun loadPoints() {
+        viewModelScope.launch {
+            runCatching { api.getPoints() }
+                .onSuccess { r -> r.body()?.data?.let { p -> _state.update { it.copy(pointsSummary = p) } } }
+        }
+    }
+
+    fun redeemPoints(rewardId: String, onVoucher: (VoucherDto?) -> Unit) {
+        viewModelScope.launch {
+            runCatching { api.redeemPoints(RedeemPointsRequest(rewardId)) }
+                .onSuccess { r ->
+                    if (r.isSuccessful) {
+                        showNotice(r.body()?.pesan ?: "Penukaran poin berhasil!")
+                        loadPoints()
+                        refreshAll()
+                        onVoucher(r.body()?.data?.voucher)
+                    } else showNotice(parseError(r)?.pesan ?: "Gagal menukar poin.", true)
+                }
+                .onFailure { showNotice("Koneksi gagal.", true) }
+        }
+    }
+
+    fun reorderOrder(orderId: String, onCreated: (String) -> Unit) {
+        viewModelScope.launch {
+            runCatching { api.reorderOrder(orderId) }
+                .onSuccess { r ->
+                    val created = r.body()?.data
+                    if (r.isSuccessful && created != null) {
+                        showNotice(r.body()?.pesan ?: "Pesanan ulang berhasil dibuat.")
+                        refreshAll()
+                        onCreated(created.id)
+                    } else showNotice(parseError(r)?.pesan ?: "Gagal memesan ulang.", true)
+                }
+                .onFailure { showNotice("Koneksi gagal.", true) }
+        }
+    }
+
+    fun confirmWeight(orderId: String, decision: String) {
+        viewModelScope.launch {
+            runCatching { api.confirmWeight(orderId, WeightConfirmRequest(decision)) }
+                .onSuccess { r ->
+                    if (r.isSuccessful && r.body()?.data != null) {
+                        _state.update { it.copy(selectedOrder = r.body()!!.data) }
+                        showNotice(r.body()?.pesan ?: "Konfirmasi berat disimpan.")
+                        refreshAll()
+                    } else showNotice(parseError(r)?.pesan ?: "Gagal menyimpan konfirmasi berat.", true)
+                }
+                .onFailure { showNotice("Koneksi gagal.", true) }
+        }
+    }
+
+    fun releaseCourierTask(orderId: String, reason: String) {
+        viewModelScope.launch {
+            runCatching { api.releaseCourierTask(orderId, CourierReleaseRequest(reason.trim())) }
+                .onSuccess { r ->
+                    if (r.isSuccessful) {
+                        showNotice(r.body()?.pesan ?: "Tugas dilepas ke antrean.")
+                        refreshAll()
+                    } else showNotice(parseError(r)?.pesan ?: "Gagal melepas tugas.", true)
+                }
+                .onFailure { showNotice("Koneksi gagal.", true) }
+        }
+    }
+
+    fun settleAllCourierCod() {
+        val ids = _state.value.codSummary?.orders?.filter { !it.courierCodSettled }?.map { it.id }.orEmpty()
+        if (ids.isEmpty()) return
+        viewModelScope.launch {
+            runCatching { api.settleCourierCod(SettleCodRequest(ids)) }
+                .onSuccess { r ->
+                    if (r.isSuccessful) {
+                        showNotice(r.body()?.pesan ?: "Setoran COD dicatat diterima.")
+                        refreshAll()
+                    } else showNotice(parseError(r)?.pesan ?: "Gagal mencatat setoran COD.", true)
+                }
+                .onFailure { showNotice("Koneksi gagal.", true) }
+        }
+    }
+
+    fun replyComplaint(complaintId: String, body: String, onDone: () -> Unit = {}) {
+        if (body.isBlank()) return
+        viewModelScope.launch {
+            runCatching { api.replyComplaint(complaintId, ComplaintReplyRequest(body.trim())) }
+                .onSuccess { r ->
+                    if (r.isSuccessful) {
+                        showNotice("Balasan terkirim.")
+                        refreshAll()
+                        onDone()
+                    } else showNotice(parseError(r)?.pesan ?: "Gagal mengirim balasan.", true)
+                }
+                .onFailure { showNotice("Koneksi gagal.", true) }
+        }
+    }
+
+    fun unlockUser(userId: String) {
+        viewModelScope.launch {
+            runCatching { api.unlockUser(userId) }
+                .onSuccess { r ->
+                    if (r.isSuccessful) {
+                        showNotice(r.body()?.pesan ?: "Akun berhasil dibuka.")
+                        loadManagedUsers()
+                    } else showNotice(parseError(r)?.pesan ?: "Gagal membuka kunci akun.", true)
+                }
+                .onFailure { showNotice("Koneksi gagal.", true) }
+        }
+    }
+
+    fun createOutlet(payload: OutletPayload, onDone: () -> Unit) {
+        viewModelScope.launch {
+            runCatching { api.createOutlet(payload) }
+                .onSuccess { r ->
+                    if (r.isSuccessful) {
+                        showNotice("Cabang ${payload.name} ditambahkan.")
+                        refreshAll()
+                        onDone()
+                    } else showNotice(parseError(r)?.pesan ?: "Gagal menambahkan cabang.", true)
+                }
+                .onFailure { showNotice("Koneksi gagal.", true) }
+        }
+    }
+
+    fun toggleOutletActive(outlet: OutletDto) {
+        viewModelScope.launch {
+            runCatching { api.updateOutlet(outlet.id, UpdateUserActiveRequest(!outlet.isActive)) }
+                .onSuccess { r ->
+                    if (r.isSuccessful) {
+                        showNotice("Status ${outlet.name} diperbarui.")
+                        refreshAll()
+                    } else showNotice(parseError(r)?.pesan ?: "Gagal memperbarui cabang.", true)
                 }
                 .onFailure { showNotice("Koneksi gagal.", true) }
         }

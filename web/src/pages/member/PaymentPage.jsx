@@ -19,7 +19,7 @@ import {
 import { PaymentLogo, QrisEwalletStrip } from '../../components/PaymentLogo.jsx';
 import { api } from '../../lib/api.js';
 import { useToast } from '../../context/ToastContext.jsx';
-import { calculateClientPaymentFee, formatDateTime, formatRupiah } from '../../lib/format.js';
+import { computeFeeFromChannel, formatDateTime, formatRupiah } from '../../lib/format.js';
 
 function formatVaSpaced(va = '') {
   return String(va).replace(/(.{4,5})(?=.)/g, '$1 ').trim();
@@ -307,7 +307,7 @@ export function PaymentPage() {
                 )}
 
                 <div style={{ marginTop: 16, fontSize: 11.5, opacity: 0.78 }}>
-                  Otomatis terverifikasi via Midtrans Core API
+                  Status terkonfirmasi otomatis setelah pembayaran berhasil
                 </div>
               </div>
             )}
@@ -350,7 +350,7 @@ export function PaymentPage() {
         >
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
             {allChannels.map((ch) => {
-              const fee = calculateClientPaymentFee(ch.id, order.totalAmount);
+              const fee = computeFeeFromChannel(ch, order.totalAmount);
               return (
                 <button
                   key={ch.id}

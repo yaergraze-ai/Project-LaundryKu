@@ -5,6 +5,7 @@ import { User } from '../models/User.js';
 import { ActivityLog } from '../models/ActivityLog.js';
 import { requireAuth, requireRole } from '../middleware/auth.js';
 import { normalizePhone } from '../utils/phone.js';
+import { validateStrongPassword } from '../utils/security.js';
 
 export const usersRouter = express.Router();
 
@@ -38,10 +39,11 @@ usersRouter.get('/', requireAuth, requireRole('admin'), async (req, res, next) =
 usersRouter.post('/', requireAuth, requireRole('admin'), async (req, res, next) => {
   try {
     const { name, email, phone, password, role = 'staf' } = req.body || {};
-    if (!name || !email || !password || String(password).length < 8) {
+    const pwCheck = validateStrongPassword(password);
+    if (!name || !email || !pwCheck.valid) {
       return res.status(400).json({
         sukses: false,
-        pesan: 'Nama, email, dan kata sandi (min 8 karakter) wajib diisi.',
+        pesan: !pwCheck.valid ? pwCheck.message : 'Nama, email, dan kata sandi wajib diisi.',
       });
     }
 
@@ -90,8 +92,13 @@ usersRouter.put('/:id', requireAuth, requireRole('admin'), async (req, res, next
     if (role !== undefined) user.role = role;
     if (phone !== undefined) user.phone = normalizePhone(phone) || undefined;
     if (isActive !== undefined) user.isActive = Boolean(isActive);
-    if (password && String(password).length >= 8) {
+    if (password) {
+      const pwCheck = validateStrongPassword(password);
+      if (!pwCheck.valid) {
+        return res.status(400).json({ sukses: false, pesan: pwCheck.message });
+      }
       user.passwordHash = await bcrypt.hash(String(password), 10);
+      user.tokenVersion = (user.tokenVersion || 0) + 1;
     }
 
     await user.save();
@@ -110,6 +117,27 @@ usersRouter.put('/:id', requireAuth, requireRole('admin'), async (req, res, next
       sukses: true,
       data: user.toSafeJSON(),
       pesan: 'Data pengguna berhasil diperbarui.',
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+usersRouter.put('/:id/unlock', requireAuth, requireRole('admin'), async (req, res, next) => {
+  try {
+    if (!mongoose.isValidObjectId(req.params.id)) {
+      return res.status(400).json({ sukses: false, pesan: 'ID pengguna tidak valid.' });
+    }
+    const user = await User.findByIdAndUpdate(
+      req.params.id,
+      { $set: { failedLoginAttempts: 0, lockUntil: null, isActive: true } },
+      { new: true }
+    );
+    if (!user) return res.status(404).json({ sukses: false, pesan: 'Pengguna tidak ditemukan.' });
+    return res.json({
+      sukses: true,
+      data: user.toSafeJSON(),
+      pesan: `Akun ${user.name} berhasil dibuka kembali.`,
     });
   } catch (err) {
     next(err);

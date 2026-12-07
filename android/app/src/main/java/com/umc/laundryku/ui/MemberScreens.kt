@@ -459,6 +459,8 @@ fun CreateOrderScreen(
     }
 
     var step by remember { mutableStateOf(1) }
+    val selectedAddons = remember { mutableStateListOf<String>() }
+    var selectedOutletId by remember(state.outlets) { mutableStateOf(state.outlets.firstOrNull()?.id?.takeIf { it != "default-kesambi" }) }
     var pickupCourier by remember { mutableStateOf(true) }
     var deliverCourier by remember { mutableStateOf(true) }
     var address by remember { mutableStateOf(defaultAddrObj?.fullAddress ?: "Jl. Kesambi No. 18, Cirebon") }
@@ -470,15 +472,14 @@ fun CreateOrderScreen(
     var appliedVoucher by remember { mutableStateOf<ValidateVoucherData?>(null) }
     var selectedChannel by remember { mutableStateOf("qris") }
 
+    val addonsTotal = state.addons.filter { it.code in selectedAddons }.sumOf { it.price }
     val subtotal = cart.entries.sumOf { (id, qty) ->
         (state.services.find { it.id == id }?.price ?: 0) * qty
-    }
+    } + addonsTotal
     LaunchedEffect(subtotal) { appliedVoucher = null }
     val deliveryFee = if (subtotal == 0 || subtotal >= 50000) 0 else (if (pickupCourier) 5000 else 0) + (if (deliverCourier) 5000 else 0)
     val discount = appliedVoucher?.discountAmount ?: 0
     val totalAmount = maxOf(0, subtotal + deliveryFee - discount)
-    val paymentFee = clientPaymentFee(selectedChannel, totalAmount)
-    val grandTotal = totalAmount + paymentFee
 
     val allChannels = remember(state.channels, state.codChannel) {
         buildList {
@@ -487,6 +488,8 @@ fun CreateOrderScreen(
         }
     }
     val activeCh = allChannels.find { it.id == selectedChannel }
+    val paymentFee = computeFeeFromChannel(activeCh, totalAmount)
+    val grandTotal = totalAmount + paymentFee
 
     AmbientMeshContainer {
         Column(Modifier.fillMaxSize()) {
@@ -562,18 +565,48 @@ fun CreateOrderScreen(
                                             Text(svc.name, fontWeight = FontWeight.Bold, fontSize = 14.5.sp)
                                             Text("${svc.etaHours} Jam · ${formatRupiah(svc.price)}/${svc.unit}", color = ForestTeal, fontWeight = FontWeight.Bold, fontSize = 12.5.sp)
                                         }
-                                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                             if (qty > 0) {
-                                                IconButton(
-                                                    onClick = { if (qty <= 1) cart.remove(svc.id) else cart[svc.id] = qty - 1 },
-                                                    modifier = Modifier.size(30.dp).clip(CircleShape).background(SoftTray)
-                                                ) { Icon(Icons.Default.Remove, null, modifier = Modifier.size(15.dp)) }
-                                                Text("$qty", fontWeight = FontWeight.ExtraBold, fontSize = 14.sp)
+                                                Box(
+                                                    modifier = Modifier
+                                                        .size(32.dp)
+                                                        .clip(CircleShape)
+                                                        .background(SoftTray)
+                                                        .clickable { if (qty <= 1) cart.remove(svc.id) else cart[svc.id] = qty - 1 },
+                                                    contentAlignment = Alignment.Center
+                                                ) { Icon(Icons.Default.Remove, "Kurangi", modifier = Modifier.size(16.dp), tint = InkPrimary) }
+                                                Text("$qty", fontWeight = FontWeight.ExtraBold, fontSize = 14.5.sp)
                                             }
-                                            IconButton(
-                                                onClick = { cart[svc.id] = qty + 1 },
-                                                modifier = Modifier.size(30.dp).clip(CircleShape).background(ForestTeal)
-                                            ) { Icon(Icons.Default.Add, null, tint = PureWhite, modifier = Modifier.size(15.dp)) }
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(32.dp)
+                                                    .clip(CircleShape)
+                                                    .background(ForestTeal)
+                                                    .clickable { cart[svc.id] = qty + 1 },
+                                                contentAlignment = Alignment.Center
+                                            ) { Icon(Icons.Default.Add, "Tambah", tint = PureWhite, modifier = Modifier.size(16.dp)) }
+                                        }
+                                    }
+                                }
+                            }
+                            if (state.addons.isNotEmpty()) {
+                                item {
+                                    BouncyGlowCard(cornerRadius = 20.dp) {
+                                        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            Text("Tambahan Perawatan (Opsional)", fontWeight = FontWeight.ExtraBold, fontSize = 14.sp)
+                                            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                items(state.addons) { a ->
+                                                    val active = a.code in selectedAddons
+                                                    FilterChip(
+                                                        selected = active,
+                                                        onClick = {
+                                                            if (active) selectedAddons.remove(a.code)
+                                                            else selectedAddons.add(a.code)
+                                                        },
+                                                        label = { Text("${a.name} (+${formatRupiah(a.price)})", fontSize = 11.5.sp) }
+                                                    )
+                                                }
+                                            }
                                         }
                                     }
                                 }
@@ -581,6 +614,25 @@ fun CreateOrderScreen(
                         }
 
                         2 -> {
+                            if (state.outlets.isNotEmpty()) {
+                                item {
+                                    BouncyGlowCard(cornerRadius = 20.dp) {
+                                        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            Text("Cabang Outlet Tujuan", fontWeight = FontWeight.ExtraBold, fontSize = 14.sp)
+                                            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                items(state.outlets) { out ->
+                                                    val outId = out.id.takeIf { it != "default-kesambi" }
+                                                    FilterChip(
+                                                        selected = selectedOutletId == outId,
+                                                        onClick = { selectedOutletId = outId },
+                                                        label = { Text(out.name, fontSize = 12.sp) }
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
                             item {
                                 BouncyGlowCard(cornerRadius = 22.dp) {
                                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -752,12 +804,12 @@ fun CreateOrderScreen(
                             }
 
                             item {
-                                Text("Pilih Kanal Resmi Midtrans & COD (${allChannels.size})", fontWeight = FontWeight.ExtraBold, fontSize = 15.5.sp)
+                                Text("Pilih Metode Pembayaran (${allChannels.size})", fontWeight = FontWeight.ExtraBold, fontSize = 15.5.sp)
                             }
 
                             items(allChannels) { ch ->
                                 val selected = selectedChannel == ch.id
-                                val fee = clientPaymentFee(ch.id, totalAmount)
+                                val fee = computeFeeFromChannel(ch, totalAmount)
                                 BouncyGlowCard(
                                     cornerRadius = 17.dp,
                                     containerColor = if (selected) Color(0xFFF3FAF8) else PureWhite,
@@ -797,7 +849,7 @@ fun CreateOrderScreen(
                             item {
                                 BouncyGlowCard(cornerRadius = 20.dp) {
                                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                        Text("Rincian Biaya Transparan", fontWeight = FontWeight.ExtraBold, fontSize = 14.5.sp)
+                                        Text("Rincian Biaya", fontWeight = FontWeight.ExtraBold, fontSize = 14.5.sp)
                                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                             Text("Subtotal Layanan", color = InkSecondary, fontSize = 13.sp)
                                             Text(formatRupiah(subtotal), fontWeight = FontWeight.Bold, fontSize = 13.sp)
@@ -853,6 +905,8 @@ fun CreateOrderScreen(
                                 } else {
                                     val req = CreateOrderRequest(
                                         items = cart.map { CreateOrderItemInput(it.key, it.value.toDouble()) },
+                                        addons = selectedAddons.toList(),
+                                        outletId = selectedOutletId,
                                         pickupType = if (pickupCourier) "pickup_courier" else "dropoff",
                                         deliveryType = if (deliverCourier) "deliver_courier" else "self_pickup",
                                         pickupAddress = address,
@@ -950,7 +1004,9 @@ fun OrderDetailScreen(
     onSwitchChannel: (String, String) -> Unit,
     onDelete: (String) -> Unit,
     onSubmitReview: (String, Int, String) -> Unit,
-    onSubmitComplaint: (String, String, String, String, () -> Unit) -> Unit
+    onSubmitComplaint: (String, String, String, String, () -> Unit) -> Unit,
+    onReorder: (String) -> Unit = {},
+    onConfirmWeight: (String, String) -> Unit = { _, _ -> }
 ) {
     val context = LocalContext.current
     if (order == null) {
@@ -1003,8 +1059,34 @@ fun OrderDetailScreen(
                             )
                         }
                     }
+                    FilledTonalIconButton(onClick = { onReorder(order.id) }) {
+                        Icon(Icons.Default.Replay, "Pesan Lagi", tint = ForestTeal)
+                    }
                     FilledTonalIconButton(onClick = { complaintDialogOpen = true }) {
                         Icon(Icons.Default.VerifiedUser, "Komplain / Garansi", tint = Terracotta)
+                    }
+                }
+            }
+
+            if (order.weightAdjustment?.status == "pending") {
+                item {
+                    BouncyGlowCard(cornerRadius = 20.dp, containerColor = TerracottaTint, borderColor = Terracotta) {
+                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("Konfirmasi Berat Timbangan", fontWeight = FontWeight.ExtraBold, color = Terracotta, fontSize = 15.sp)
+                            Text(
+                                "${order.weightAdjustment.note} Total berubah dari ${formatRupiah(order.weightAdjustment.originalTotal ?: order.totalAmount)} menjadi ${formatRupiah(order.weightAdjustment.revisedTotal ?: order.totalAmount)}.",
+                                fontSize = 13.sp,
+                                color = InkSecondary
+                            )
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Button(onClick = { onConfirmWeight(order.id, "approve") }, shape = RoundedCornerShape(99.dp)) {
+                                    Text("Setujui Total Baru")
+                                }
+                                OutlinedButton(onClick = { onConfirmWeight(order.id, "reject") }, shape = RoundedCornerShape(99.dp)) {
+                                    Text("Cek Ulang")
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -1144,7 +1226,7 @@ fun OrderDetailScreen(
                     Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Text("STRUK DIGITAL LAUNDRYKU", fontSize = 10.5.sp, fontWeight = FontWeight.ExtraBold, color = ForestTeal)
+                                Text("STRUK DIGITAL · ${order.outletName.uppercase()}", fontSize = 10.5.sp, fontWeight = FontWeight.ExtraBold, color = ForestTeal)
                                 Text(order.ticketCode, fontWeight = FontWeight.ExtraBold, fontSize = 18.sp)
                                 Text("${order.customerName} · ${order.customerPhone}", fontSize = 12.5.sp, color = InkSecondary)
                                 pay?.channel?.let {
@@ -1159,6 +1241,14 @@ fun OrderDetailScreen(
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                 Text("${i.serviceName} (${if (i.qty % 1.0 == 0.0) i.qty.toInt() else i.qty} ${i.unit})", fontSize = 13.5.sp)
                                 Text(formatRupiah(i.subtotal), fontWeight = FontWeight.Bold)
+                            }
+                        }
+                        if (order.addons.isNotEmpty()) {
+                            order.addons.forEach { a ->
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                    Text("Tambahan: ${a.name}", fontSize = 12.5.sp, color = InkSecondary)
+                                    Text("+${formatRupiah(a.price)}", fontWeight = FontWeight.SemiBold)
+                                }
                             }
                         }
                         HorizontalDivider()
@@ -1296,7 +1386,7 @@ fun OrderDetailScreen(
             text = {
                 LazyColumn(modifier = Modifier.heightIn(max = 360.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(allChannels) { ch ->
-                        val fee = clientPaymentFee(ch.id, order.totalAmount)
+                        val fee = computeFeeFromChannel(ch, order.totalAmount)
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -1365,7 +1455,7 @@ fun MemberChatScreen(state: UiState, onRefresh: () -> Unit, onSend: (String) -> 
         ) {
             Column {
                 Text("Chat Outlet LaundryKu", fontWeight = FontWeight.ExtraBold, fontSize = 18.sp)
-                Text("Tersinkron langsung ke Panel Staf Web & Android", fontSize = 12.sp, color = InkMuted)
+                Text("Pesan langsung diteruskan ke petugas outlet", fontSize = 12.sp, color = InkMuted)
             }
             IconButton(onClick = onRefresh) { Icon(Icons.Default.Refresh, null, tint = ForestTeal) }
         }
@@ -1544,12 +1634,15 @@ fun MemberAddressesScreen(
 fun MemberComplaintsScreen(
     state: UiState,
     onBack: () -> Unit,
-    onCreateComplaint: (String?, String, String, String, () -> Unit) -> Unit
+    onCreateComplaint: (String?, String, String, String, () -> Unit) -> Unit,
+    onReplyComplaint: (String, String, () -> Unit) -> Unit = { _, _, _ -> }
 ) {
     var open by remember { mutableStateOf(false) }
     var subject by remember { mutableStateOf("") }
     var description by remember { mutableStateOf("") }
     var selectedOrder by remember { mutableStateOf<OrderDto?>(null) }
+    var replyTarget by remember { mutableStateOf<ComplaintDto?>(null) }
+    var replyText by remember { mutableStateOf("") }
 
     AmbientMeshContainer {
         LazyColumn(
@@ -1606,6 +1699,18 @@ fun MemberComplaintsScreen(
                                     Text(c.resolution, fontSize = 13.sp)
                                 }
                             }
+                            if (c.replies.isNotEmpty()) {
+                                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    c.replies.forEach { r ->
+                                        Text("${r.senderName}: ${r.body}", fontSize = 12.sp, color = if (r.senderRole == "member") InkSecondary else ForestTeal)
+                                    }
+                                }
+                            }
+                            if (c.status != "selesai") {
+                                FilledTonalButton(onClick = { replyTarget = c; replyText = "" }, shape = RoundedCornerShape(99.dp)) {
+                                    Text("Balas Outlet", fontSize = 12.sp)
+                                }
+                            }
                         }
                     }
                 }
@@ -1647,6 +1752,18 @@ fun MemberComplaintsScreen(
             dismissButton = { TextButton(onClick = { open = false }) { Text("Batal") } }
         )
     }
+
+    replyTarget?.let { target ->
+        AlertDialog(
+            onDismissRequest = { replyTarget = null },
+            title = { Text("Balas Komplain", fontWeight = FontWeight.ExtraBold) },
+            text = { OutlinedTextField(value = replyText, onValueChange = { replyText = it }, label = { Text("Pesan untuk outlet") }, minLines = 2) },
+            confirmButton = {
+                Button(onClick = { onReplyComplaint(target.id, replyText) { replyTarget = null } }, enabled = replyText.isNotBlank()) { Text("Kirim") }
+            },
+            dismissButton = { TextButton(onClick = { replyTarget = null }) { Text("Batal") } }
+        )
+    }
 }
 
 /* ==========================================================================
@@ -1655,7 +1772,10 @@ fun MemberComplaintsScreen(
 @Composable
 fun ProfileScreen(
     user: UserDto?,
+    hasAppPin: Boolean = false,
     onUpdateProfile: (String, String, String?, String?, () -> Unit) -> Unit,
+    onOpenPoints: () -> Unit = {},
+    onOpenSecurity: () -> Unit = {},
     onOpenAddresses: () -> Unit,
     onOpenComplaints: () -> Unit,
     onLogout: () -> Unit
@@ -1677,7 +1797,7 @@ fun ProfileScreen(
             contentPadding = PaddingValues(20.dp),
             verticalArrangement = Arrangement.spacedBy(18.dp)
         ) {
-            item { Text("Profil", fontSize = 28.sp, fontWeight = FontWeight.ExtraBold) }
+            item { Text("Profil & Keamanan", fontSize = 28.sp, fontWeight = FontWeight.ExtraBold) }
 
             // Obsidian Charcoal Metallic Membership Pass (1:1 parity with Web ProfilePage)
             item {
@@ -1715,11 +1835,34 @@ fun ProfileScreen(
                         icon = Icons.Default.Person,
                         iconBg = ForestTealTint,
                         iconFg = ForestTeal,
-                        title = "Edit Profil & Kata Sandi",
-                        subtitle = "Ubah nama, nomor WhatsApp & keamanan akun",
+                        title = "Edit Data Diri & Nomor HP",
+                        subtitle = "Ubah nama dan kontak aktif Anda",
                         onClick = { editOpen = true }
                     )
+                    HorizontalDivider(color = HairlineBorder)
+                    GroupedRowItem(
+                        icon = Icons.Default.Security,
+                        iconBg = ForestTealTint,
+                        iconFg = ForestTeal,
+                        title = "Pusat Keamanan & Preferensi",
+                        subtitle = buildString {
+                            append(if (user?.twoFactor?.enabled == true) "2FA Aktif" else "2FA Belum Aktif")
+                            append(" · ")
+                            append(if (hasAppPin) "PIN Aktif" else "PIN Off")
+                            append(" · Sesi & Email")
+                        },
+                        onClick = onOpenSecurity
+                    )
                     if (user?.role == "member") {
+                        HorizontalDivider(color = HairlineBorder)
+                        GroupedRowItem(
+                            icon = Icons.Default.CardGiftcard,
+                            iconBg = StatusWarnBg,
+                            iconFg = StatusWarn,
+                            title = "Poin & Tukar Hadiah ($points Poin)",
+                            subtitle = "Tukar poin menjadi voucher potongan cucian",
+                            onClick = onOpenPoints
+                        )
                         HorizontalDivider(color = HairlineBorder)
                         GroupedRowItem(
                             icon = Icons.Default.LocationOn,
@@ -1735,7 +1878,7 @@ fun ProfileScreen(
                             iconBg = StatusWarnBg,
                             iconFg = StatusWarn,
                             title = "Komplain & Garansi",
-                            subtitle = "Klaim garansi cuci ulang & pantau tindak lanjut",
+                            subtitle = "Klaim garansi cuci ulang & diskusi langsung",
                             onClick = onOpenComplaints
                         )
                     }

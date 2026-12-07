@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Search, Sparkles } from 'lucide-react';
-import { PageTransition, SegmentedControl, SpringButton, EmptyState } from '../../components/MotionPrimitives.jsx';
+import { Search, Sparkles, Calculator, Plus, Minus } from 'lucide-react';
+import { PageTransition, SegmentedControl, SpringButton, EmptyState, AnimatedCard } from '../../components/MotionPrimitives.jsx';
 import { api } from '../../lib/api.js';
 import { CATEGORY_LABELS, formatRupiah } from '../../lib/format.js';
 import { useAuth } from '../../context/AuthContext.jsx';
@@ -9,9 +9,18 @@ import { useAuth } from '../../context/AuthContext.jsx';
 export function ServicesPage() {
   const { isAuthenticated } = useAuth();
   const [services, setServices] = useState([]);
+  const [addons, setAddons] = useState([]);
   const [category, setCategory] = useState('all');
   const [query, setQuery] = useState('');
   const [loading, setLoading] = useState(true);
+
+  // Public price & shipping estimator
+  const [calcSvcId, setCalcSvcId] = useState('');
+  const [calcQty, setCalcQty] = useState(3);
+  const [calcAddons, setCalcAddons] = useState([]);
+  const [calcPickup, setCalcPickup] = useState('pickup_courier');
+  const [calcDelivery, setCalcDelivery] = useState('deliver_courier');
+  const [estimate, setEstimate] = useState(null);
 
   useEffect(() => {
     setLoading(true);
@@ -20,10 +29,35 @@ export function ServicesPage() {
     if (query.trim()) params.set('q', query.trim());
     api
       .get(`/api/services?${params.toString()}`)
-      .then((res) => setServices(res.data || []))
+      .then((res) => {
+        const list = res.data || [];
+        setServices(list);
+        if (list[0]) setCalcSvcId((prev) => prev || list[0]._id);
+      })
       .catch(() => {})
       .finally(() => setLoading(false));
   }, [category, query]);
+
+  useEffect(() => {
+    api.get('/api/orders/addons').then((r) => setAddons(r.data || [])).catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    if (!calcSvcId) return;
+    api
+      .post('/api/orders/estimate', {
+        items: [{ serviceId: calcSvcId, qty: calcQty }],
+        addons: calcAddons,
+        pickupType: calcPickup,
+        deliveryType: calcDelivery,
+      })
+      .then((r) => setEstimate(r.data))
+      .catch(() => {});
+  }, [calcSvcId, calcQty, calcAddons, calcPickup, calcDelivery]);
+
+  const toggleCalcAddon = (code) => {
+    setCalcAddons((prev) => (prev.includes(code) ? prev.filter((c) => c !== code) : [...prev, code]));
+  };
 
   const catOptions = Object.entries(CATEGORY_LABELS).map(([value, label]) => ({ value, label }));
 
@@ -31,14 +65,100 @@ export function ServicesPage() {
     <PageTransition>
       <div className="container" style={{ paddingTop: 24, paddingBottom: 40 }}>
         <div style={{ marginBottom: 20 }}>
-          <span className="badge badge-teal" style={{ marginBottom: 8 }}>Katalog Resmi · Sinkron Android</span>
+          <span className="badge badge-teal" style={{ marginBottom: 8 }}>Daftar Harga Resmi</span>
           <h1 style={{ margin: 0, fontSize: 'clamp(26px, 3.6vw, 38px)', fontWeight: 800 }}>
             Layanan & Tarif
           </h1>
           <p style={{ margin: '6px 0 0', color: 'var(--ink-secondary)', fontSize: 14.5 }}>
-            Ongkir flat Rp5.000 per perjalanan, otomatis GRATIS untuk pesanan mulai Rp50.000.
+            Ongkir flat Rp 5.000 per perjalanan, otomatis gratis untuk pesanan mulai Rp 50.000.
           </p>
         </div>
+
+        {/* Public Quick Price & Shipping Estimator */}
+        {services.length > 0 && (
+          <AnimatedCard className="surface-card" style={{ padding: 20, marginBottom: 26 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12 }}>
+              <Calculator size={18} color="var(--brand-primary)" />
+              <strong style={{ fontSize: 16 }}>Kalkulator Estimasi Biaya & Ongkir</strong>
+            </div>
+            <div className="grid-2" style={{ gap: 16, alignItems: 'start' }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                <div className="field-group">
+                  <label className="field-label">Pilih Paket Layanan</label>
+                  <select className="field-select" value={calcSvcId} onChange={(e) => setCalcSvcId(e.target.value)}>
+                    {services.map((s) => (
+                      <option key={s._id} value={s._id}>
+                        {s.name} — {formatRupiah(s.price)}/{s.unit}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>
+                  <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--ink-secondary)' }}>Perkiraan Berat / Jumlah:</span>
+                  <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+                    <button type="button" className="btn btn-secondary btn-sm" onClick={() => setCalcQty((q) => Math.max(0.5, Number((q - 0.5).toFixed(1))))}>
+                      <Minus size={14} />
+                    </button>
+                    <strong className="tabular" style={{ minWidth: 52, textAlign: 'center' }}>{calcQty}</strong>
+                    <button type="button" className="btn btn-secondary btn-sm" onClick={() => setCalcQty((q) => Number((q + 0.5).toFixed(1)))}>
+                      <Plus size={14} />
+                    </button>
+                  </div>
+                </div>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                  <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 13, cursor: 'pointer' }}>
+                    <input type="checkbox" checked={calcPickup === 'pickup_courier'} onChange={(e) => setCalcPickup(e.target.checked ? 'pickup_courier' : 'dropoff')} />
+                    Jemput Kurir
+                  </label>
+                  <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 13, cursor: 'pointer' }}>
+                    <input type="checkbox" checked={calcDelivery === 'deliver_courier'} onChange={(e) => setCalcDelivery(e.target.checked ? 'deliver_courier' : 'self_pickup')} />
+                    Antar Kurir
+                  </label>
+                </div>
+                {addons.length > 0 && (
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                    {addons.map((a) => {
+                      const active = calcAddons.includes(a.code);
+                      return (
+                        <button
+                          key={a.code}
+                          type="button"
+                          onClick={() => toggleCalcAddon(a.code)}
+                          className={`btn btn-sm ${active ? 'btn-primary' : 'btn-soft'}`}
+                          style={{ fontSize: 12 }}
+                        >
+                          {a.name} (+{formatRupiah(a.price)})
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+
+              <div className="surface-card-sm" style={{ padding: 16, background: 'var(--bg-subtle)', display: 'flex', flexDirection: 'column', gap: 8 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13.5 }}>
+                  <span style={{ color: 'var(--ink-secondary)' }}>Subtotal Layanan & Tambahan</span>
+                  <strong className="tabular">{formatRupiah(estimate?.subtotal || 0)}</strong>
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13.5 }}>
+                  <span style={{ color: 'var(--ink-secondary)' }}>Ongkos Jemput-Antar</span>
+                  <strong className="tabular" style={{ color: (estimate?.deliveryFee || 0) === 0 ? 'var(--brand-primary)' : undefined }}>
+                    {(estimate?.deliveryFee || 0) === 0 ? 'GRATIS' : formatRupiah(estimate.deliveryFee)}
+                  </strong>
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingTop: 10, borderTop: '1px solid var(--border-hairline)' }}>
+                  <strong style={{ fontSize: 15 }}>Perkiraan Total</strong>
+                  <strong className="tabular font-display" style={{ fontSize: 22, color: 'var(--brand-primary)' }}>
+                    {formatRupiah(estimate?.totalAmount || 0)}
+                  </strong>
+                </div>
+                <Link to={isAuthenticated ? `/member/pesan?serviceId=${calcSvcId}` : '/daftar'} style={{ marginTop: 4 }}>
+                  <SpringButton className="btn btn-primary btn-block btn-sm">Lanjut Pesan Paket Ini</SpringButton>
+                </Link>
+              </div>
+            </div>
+          </AnimatedCard>
+        )}
 
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'center', justifyContent: 'space-between', marginBottom: 22 }}>
           <SegmentedControl options={catOptions} value={category} onChange={setCategory} layoutId="public-svc-cat" />

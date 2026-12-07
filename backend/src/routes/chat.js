@@ -12,7 +12,7 @@ chatRouter.use(requireAuth, requireRole('member', 'staf', 'admin'));
 
 chatRouter.get('/threads', async (req, res, next) => {
   try {
-    const isOutlet = req.user.role === 'staf' || req.user.role === 'admin';
+    const isOutlet = ['staf', 'admin', 'superadmin'].includes(req.user.role);
     const match = isOutlet ? {} : { memberId: req.user._id };
     const messages = await ChatMessage.find(match).sort({ createdAt: -1 }).lean();
 
@@ -50,7 +50,7 @@ chatRouter.get('/threads', async (req, res, next) => {
 
 chatRouter.get('/messages', async (req, res, next) => {
   try {
-    const isOutlet = req.user.role === 'staf' || req.user.role === 'admin';
+    const isOutlet = ['staf', 'admin', 'superadmin'].includes(req.user.role);
     let threadKey = String(req.query.threadKey || '').trim();
     if (!threadKey && !isOutlet) {
       threadKey = `member:${req.user._id}`;
@@ -93,7 +93,7 @@ chatRouter.post('/messages', async (req, res, next) => {
       return res.status(400).json({ sukses: false, pesan: 'Isi pesan tidak boleh kosong.' });
     }
 
-    const isOutlet = req.user.role === 'staf' || req.user.role === 'admin';
+    const isOutlet = ['staf', 'admin', 'superadmin'].includes(req.user.role);
     const orderId =
       req.body?.orderId && mongoose.isValidObjectId(req.body.orderId) ? req.body.orderId : null;
 

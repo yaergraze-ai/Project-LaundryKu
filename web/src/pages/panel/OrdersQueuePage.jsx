@@ -1,6 +1,7 @@
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useEffect, useState, useCallback, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Plus, Search, CheckCircle2, Banknote, Trash2, Scale, ArrowRight } from 'lucide-react';
+import { QRCodeSVG } from 'qrcode.react';
+import { Plus, Search, CheckCircle2, Banknote, Trash2, Scale, ArrowRight, QrCode, Tag, Printer } from 'lucide-react';
 import {
   PageTransition,
   AnimatedCard,
@@ -46,6 +47,12 @@ export function OrdersQueuePage() {
   const [weightMap, setWeightMap] = useState({});
 
   const [walkinOpen, setWalkinOpen] = useState(searchParams.get('walkin') === '1');
+  const [qrOpen, setQrOpen] = useState(false);
+  const [qrInput, setQrInput] = useState('');
+  const [labelOrder, setLabelOrder] = useState(null);
+  const videoRef = useRef(null);
+  const streamRef = useRef(null);
+  const [cameraActive, setCameraActive] = useState(false);
   const [walkinForm, setWalkinForm] = useState({
     customerName: '',
     customerPhone: '',
@@ -136,12 +143,70 @@ export function OrdersQueuePage() {
         deliveryType: 'self_pickup',
         notes: walkinForm.notes,
       });
-      showToast(`Pesanan Walk-in ${res.data.ticketCode} berhasil dicatat!`);
+      showToast(`Pesanan kasir ${res.data.ticketCode} berhasil dicatat.`);
       setWalkinOpen(false);
       setWalkinForm((f) => ({ ...f, customerName: '', customerPhone: '', qty: 2, notes: '' }));
       loadOrders();
     } catch (err) {
       showToast(err.message, 'error');
+    }
+  };
+
+  const stopCamera = useCallback(() => {
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach((t) => t.stop());
+      streamRef.current = null;
+    }
+    setCameraActive(false);
+  }, []);
+
+  useEffect(() => {
+    if (!qrOpen) stopCamera();
+    return () => stopCamera();
+  }, [qrOpen, stopCamera]);
+
+  const applyScannedCode = (raw) => {
+    const clean = String(raw || '').replace(/^LAUNDRYKU:/i, '').trim().toUpperCase();
+    if (!clean) return;
+    setQuery(clean);
+    setViewMode('list');
+    setTab('all');
+    setQrOpen(false);
+    setQrInput('');
+    showToast(`Menampilkan pesanan ${clean}`);
+  };
+
+  const startCameraScan = async () => {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+      streamRef.current = stream;
+      setCameraActive(true);
+      setTimeout(() => {
+        if (videoRef.current) {
+          videoRef.current.srcObject = stream;
+          videoRef.current.play().catch(() => {});
+        }
+      }, 100);
+      if ('BarcodeDetector' in window) {
+        const detector = new window.BarcodeDetector({ formats: ['qr_code'] });
+        const tick = async () => {
+          if (!streamRef.current || !videoRef.current) return;
+          try {
+            const codes = await detector.detect(videoRef.current);
+            if (codes[0]?.rawValue) {
+              stopCamera();
+              applyScannedCode(codes[0].rawValue);
+              return;
+            }
+          } catch {
+            // continue scanning
+          }
+          requestAnimationFrame(tick);
+        };
+        requestAnimationFrame(tick);
+      }
+    } catch {
+      showToast('Kamera tidak tersedia. Ketik atau tempel kode tiket secara manual.', 'info');
     }
   };
 
@@ -163,9 +228,9 @@ export function OrdersQueuePage() {
       <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
         <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
           <div>
-            <h1 style={{ margin: 0, fontSize: 'clamp(22px, 2.8vw, 28px)', fontWeight: 800 }}>Antrean & Papan Kanban</h1>
+            <h1 style={{ margin: 0, fontSize: 'clamp(22px, 2.8vw, 28px)', fontWeight: 800 }}>Antrean Cucian</h1>
             <p style={{ margin: '3px 0 0', fontSize: 13, color: 'var(--ink-muted)' }}>
-              Kelola cucian dalam tampilan Daftar atau Papan Kanban visual, catat timbang aktual & konfirmasi COD.
+              Kelola tahapan cucian, catat berat timbang aktual, cetak label kantong, dan konfirmasi tunai.
             </p>
           </div>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>
@@ -175,11 +240,14 @@ export function OrdersQueuePage() {
               onChange={setViewMode}
               options={[
                 { value: 'list', label: 'Daftar' },
-                { value: 'kanban', label: 'Papan Kanban' },
+                { value: 'kanban', label: 'Papan Proses' },
               ]}
             />
+            <SpringButton className="btn btn-secondary btn-sm" onClick={() => setQrOpen(true)}>
+              <QrCode size={15} /> Pindai QR
+            </SpringButton>
             <SpringButton className="btn btn-primary btn-sm" onClick={() => setWalkinOpen(true)}>
-              <Plus size={15} /> Walk-in (POS)
+              <Plus size={15} /> Terima di Outlet
             </SpringButton>
           </div>
         </div>
@@ -301,7 +369,7 @@ export function OrdersQueuePage() {
                         <span style={{ fontSize: 12.5, fontWeight: 800, color: 'var(--ink-muted)' }}>{o.ticketCode}</span>
                         <OrderStatusBadge status={o.status} />
                         <PaymentStatusBadge status={o.paymentStatus} />
-                        {o.isWalkIn && <span className="badge badge-neutral">Walk-in</span>}
+                        {o.isWalkIn && <span className="badge badge-neutral">Kasir Outlet</span>}
                       </div>
                       <div style={{ fontSize: 16, fontWeight: 800, marginTop: 6 }}>
                         {o.customerName} <span style={{ fontWeight: 500, fontSize: 13, color: 'var(--ink-muted)' }}>· {o.customerPhone}</span>
@@ -353,7 +421,17 @@ export function OrdersQueuePage() {
                           </SpringButton>
                         )}
 
-                        {user?.role === 'admin' && (
+                        <button
+                          type="button"
+                          className="btn btn-secondary btn-sm"
+                          style={{ padding: '7px 10px' }}
+                          onClick={() => setLabelOrder(o)}
+                          title="Cetak Label Kantong"
+                        >
+                          <Tag size={14} /> Label
+                        </button>
+
+                        {(user?.role === 'admin' || user?.role === 'superadmin') && (
                           <button
                             type="button"
                             className="btn btn-danger btn-sm"
@@ -377,8 +455,8 @@ export function OrdersQueuePage() {
         <BottomSheetModal
           open={walkinOpen}
           onClose={() => setWalkinOpen(false)}
-          title="Terima Pesanan Walk-in (POS Kasir)"
-          subtitle="Pelanggan datang langsung tanpa perlu akun member."
+          title="Terima Cucian Langsung di Outlet"
+          subtitle="Untuk pelanggan yang datang langsung ke konter."
         >
           <form onSubmit={submitWalkin} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
             <div className="field-group">
@@ -410,9 +488,67 @@ export function OrdersQueuePage() {
               <input className="field-input" value={walkinForm.notes} onChange={(e) => setWalkinForm({ ...walkinForm, notes: e.target.value })} />
             </div>
             <SpringButton type="submit" className="btn btn-primary btn-block" style={{ marginTop: 6 }}>
-              Simpan Pesanan Walk-in
+              Simpan Pesanan Kasir
             </SpringButton>
           </form>
+        </BottomSheetModal>
+
+        {/* QR Ticket Scanner Modal */}
+        <BottomSheetModal open={qrOpen} onClose={() => setQrOpen(false)} title="Pindai QR Tiket Cucian" subtitle="Arahkan kamera ke QR struk atau ketik nomor resi untuk membuka pesanan.">
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+            {cameraActive ? (
+              <div style={{ borderRadius: 16, overflow: 'hidden', background: '#111', aspectRatio: '4 / 3' }}>
+                <video ref={videoRef} playsInline muted style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+              </div>
+            ) : (
+              <SpringButton className="btn btn-soft btn-block" onClick={startCameraScan}>
+                <QrCode size={16} /> Aktifkan Kamera Pemindai QR
+              </SpringButton>
+            )}
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                applyScannedCode(qrInput);
+              }}
+              style={{ display: 'flex', gap: 8 }}
+            >
+              <input
+                className="field-input"
+                placeholder="Tempel hasil QR atau kode LDR-..."
+                value={qrInput}
+                onChange={(e) => setQrInput(e.target.value)}
+                required
+              />
+              <SpringButton type="submit" className="btn btn-primary btn-sm">Cari</SpringButton>
+            </form>
+          </div>
+        </BottomSheetModal>
+
+        {/* Printable Laundry Bag Label Modal */}
+        <BottomSheetModal open={Boolean(labelOrder)} onClose={() => setLabelOrder(null)} title="Label Kantong Cucian">
+          {labelOrder && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+              <div className="receipt-printable" style={{ padding: 18, borderRadius: 16, border: '2px dashed var(--ink-primary)', background: '#fff', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 16 }}>
+                <div>
+                  <div style={{ fontSize: 11, fontWeight: 800, color: 'var(--brand-primary)', textTransform: 'uppercase' }}>
+                    LABEL KANTONG · {labelOrder.outletName || 'LaundryKu Kesambi'}
+                  </div>
+                  <div style={{ fontSize: 22, fontWeight: 800, marginTop: 2 }}>{labelOrder.ticketCode}</div>
+                  <div style={{ fontSize: 14.5, fontWeight: 700, marginTop: 4 }}>{labelOrder.customerName}</div>
+                  <div style={{ fontSize: 12.5, color: 'var(--ink-secondary)' }}>{labelOrder.customerPhone}</div>
+                  <div style={{ fontSize: 12.5, marginTop: 6 }}>
+                    {labelOrder.items.map((i) => `${i.serviceName} (${i.qty} ${i.unit})`).join(', ')}
+                  </div>
+                  {labelOrder.actualWeightKg && <div style={{ fontSize: 12, fontWeight: 700, marginTop: 4 }}>Berat Aktual: {labelOrder.actualWeightKg} kg</div>}
+                  {labelOrder.notes && <div style={{ fontSize: 12, color: 'var(--ink-muted)', marginTop: 2 }}>Catatan: {labelOrder.notes}</div>}
+                </div>
+                <QRCodeSVG value={`LAUNDRYKU:${labelOrder.ticketCode}`} size={92} />
+              </div>
+              <SpringButton className="btn btn-primary btn-block no-print" onClick={() => window.print()}>
+                <Printer size={15} /> Cetak Label Kantong
+              </SpringButton>
+            </div>
+          )}
         </BottomSheetModal>
       </div>
     </PageTransition>

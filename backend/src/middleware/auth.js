@@ -14,10 +14,32 @@ export function signToken(user) {
     {
       sub: String(user._id),
       role: user.role,
+      tv: user.tokenVersion || 0,
     },
     getJwtSecret(),
     { expiresIn: '7d' }
   );
+}
+
+export function signChallengeToken(user, method) {
+  return jwt.sign(
+    {
+      sub: String(user._id),
+      type: '2fa_challenge',
+      method,
+      tv: user.tokenVersion || 0,
+    },
+    getJwtSecret(),
+    { expiresIn: '10m' }
+  );
+}
+
+export function verifyChallengeToken(token) {
+  const payload = jwt.verify(token, getJwtSecret());
+  if (payload.type !== '2fa_challenge') {
+    throw new Error('Token verifikasi tidak valid.');
+  }
+  return payload;
 }
 
 export async function requireAuth(req, res, next) {
@@ -32,8 +54,14 @@ export async function requireAuth(req, res, next) {
 
     const token = authHeader.slice(7).trim();
     const payload = jwt.verify(token, getJwtSecret());
-    const user = await User.findById(payload.sub);
+    if (payload.type === '2fa_challenge') {
+      return res.status(401).json({
+        sukses: false,
+        pesan: 'Selesaikan verifikasi 2 langkah terlebih dahulu.',
+      });
+    }
 
+    const user = await User.findById(payload.sub);
     if (!user) {
       return res.status(401).json({
         sukses: false,
@@ -41,16 +69,23 @@ export async function requireAuth(req, res, next) {
       });
     }
 
+    if ((payload.tv ?? 0) !== (user.tokenVersion || 0)) {
+      return res.status(401).json({
+        sukses: false,
+        pesan: 'Sesi Anda telah berakhir karena keluar dari semua perangkat atau ganti sandi. Silakan masuk kembali.',
+      });
+    }
+
     if (!user.isActive) {
       return res.status(403).json({
         sukses: false,
-        pesan: 'Akun Anda sedang dinonaktifkan oleh administrator.',
+        pesan: 'Akun Anda sedang dinonaktifkan.',
       });
     }
 
     req.user = user;
     next();
-  } catch (err) {
+  } catch {
     return res.status(401).json({
       sukses: false,
       pesan: 'Token sesi tidak valid atau telah kedaluwarsa. Silakan masuk kembali.',
@@ -64,9 +99,11 @@ export async function optionalAuth(req, _res, next) {
     if (authHeader.startsWith('Bearer ')) {
       const token = authHeader.slice(7).trim();
       const payload = jwt.verify(token, getJwtSecret());
-      const user = await User.findById(payload.sub);
-      if (user && user.isActive) {
-        req.user = user;
+      if (payload.type !== '2fa_challenge') {
+        const user = await User.findById(payload.sub);
+        if (user && user.isActive && (payload.tv ?? 0) === (user.tokenVersion || 0)) {
+          req.user = user;
+        }
       }
     }
   } catch {
@@ -83,7 +120,8 @@ export function requireRole(...roles) {
         pesan: 'Sesi autentikasi diperlukan.',
       });
     }
-    if (!roles.includes(req.user.role)) {
+    const allowed = roles.includes('admin') ? [...roles, 'superadmin'] : roles;
+    if (!allowed.includes(req.user.role)) {
       return res.status(403).json({
         sukses: false,
         pesan: 'Akses ditolak. Peran Anda tidak memiliki izin untuk tindakan ini.',

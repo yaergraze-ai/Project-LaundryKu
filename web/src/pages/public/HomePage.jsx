@@ -93,7 +93,7 @@ export function HomePage() {
                   lineHeight: 1.62,
                 }}
               >
-                Pesan antar-jemput dalam hitungan detik, pantau progres langsung dari Web & HP Android, lalu bayar instan lewat 14 kanal Midtrans & COD.
+                Pesan antar-jemput dalam hitungan detik, pantau status cucian kapan saja, lalu bayar praktis lewat QRIS, transfer bank, atau tunai di tempat.
               </p>
 
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
@@ -233,7 +233,7 @@ export function HomePage() {
         <div className="container">
           <SwipeCarousel
             subtitle="LAYANAN UNGGULAN · GESER KARTU"
-            title="Tarif transparan, sinkron Web & Android"
+            title="Pilihan Paket & Daftar Harga"
             itemMinWidth={292}
             action={
               <Link to="/layanan">
@@ -283,10 +283,10 @@ export function HomePage() {
         <div className="container">
           <AnimatedCard className="steps-strip card-glow">
             {[
-              [ShoppingBag, 'Pesan dari Web / HP', 'Pilih paket, peta jemput & slot kurir'],
-              [Truck, 'Kurir Menjemput', 'Notifikasi & lacak progres langsung'],
+              [ShoppingBag, 'Pesan Cepat', 'Pilih paket, titik jemput & jadwal kurir'],
+              [Truck, 'Kurir Menjemput', 'Notifikasi & pantau progres cucian'],
               [Sparkles, 'Cuci & Setrika Uap', 'Standar higienis 1 mesin 1 pelanggan'],
-              [CreditCard, 'Bayar & Garansi', '14 kanal Midtrans, COD & garansi rapi'],
+              [CreditCard, 'Bayar & Garansi', 'QRIS, transfer bank, COD & garansi rapi'],
             ].map(([Icon, title, sub]) => (
               <div key={title} style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
                 <div
@@ -320,7 +320,7 @@ export function HomePage() {
         <div className="container">
           <AnimatedCard className="surface-card-sm card-glow" style={{ padding: '22px 24px', textAlign: 'center' }}>
             <div style={{ fontSize: 11.5, fontWeight: 800, color: 'var(--brand-primary)', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 4 }}>
-              PEMBAYARAN RESMI TERVERIFIKASI MIDTRANS CORE API
+              METODE PEMBAYARAN AMAN & LENGKAP
             </div>
             <div style={{ fontSize: 13, color: 'var(--ink-muted)', marginBottom: 16 }}>
               Didukung QRIS, E-Wallet, Virtual Account Bank Nasional, Gerai Retail, PayLater & COD Tunai

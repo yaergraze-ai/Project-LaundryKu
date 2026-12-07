@@ -20,7 +20,7 @@ const FAQ_ITEMS = [
   },
   {
     q: 'Bagaimana jika tidak punya akun?',
-    a: 'Anda tetap bisa datang langsung (Walk-in) ke Outlet Kesambi — kasir kami akan mencatat pesanan tanpa perlu registrasi akun terlebih dahulu.',
+    a: 'Anda tetap bisa datang langsung ke Outlet Kesambi — kasir kami akan mencatat pesanan tanpa perlu mendaftar akun terlebih dahulu.',
   },
   {
     q: 'Berapa ongkir antar-jemput kurir?',

@@ -14,6 +14,7 @@ import {
   Boxes,
   Wallet,
   ShieldAlert,
+  Store,
   Menu,
   X,
   LogOut,
@@ -28,21 +29,22 @@ export function PanelLayout() {
   const [drawerOpen, setDrawerOpen] = useState(false);
 
   const role = user?.role || 'staf';
+  const isAdmin = role === 'admin' || role === 'superadmin';
 
   const groups = [
     {
       label: 'OPERASIONAL',
       items: [
-        ...(role === 'admin' || role === 'staf'
+        ...(isAdmin || role === 'staf'
           ? [
               { to: '/panel', label: 'Dashboard', icon: LayoutGrid, end: true },
-              { to: '/panel/pesanan', label: 'Antrean Pesanan', icon: ClipboardList },
+              { to: '/panel/pesanan', label: 'Antrean Cucian', icon: ClipboardList },
             ]
           : []),
-        ...(role === 'kurir' || role === 'admin'
+        ...(role === 'kurir' || isAdmin
           ? [{ to: '/panel/kurir', label: 'Tugas Kurir', icon: Truck }]
           : []),
-        ...(role === 'admin' || role === 'staf'
+        ...(isAdmin || role === 'staf'
           ? [
               { to: '/panel/chat', label: 'Chat Pelanggan', icon: MessageCircle },
               { to: '/panel/komplain', label: 'Komplain & Garansi', icon: ShieldAlert },
@@ -50,7 +52,7 @@ export function PanelLayout() {
           : []),
       ],
     },
-    ...(role === 'admin' || role === 'staf'
+    ...(isAdmin || role === 'staf'
       ? [
           {
             label: 'KATALOG, STOK & KEUANGAN',
@@ -58,19 +60,24 @@ export function PanelLayout() {
               { to: '/panel/layanan', label: 'Layanan & Harga', icon: Sparkles },
               { to: '/panel/stok', label: 'Stok Bahan Baku', icon: Boxes },
               { to: '/panel/keuangan', label: 'Keuangan & Laba', icon: Wallet },
-              ...(role === 'admin' ? [{ to: '/panel/voucher', label: 'Voucher Promo', icon: Ticket }] : []),
+              ...(isAdmin ? [{ to: '/panel/voucher', label: 'Voucher Promo', icon: Ticket }] : []),
             ],
           },
         ]
       : []),
-    ...(role === 'admin' || role === 'staf'
+    ...(isAdmin || role === 'staf'
       ? [
           {
             label: 'MANAJEMEN',
             items: [
-              ...(role === 'admin' ? [{ to: '/panel/pengguna', label: 'Akun & Peran', icon: Users }] : []),
+              ...(isAdmin
+                ? [
+                    { to: '/panel/cabang', label: 'Cabang Outlet', icon: Store },
+                    { to: '/panel/pengguna', label: 'Akun & Peran', icon: Users },
+                  ]
+                : []),
               { to: '/panel/ulasan', label: 'Ulasan & Balasan', icon: Star },
-              { to: '/panel/aktivitas', label: 'Log Aktivitas', icon: Shield },
+              { to: '/panel/aktivitas', label: 'Riwayat Aktivitas', icon: Shield },
             ],
           },
         ]
@@ -78,6 +85,7 @@ export function PanelLayout() {
   ].filter((g) => g.items.length > 0);
 
   const roleLabel = {
+    superadmin: 'Superadmin',
     admin: 'Admin Outlet',
     staf: 'Staf Outlet',
     kurir: 'Kurir Antar-Jemput',
@@ -262,7 +270,7 @@ export function PanelLayout() {
           </div>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
-            <span className="badge badge-teal">Live · Atlas</span>
+            <span className="badge badge-teal">Outlet Cirebon</span>
           </div>
         </header>
 

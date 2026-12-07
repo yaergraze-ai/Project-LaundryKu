@@ -60,19 +60,32 @@ export const CATEGORY_LABELS = {
   sepatu_tas: 'Sepatu & Tas',
 };
 
-export function calculateClientPaymentFee(channelId, baseAmount) {
+// Computes preview fee directly from /api/payments/channels server schedule
+export function computeFeeFromChannel(channelObj, baseAmount) {
   const base = Math.max(0, Number(baseAmount || 0));
-  if (!channelId || channelId === 'cod' || channelId === 'cash') return 0;
-  if (channelId === 'qris') return Math.max(500, Math.round(base * 0.007));
-  if (channelId === 'gopay' || channelId === 'shopeepay') return 1500;
-  if (channelId.startsWith('va_')) return 4000;
-  if (channelId === 'alfamart' || channelId === 'indomaret') return 2500;
-  if (channelId === 'akulaku' || channelId === 'kredivo') return 2000;
-  return 0;
+  if (!channelObj || channelObj.id === 'cod' || channelObj.id === 'cash') return 0;
+  if (channelObj.feeType === 'percent_min') {
+    const rate = Number(channelObj.feeRate || 0);
+    const min = Number(channelObj.feeMin || 0);
+    return Math.max(min, Math.round(base * rate));
+  }
+  return Math.max(0, Number(channelObj.feeFlat || 0));
+}
+
+export function checkPasswordStrength(password = '') {
+  const pw = String(password || '');
+  const rules = {
+    length: pw.length >= 8,
+    upper: /[A-Z]/.test(pw),
+    lower: /[a-z]/.test(pw),
+    digit: /\d/.test(pw),
+  };
+  const score = Object.values(rules).filter(Boolean).length;
+  return { rules, score, valid: score === 4 };
 }
 
 export function roleHomePath(role) {
-  if (role === 'admin' || role === 'staf') return '/panel';
+  if (role === 'superadmin' || role === 'admin' || role === 'staf') return '/panel';
   if (role === 'kurir') return '/panel/kurir';
   return '/member';
 }

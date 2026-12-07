@@ -173,7 +173,7 @@ export function PublicLayout() {
             <div>
               <BrandMark size={34} light />
               <p style={{ margin: '14px 0 0', fontSize: 13.5, color: '#9BA6AC', maxWidth: 320, lineHeight: 1.65 }}>
-                Layanan binatu & perawatan pakaian modern Cirebon. 1 mesin 1 pelanggan, kurir jemput-antar tepat waktu, terhubung Web & Android.
+                Layanan binatu & perawatan pakaian Cirebon. 1 mesin 1 pelanggan, kurir jemput-antar tepat waktu, dan garansi rapi.
               </p>
             </div>
             <div>
@@ -211,8 +211,8 @@ export function PublicLayout() {
               color: '#737F86',
             }}
           >
-            <span>© 2026 LaundryKu Multi-Platform · S1 Teknik Informatika UMC (Kelompok 2)</span>
-            <span>Express API · MongoDB Atlas · React · Android Kotlin Compose</span>
+            <span>© 2026 LaundryKu Cirebon · Layanan Antar-Jemput Pakaian</span>
+            <span>Jl. Kesambi No. 18, Cirebon · Buka Setiap Hari 07.00 – 21.00 WIB</span>
           </div>
         </div>
       </footer>

@@ -100,13 +100,3 @@ fun paymentStatusLabel(status: String): String = when (status) {
     "gagal" -> "Gagal"
     else -> status
 }
-
-fun clientPaymentFee(channel: String, base: Int): Int = when {
-    channel == "cod" || channel == "cash" -> 0
-    channel == "qris" -> maxOf(500, Math.round(base * 0.007).toInt())
-    channel == "gopay" || channel == "shopeepay" -> 1500
-    channel.startsWith("va_") -> 4000
-    channel == "alfamart" || channel == "indomaret" -> 2500
-    channel == "akulaku" || channel == "kredivo" -> 2000
-    else -> 0
-}

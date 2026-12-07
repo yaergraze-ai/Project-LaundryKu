@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useCallback } from 'react';
-import { Truck, MapPin, Phone, Banknote, CheckCircle2 } from 'lucide-react';
+import { Truck, MapPin, Phone, Banknote, CheckCircle2, RotateCcw, Power, Wallet } from 'lucide-react';
 import {
   PageTransition,
   SegmentedControl,
@@ -7,21 +7,30 @@ import {
   OrderStatusBadge,
   PaymentStatusBadge,
   EmptyState,
+  AnimatedCard,
 } from '../../components/MotionPrimitives.jsx';
 import { api } from '../../lib/api.js';
+import { useAuth } from '../../context/AuthContext.jsx';
 import { useToast } from '../../context/ToastContext.jsx';
 import { formatRupiah } from '../../lib/format.js';
 
 export function CourierTasksPage() {
+  const { user, refreshUser } = useAuth();
   const { showToast } = useToast();
   const [tasks, setTasks] = useState([]);
+  const [codSummary, setCodSummary] = useState(null);
   const [filter, setFilter] = useState('all');
   const [loading, setLoading] = useState(true);
+  const [togglingOnline, setTogglingOnline] = useState(false);
 
   const loadTasks = useCallback(async () => {
     try {
-      const res = await api.get('/api/orders');
-      setTasks(res.data || []);
+      const [ordRes, codRes] = await Promise.all([
+        api.get('/api/orders'),
+        api.get('/api/orders/courier/cod-summary').catch(() => ({ data: null })),
+      ]);
+      setTasks(ordRes.data || []);
+      setCodSummary(codRes.data || null);
     } catch (err) {
       showToast(err.message, 'error');
     } finally {
@@ -33,9 +42,35 @@ export function CourierTasksPage() {
     loadTasks();
   }, [loadTasks]);
 
+  const toggleAvailability = async () => {
+    setTogglingOnline(true);
+    try {
+      const next = !(user?.courierAvailable !== false);
+      await api.put('/api/auth/profile', { courierAvailable: next });
+      await refreshUser();
+      showToast(next ? 'Status kurir aktif menerima tugas.' : 'Status kurir sedang istirahat (offline).');
+    } catch (err) {
+      showToast(err.message, 'error');
+    } finally {
+      setTogglingOnline(false);
+    }
+  };
+
   const updateStatus = async (id, status) => {
     try {
       const res = await api.put(`/api/orders/${id}/status`, { status });
+      showToast(res.pesan);
+      loadTasks();
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+  };
+
+  const releaseTask = async (order) => {
+    const reason = window.prompt('Masukkan alasan kendala / melepas tugas:', 'Pelanggan belum dapat dihubungi');
+    if (reason === null) return;
+    try {
+      const res = await api.put(`/api/orders/${order._id}/courier-release`, { reason });
       showToast(res.pesan);
       loadTasks();
     } catch (err) {
@@ -53,6 +88,18 @@ export function CourierTasksPage() {
     }
   };
 
+  const settleAllCod = async () => {
+    const unsettledIds = (codSummary?.orders || []).filter((o) => !o.courierCodSettled).map((o) => o._id);
+    if (unsettledIds.length === 0) return;
+    try {
+      const res = await api.put('/api/orders/courier/cod-settle', { orderIds: unsettledIds });
+      showToast(res.pesan);
+      loadTasks();
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+  };
+
   const filtered = tasks.filter((t) => {
     if (filter === 'pickup') return ['menunggu_jemput', 'dijemput_kurir'].includes(t.status);
     if (filter === 'deliver') return ['siap_antar', 'diantar_kurir'].includes(t.status);
@@ -60,15 +107,54 @@ export function CourierTasksPage() {
     return t.status !== 'dibatalkan';
   });
 
+  const isOnline = user?.courierAvailable !== false;
+  const isOutletAdmin = ['admin', 'superadmin', 'staf'].includes(user?.role);
+
   return (
     <PageTransition>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
-        <div>
-          <h1 style={{ margin: 0, fontSize: 24, fontWeight: 800 }}>Tugas Kurir Antar-Jemput</h1>
-          <p style={{ margin: '4px 0 0', fontSize: 13.5, color: 'var(--ink-secondary)' }}>
-            Klaim tugas penjemputan atau pengantaran, terima pembayaran tunai/COD, lalu selesaikan pengiriman.
-          </p>
+        <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
+          <div>
+            <h1 style={{ margin: 0, fontSize: 24, fontWeight: 800 }}>Tugas Kurir Antar-Jemput</h1>
+            <p style={{ margin: '4px 0 0', fontSize: 13.5, color: 'var(--ink-secondary)' }}>
+              Ambil tugas jemput atau antar, terima pembayaran tunai COD, dan pantau rekap setoran harian.
+            </p>
+          </div>
+          {user?.role === 'kurir' && (
+            <SpringButton
+              className={`btn btn-sm ${isOnline ? 'btn-primary' : 'btn-secondary'}`}
+              disabled={togglingOnline}
+              onClick={toggleAvailability}
+            >
+              <Power size={14} /> {isOnline ? 'Sedang Aktif (Online)' : 'Sedang Istirahat (Offline)'}
+            </SpringButton>
+          )}
         </div>
+
+        {/* COD Settlement Summary Card */}
+        {codSummary && (
+          <AnimatedCard className="surface-card-sm" style={{ padding: 16, display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 14, background: 'var(--brand-tint)' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+              <div style={{ width: 42, height: 42, borderRadius: 13, background: 'var(--brand-primary)', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                <Wallet size={20} />
+              </div>
+              <div>
+                <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--brand-primary)' }}>
+                  REKAP UANG TUNAI COD ({codSummary.unsettledCount} BELUM DISETOR)
+                </div>
+                <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', marginTop: 2, fontSize: 13.5 }}>
+                  <span>Di Tangan: <strong className="tabular">{formatRupiah(codSummary.unsettledAmount)}</strong></span>
+                  <span>Sudah Disetor: <strong className="tabular">{formatRupiah(codSummary.settledAmount)}</strong></span>
+                </div>
+              </div>
+            </div>
+            {isOutletAdmin && codSummary.unsettledCount > 0 && (
+              <SpringButton className="btn btn-primary btn-sm" onClick={settleAllCod}>
+                <CheckCircle2 size={14} /> Catat Setoran Diterima
+              </SpringButton>
+            )}
+          </AnimatedCard>
+        )}
 
         <SegmentedControl
           layoutId="courier-tabs"
@@ -121,13 +207,18 @@ export function CourierTasksPage() {
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, paddingTop: 8, borderTop: '1px solid var(--border-hairline)' }}>
                   {o.status === 'menunggu_jemput' && (
                     <SpringButton className="btn btn-primary btn-sm" onClick={() => updateStatus(o._id, 'dijemput_kurir')}>
-                      <Truck size={14} /> Klaim & Jemput
+                      <Truck size={14} /> Ambil & Jemput
                     </SpringButton>
                   )}
                   {o.status === 'dijemput_kurir' && (
-                    <SpringButton className="btn btn-primary btn-sm" onClick={() => updateStatus(o._id, 'antrean_cuci')}>
-                      <CheckCircle2 size={14} /> Serahkan ke Outlet
-                    </SpringButton>
+                    <>
+                      <SpringButton className="btn btn-primary btn-sm" onClick={() => updateStatus(o._id, 'antrean_cuci')}>
+                        <CheckCircle2 size={14} /> Serahkan ke Outlet
+                      </SpringButton>
+                      <SpringButton className="btn btn-secondary btn-sm" onClick={() => releaseTask(o)}>
+                        <RotateCcw size={14} /> Lepas Tugas
+                      </SpringButton>
+                    </>
                   )}
                   {o.status === 'siap_antar' && (
                     <SpringButton className="btn btn-primary btn-sm" onClick={() => updateStatus(o._id, 'diantar_kurir')}>
@@ -140,13 +231,18 @@ export function CourierTasksPage() {
                     </SpringButton>
                   )}
                   {o.status === 'diantar_kurir' && (
-                    <SpringButton
-                      className="btn btn-primary btn-sm"
-                      disabled={o.paymentStatus !== 'lunas'}
-                      onClick={() => updateStatus(o._id, 'selesai')}
-                    >
-                      <CheckCircle2 size={14} /> Selesai Diantar
-                    </SpringButton>
+                    <>
+                      <SpringButton
+                        className="btn btn-primary btn-sm"
+                        disabled={o.paymentStatus !== 'lunas'}
+                        onClick={() => updateStatus(o._id, 'selesai')}
+                      >
+                        <CheckCircle2 size={14} /> Selesai Diantar
+                      </SpringButton>
+                      <SpringButton className="btn btn-secondary btn-sm" onClick={() => releaseTask(o)}>
+                        <RotateCcw size={14} /> Lepas Tugas
+                      </SpringButton>
+                    </>
                   )}
                 </div>
               </div>

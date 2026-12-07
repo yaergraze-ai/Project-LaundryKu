@@ -46,7 +46,7 @@ export const vouchersRouter = express.Router();
 
 vouchersRouter.get('/', optionalAuth, async (req, res, next) => {
   try {
-    const showAll = req.query.all === 'true' && req.user?.role === 'admin';
+    const showAll = req.query.all === 'true' && ['admin', 'superadmin'].includes(req.user?.role);
     const filter = showAll ? {} : { isActive: true, expiresAt: { $gt: new Date() } };
     const vouchers = await Voucher.find(filter).sort({ createdAt: -1 });
     return res.json({

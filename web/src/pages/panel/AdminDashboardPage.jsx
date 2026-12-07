@@ -120,7 +120,7 @@ export function AdminDashboardPage() {
     {
       label: 'Omzet Lunas Total',
       value: formatRupiah(stats.omzetLunas),
-      pill: 'Lunas · Atlas',
+      pill: 'Lunas',
       pillClass: 'badge-teal',
       icon: Wallet,
       iconBg: 'var(--brand-tint)',
@@ -138,7 +138,7 @@ export function AdminDashboardPage() {
     {
       label: 'Layanan Aktif',
       value: `${stats.totalServices} Paket`,
-      pill: 'Sync Android',
+      pill: 'Katalog Aktif',
       pillClass: 'badge-teal',
       icon: Sparkles,
       iconBg: 'var(--brand-tint)',
@@ -170,13 +170,13 @@ export function AdminDashboardPage() {
           <div>
             <h1 style={{ margin: 0, fontSize: 'clamp(22px, 2.8vw, 28px)', fontWeight: 800 }}>Ringkasan Operasional</h1>
             <p style={{ margin: '3px 0 0', fontSize: 13, color: 'var(--ink-muted)' }}>
-              Sinkron langsung dengan MongoDB Atlas & Aplikasi Android
+              Pantau pesanan masuk, proses cuci, dan pemasukan harian outlet.
             </p>
           </div>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
             <Link to="/panel/pesanan?walkin=1">
               <SpringButton className="btn btn-secondary btn-sm">
-                <Plus size={14} /> Terima Walk-in
+                <Plus size={14} /> Terima di Outlet
               </SpringButton>
             </Link>
             <Link to="/panel/layanan?create=1">
@@ -214,7 +214,7 @@ export function AdminDashboardPage() {
           <div className="surface-card" style={{ padding: 'clamp(16px, 2.2vw, 22px)' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, marginBottom: 14 }}>
               <h2 style={{ margin: 0, fontSize: 17, fontWeight: 800 }}>Antrean Pesanan Terbaru</h2>
-              <span className="badge badge-teal">Live · MongoDB</span>
+              <span className="badge badge-teal">Terbaru</span>
             </div>
 
             {/* Desktop Crisp Table */}
@@ -319,7 +319,7 @@ export function AdminDashboardPage() {
             <div className="surface-card" style={{ padding: 20 }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
                 <h2 style={{ margin: 0, fontSize: 16, fontWeight: 800 }}>Katalog Layanan</h2>
-                <span className="badge badge-teal">Sync Android</span>
+                <span className="badge badge-teal">{stats.totalServices} Paket</span>
               </div>
               <div style={{ display: 'flex', flexDirection: 'column' }}>
                 {services.map((s) => (

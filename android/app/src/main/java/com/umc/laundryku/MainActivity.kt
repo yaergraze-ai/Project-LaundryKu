@@ -7,6 +7,8 @@ import androidx.activity.compose.setContent
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
@@ -15,11 +17,10 @@ import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.umc.laundryku.ui.*
 import com.umc.laundryku.ui.theme.LaundryKuTheme
-import com.umc.laundryku.ui.theme.PureWhite
+import com.umc.laundryku.ui.theme.WarmAlabaster
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -31,8 +32,6 @@ class MainActivity : ComponentActivity() {
         }
     }
 }
-
-private data class NavTab(val key: String, val label: String, val icon: ImageVector)
 
 @Composable
 fun LaundryKuApp(vm: LaundryViewModel = viewModel()) {
@@ -48,43 +47,69 @@ fun LaundryKuApp(vm: LaundryViewModel = viewModel()) {
 
     var authRoute by remember { mutableStateOf("login") }
 
-    Scaffold(snackbarHost = { SnackbarHost(snackbarHostState) }) { innerPadding ->
+    Scaffold(
+        containerColor = WarmAlabaster,
+        snackbarHost = { SnackbarHost(snackbarHostState) }
+    ) { innerPadding ->
         Box(Modifier.padding(innerPadding)) {
-            if (state.user == null) {
-                AnimatedContent(
-                    targetState = authRoute,
-                    transitionSpec = { fadeIn() togetherWith fadeOut() },
-                    label = "auth-transition"
-                ) { screen ->
-                    when (screen) {
-                        "register" -> RegisterScreen(
-                            isLoading = state.isLoading,
-                            onRegister = { n, e, p, pw -> vm.register(n, e, p, pw) { authRoute = "otp" } },
-                            onGoLogin = { authRoute = "login" }
-                        )
-                        "otp" -> VerifyOtpScreen(
-                            initialEmail = state.pendingOtpEmail ?: "",
-                            isLoading = state.isLoading,
-                            onVerify = { e, c -> vm.verifyOtp(e, c) { authRoute = "login" } },
-                            onResend = { e -> vm.resendOtp(e) },
-                            onBack = { authRoute = "login" }
-                        )
-                        "forgot" -> ForgotPasswordScreen(
-                            isLoading = state.isLoading,
-                            onRequestCode = { e, cb -> vm.forgotPassword(e, cb) },
-                            onResetPassword = { e, c, pw, cb -> vm.resetPassword(e, c, pw, cb) },
-                            onBack = { authRoute = "login" }
-                        )
-                        else -> LoginScreen(
-                            isLoading = state.isLoading,
-                            onLogin = { id, pw -> vm.login(id, pw) { authRoute = "otp" } },
-                            onGoRegister = { authRoute = "register" },
-                            onGoForgot = { authRoute = "forgot" }
-                        )
+            when {
+                state.user == null -> {
+                    AnimatedContent(
+                        targetState = authRoute,
+                        transitionSpec = { fadeIn() togetherWith fadeOut() },
+                        label = "auth-transition"
+                    ) { screen ->
+                        when (screen) {
+                            "register" -> RegisterScreen(
+                                isLoading = state.isLoading,
+                                onRegister = { n, e, p, pw -> vm.register(n, e, p, pw) { authRoute = "otp" } },
+                                onGoLogin = { authRoute = "login" }
+                            )
+                            "otp" -> VerifyOtpScreen(
+                                initialEmail = state.pendingOtpEmail ?: "",
+                                isLoading = state.isLoading,
+                                onVerify = { e, c -> vm.verifyOtp(e, c) { authRoute = "login" } },
+                                onResend = { e -> vm.resendOtp(e) },
+                                onBack = { authRoute = "login" }
+                            )
+                            "forgot" -> ForgotPasswordScreen(
+                                isLoading = state.isLoading,
+                                onRequestCode = { e, cb -> vm.forgotPassword(e, cb) },
+                                onResetPassword = { e, c, pw, cb -> vm.resetPassword(e, c, pw, cb) },
+                                onBack = { authRoute = "login" }
+                            )
+                            else -> LoginScreen(
+                                isLoading = state.isLoading,
+                                twoFaChallenge = state.twoFaChallenge,
+                                publicServices = state.services,
+                                trackedOrder = state.trackedOrder,
+                                onLogin = { id, pw -> vm.login(id, pw) { authRoute = "otp" } },
+                                onVerify2Fa = { code -> vm.verify2Fa(code) },
+                                onCancel2Fa = { vm.cancel2Fa() },
+                                onTrackOrder = { code, cb -> vm.trackPublicOrder(code, cb) },
+                                onEstimatePrice = { sid, q, ad, pk, dl, cb -> vm.estimatePublicPrice(sid, q, ad, pk, dl, cb) },
+                                onGoRegister = { authRoute = "register" },
+                                onGoForgot = { authRoute = "forgot" }
+                            )
+                        }
                     }
                 }
-            } else {
-                AuthenticatedShell(state = state, vm = vm)
+
+                state.hasAppPin && !state.appUnlocked -> {
+                    AppPinLockScreen(
+                        userName = state.user?.name ?: "Pengguna",
+                        onVerifyPin = { vm.verifyAppPin(it) },
+                        onUnlocked = { vm.unlockApp() },
+                        onLogoutInstead = {
+                            vm.setAppPin(null)
+                            vm.logout()
+                        }
+                    )
+                }
+
+                else -> {
+                    AuthenticatedShell(state = state, vm = vm)
+                }
             }
         }
     }
@@ -93,24 +118,25 @@ fun LaundryKuApp(vm: LaundryViewModel = viewModel()) {
 @Composable
 private fun AuthenticatedShell(state: UiState, vm: LaundryViewModel) {
     val role = state.user?.role ?: "member"
-    val tabs = remember(role) {
+    val activeOrdersCount = state.orders.count { it.status !in listOf("selesai", "dibatalkan") }
+    val tabs = remember(role, state.unreadNotifications, activeOrdersCount) {
         when (role) {
             "kurir" -> listOf(
-                NavTab("tasks", "Tugas", Icons.Default.LocalShipping),
-                NavTab("profile", "Profil", Icons.Default.Person)
+                FloatingNavItem("tasks", "Tugas", Icons.Default.LocalShipping, activeOrdersCount),
+                FloatingNavItem("profile", "Profil", Icons.Default.Person)
             )
-            "staf", "admin" -> listOf(
-                NavTab("queue", "Antrean", Icons.Default.ViewKanban),
-                NavTab("services", "Layanan", Icons.Default.AutoAwesome),
-                NavTab("stats", "Panel", Icons.Default.Dashboard),
-                NavTab("profile", "Profil", Icons.Default.Person)
+            "staf", "admin", "superadmin" -> listOf(
+                FloatingNavItem("queue", "Antrean", Icons.Default.ViewKanban, activeOrdersCount),
+                FloatingNavItem("services", "Layanan", Icons.Default.AutoAwesome),
+                FloatingNavItem("stats", "Panel", Icons.Default.Dashboard),
+                FloatingNavItem("profile", "Profil", Icons.Default.Person)
             )
             else -> listOf(
-                NavTab("home", "Beranda", Icons.Default.Home),
-                NavTab("create", "Pesan", Icons.Default.AddCircle),
-                NavTab("orders", "Pesanan", Icons.Default.Inventory2),
-                NavTab("chat", "Chat", Icons.Default.Chat),
-                NavTab("profile", "Profil", Icons.Default.Person)
+                FloatingNavItem("home", "Beranda", Icons.Default.Home, state.unreadNotifications),
+                FloatingNavItem("create", "Pesan", Icons.Default.AddCircle),
+                FloatingNavItem("orders", "Pesanan", Icons.Default.Inventory2, activeOrdersCount),
+                FloatingNavItem("chat", "Chat", Icons.Default.Chat),
+                FloatingNavItem("profile", "Profil", Icons.Default.Person)
             )
         }
     }
@@ -120,25 +146,20 @@ private fun AuthenticatedShell(state: UiState, vm: LaundryViewModel) {
     var detailOrderId by remember { mutableStateOf<String?>(null) }
     var subPage by remember { mutableStateOf<String?>(null) }
 
-    // Hardware back button returns gracefully from detail / subpage
     BackHandler(enabled = detailOrderId != null || subPage != null) {
         if (detailOrderId != null) detailOrderId = null
         else subPage = null
     }
 
     Scaffold(
+        containerColor = WarmAlabaster,
         bottomBar = {
             if (detailOrderId == null && subPage == null) {
-                NavigationBar(containerColor = PureWhite) {
-                    tabs.forEach { tab ->
-                        NavigationBarItem(
-                            selected = currentTab == tab.key,
-                            onClick = { currentTab = tab.key },
-                            icon = { Icon(tab.icon, contentDescription = tab.label) },
-                            label = { Text(tab.label) }
-                        )
-                    }
-                }
+                AnimatedFloatingBottomBar(
+                    items = tabs,
+                    selectedKey = currentTab,
+                    onSelect = { currentTab = it }
+                )
             }
         }
     ) { padding ->
@@ -158,7 +179,9 @@ private fun AuthenticatedShell(state: UiState, vm: LaundryViewModel) {
                         onSwitchChannel = { id, ch -> vm.chargeExistingOrder(id, ch) },
                         onDelete = { id -> vm.deleteOrder(id) { detailOrderId = null } },
                         onSubmitReview = { id, r, c -> vm.submitReview(id, r, c) },
-                        onSubmitComplaint = { oid, tc, s, d, cb -> vm.createComplaint(oid, tc, s, d, cb) }
+                        onSubmitComplaint = { oid, tc, s, d, cb -> vm.createComplaint(oid, tc, s, d, cb) },
+                        onReorder = { id -> vm.reorderOrder(id) { newId -> detailOrderId = newId } },
+                        onConfirmWeight = { id, dec -> vm.confirmWeight(id, dec) }
                     )
                 }
 
@@ -171,10 +194,22 @@ private fun AuthenticatedShell(state: UiState, vm: LaundryViewModel) {
                             "reviews" -> vm.loadReviews()
                             "logs" -> vm.loadActivityLogs()
                             "chat_inbox" -> vm.loadOutletChatThreads()
-                            "complaints", "member_complaints", "vouchers", "addresses" -> vm.refreshAll()
+                            "points" -> vm.loadPoints()
+                            "security" -> vm.loadSessions()
+                            "complaints", "member_complaints", "vouchers", "addresses", "outlets" -> vm.refreshAll()
                         }
                     }
                     when (subPage) {
+                        "points" -> MemberPointsScreen(
+                            state = state,
+                            onBack = { subPage = null },
+                            onRedeem = { id, cb -> vm.redeemPoints(id, cb) }
+                        )
+                        "security" -> SecurityCenterScreen(
+                            state = state,
+                            vm = vm,
+                            onBack = { subPage = null }
+                        )
                         "addresses" -> MemberAddressesScreen(
                             user = state.user,
                             onBack = { subPage = null },
@@ -185,7 +220,8 @@ private fun AuthenticatedShell(state: UiState, vm: LaundryViewModel) {
                         "member_complaints" -> MemberComplaintsScreen(
                             state = state,
                             onBack = { subPage = null },
-                            onCreateComplaint = { oid, tc, s, d, cb -> vm.createComplaint(oid, tc, s, d, cb) }
+                            onCreateComplaint = { oid, tc, s, d, cb -> vm.createComplaint(oid, tc, s, d, cb) },
+                            onReplyComplaint = { id, b, cb -> vm.replyComplaint(id, b, cb) }
                         )
                         "inventory" -> InventoryAdminScreen(
                             state = state,
@@ -204,13 +240,20 @@ private fun AuthenticatedShell(state: UiState, vm: LaundryViewModel) {
                         "complaints" -> ComplaintsAdminScreen(
                             state = state,
                             onBack = { subPage = null },
-                            onResolve = { id, st, res, cb -> vm.resolveComplaint(id, st, res, cb) }
+                            onResolve = { id, st, res, cb -> vm.resolveComplaint(id, st, res, cb) },
+                            onReply = { id, b, cb -> vm.replyComplaint(id, b, cb) }
                         )
                         "vouchers" -> VouchersAdminScreen(
                             state = state,
                             onBack = { subPage = null },
                             onCreate = { p, cb -> vm.createVoucher(p, cb) },
                             onDelete = { vm.deleteVoucher(it) }
+                        )
+                        "outlets" -> OutletsAdminScreen(
+                            state = state,
+                            onBack = { subPage = null },
+                            onCreateOutlet = { p, cb -> vm.createOutlet(p, cb) },
+                            onToggleActive = { vm.toggleOutletActive(it) }
                         )
                         "chat_inbox" -> ChatInboxAdminScreen(
                             state = state,
@@ -222,7 +265,8 @@ private fun AuthenticatedShell(state: UiState, vm: LaundryViewModel) {
                             state = state,
                             onBack = { subPage = null },
                             onCreateUser = { req, cb -> vm.createManagedUser(req, cb) },
-                            onToggleActive = { vm.toggleUserActive(it) }
+                            onToggleActive = { vm.toggleUserActive(it) },
+                            onUnlockUser = { vm.unlockUser(it) }
                         )
                         "reviews" -> ReviewsAdminScreen(
                             state = state,
@@ -240,7 +284,17 @@ private fun AuthenticatedShell(state: UiState, vm: LaundryViewModel) {
                 else -> {
                     AnimatedContent(
                         targetState = currentTab,
-                        transitionSpec = { fadeIn() togetherWith fadeOut() },
+                        transitionSpec = {
+                            val fromIdx = tabs.indexOfFirst { it.key == initialState }.coerceAtLeast(0)
+                            val toIdx = tabs.indexOfFirst { it.key == targetState }.coerceAtLeast(0)
+                            if (toIdx >= fromIdx) {
+                                (slideInHorizontally { it / 6 } + fadeIn()) togetherWith
+                                    (slideOutHorizontally { -it / 6 } + fadeOut())
+                            } else {
+                                (slideInHorizontally { -it / 6 } + fadeIn()) togetherWith
+                                    (slideOutHorizontally { it / 6 } + fadeOut())
+                            }
+                        },
                         label = "tab-transition"
                     ) { tab ->
                         when (tab) {
@@ -280,7 +334,10 @@ private fun AuthenticatedShell(state: UiState, vm: LaundryViewModel) {
                                 state = state,
                                 onRefresh = { vm.refreshAll() },
                                 onUpdateStatus = { id, st, w -> vm.updateOrderStatus(id, st, w) },
-                                onConfirmCash = { vm.confirmCashPayment(it) }
+                                onConfirmCash = { vm.confirmCashPayment(it) },
+                                onReleaseTask = { id, reason -> vm.releaseCourierTask(id, reason) },
+                                onToggleAvailable = { online -> vm.updateProfile(courierAvailable = online) },
+                                onSettleCod = { vm.settleAllCourierCod() }
                             )
                             "queue" -> OrdersQueueScreen(
                                 state = state,
@@ -303,7 +360,10 @@ private fun AuthenticatedShell(state: UiState, vm: LaundryViewModel) {
                             )
                             else -> ProfileScreen(
                                 user = state.user,
-                                onUpdateProfile = { n, p, cp, np, cb -> vm.updateProfile(n, p, cp, np, cb) },
+                                hasAppPin = state.hasAppPin,
+                                onUpdateProfile = { n, p, cp, np, cb -> vm.updateProfile(name = n, phone = p, currentPw = cp, newPw = np, onDone = cb) },
+                                onOpenPoints = { subPage = "points" },
+                                onOpenSecurity = { subPage = "security" },
                                 onOpenAddresses = { subPage = "addresses" },
                                 onOpenComplaints = { subPage = "member_complaints" },
                                 onLogout = { vm.logout() }

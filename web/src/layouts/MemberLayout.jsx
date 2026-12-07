@@ -36,8 +36,17 @@ export function MemberLayout() {
 
   useEffect(() => {
     loadNotifications();
-    const timer = setInterval(loadNotifications, 20000);
-    return () => clearInterval(timer);
+    const timer = setInterval(() => {
+      if (!document.hidden) loadNotifications();
+    }, 20000);
+    const onVisibility = () => {
+      if (!document.hidden) loadNotifications();
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
   }, []);
 
   const markAllRead = async () => {
@@ -61,6 +70,7 @@ export function MemberLayout() {
     { to: '/member', label: 'Beranda', end: true },
     { to: '/member/pesan', label: 'Pesan' },
     { to: '/member/pesanan', label: 'Pesanan' },
+    { to: '/member/poin', label: 'Poin' },
     { to: '/member/alamat', label: 'Alamat' },
     { to: '/member/komplain', label: 'Garansi' },
     { to: '/member/chat', label: 'Chat' },

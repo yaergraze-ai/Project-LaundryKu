@@ -28,11 +28,11 @@ describe('Task 1: Health endpoint and idempotent seeder', () => {
     expect(res.body.data.service).toBe('LaundryKu API');
   });
 
-  test('seedDatabase is idempotent and creates 4 role accounts, 8 services, 3 vouchers, 3 orders, and reviews', async () => {
+  test('seedDatabase is idempotent and creates 5 role accounts, 8 services, 3 vouchers, 3 orders, and reviews', async () => {
     const first = await seedDatabase();
     const second = await seedDatabase();
-    expect(first.users).toBe(4);
-    expect(second.users).toBe(4);
+    expect(first.users).toBe(5);
+    expect(second.users).toBe(5);
     expect(second.services).toBe(8);
     expect(second.vouchers).toBe(3);
     expect(second.orders).toBeGreaterThanOrEqual(3);

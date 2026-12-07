@@ -48,14 +48,31 @@ export async function sendOtpEmail({ email, name = 'Pelanggan', code, purpose = 
     return { delivered: false, mode: 'disabled' };
   }
 
-  const isReset = purpose === 'reset_password';
-  const subject = isReset
-    ? `${code} adalah kode atur ulang kata sandi LaundryKu Anda`
-    : `${code} adalah kode verifikasi LaundryKu Anda`;
-
-  const actionLine = isReset
-    ? 'Gunakan kode di bawah ini untuk mengatur ulang kata sandi akun LaundryKu Anda.'
-    : 'Gunakan kode di bawah ini untuk menyelesaikan verifikasi email akun LaundryKu Anda.';
+  const purposeMap = {
+    reset_password: {
+      subject: `${code} adalah kode atur ulang kata sandi LaundryKu Anda`,
+      action: 'Gunakan kode di bawah ini untuk mengatur ulang kata sandi akun LaundryKu Anda.',
+    },
+    login_2fa: {
+      subject: `${code} adalah kode masuk 2 langkah LaundryKu Anda`,
+      action: 'Masukkan kode verifikasi 2 langkah di bawah ini untuk melanjutkan proses masuk akun LaundryKu Anda.',
+    },
+    change_email: {
+      subject: `${code} adalah kode konfirmasi ganti email LaundryKu`,
+      action: 'Masukkan kode di bawah ini untuk mengonfirmasi perubahan alamat email akun LaundryKu Anda.',
+    },
+    set_password: {
+      subject: `${code} adalah kode keamanan pembuatan kata sandi LaundryKu`,
+      action: 'Gunakan kode di bawah ini untuk mengonfirmasi pembuatan kata sandi baru pada akun LaundryKu Anda.',
+    },
+    register: {
+      subject: `${code} adalah kode verifikasi LaundryKu Anda`,
+      action: 'Gunakan kode di bawah ini untuk menyelesaikan verifikasi email akun LaundryKu Anda.',
+    },
+  };
+  const meta = purposeMap[purpose] || purposeMap.register;
+  const subject = meta.subject;
+  const actionLine = meta.action;
 
   const safeName = escapeHtml(name);
   const text = [

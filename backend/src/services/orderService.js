@@ -1,11 +1,14 @@
 import crypto from 'node:crypto';
+import mongoose from 'mongoose';
 import { Service } from '../models/Service.js';
 import { Voucher } from '../models/Voucher.js';
 import { Order } from '../models/Order.js';
 import { User } from '../models/User.js';
+import { PointLog } from '../models/PointLog.js';
 import { Notification } from '../models/Notification.js';
 import { AppError } from '../middleware/errorHandler.js';
 import { calculateVoucherDiscount } from '../routes/vouchers.js';
+import { getWibNow } from '../utils/security.js';
 
 export const STATUS_LABELS = {
   menunggu_jemput: 'Menunggu Dijemput',
@@ -19,11 +22,19 @@ export const STATUS_LABELS = {
   dibatalkan: 'Dibatalkan',
 };
 
-export function generateTicketCode() {
-  const now = new Date();
-  const yy = String(now.getFullYear()).slice(-2);
-  const mm = String(now.getMonth() + 1).padStart(2, '0');
-  const dd = String(now.getDate()).padStart(2, '0');
+export const SERVICE_ADDONS = [
+  { code: 'PARFUM_SAKURA', name: 'Parfum Sakura Lembut', price: 3000, description: 'Wangi bunga sakura tahan lama hingga 7 hari' },
+  { code: 'PARFUM_LAVENDER', name: 'Parfum Lavender Segar', price: 3000, description: 'Aroma lavender menenangkan untuk seprai & baju' },
+  { code: 'ANTI_NODA', name: 'Perawatan Noda Membandel', price: 5000, description: 'Penanganan khusus noda minyak, tinta, atau kerah' },
+  { code: 'VAKUM_PACK', name: 'Kemasan Vakum Anti-Lembap', price: 4000, description: 'Cocok untuk bed cover, selimut, atau pakaian simpanan' },
+  { code: 'HANGER_RAPI', name: 'Gantung Hanger & Cover', price: 3000, description: 'Kemeja & jas diantar gantung agar tidak kusut' },
+];
+
+export function generateTicketCode(baseDate = new Date()) {
+  const wib = getWibNow(baseDate);
+  const yy = String(wib.getUTCFullYear()).slice(-2);
+  const mm = String(wib.getUTCMonth() + 1).padStart(2, '0');
+  const dd = String(wib.getUTCDate()).padStart(2, '0');
   const rand = crypto.randomInt(1000, 10000);
   return `LDR-${yy}${mm}${dd}-${rand}`;
 }
@@ -34,36 +45,69 @@ export function maskPhone(phone = '') {
   return `${s.slice(0, 4)}****${s.slice(-3)}`;
 }
 
-export async function computeOrderPricing({ items, pickupType = 'pickup_courier', deliveryType = 'deliver_courier', voucherCode }) {
+export function normalizeAddons(addonCodes = []) {
+  if (!Array.isArray(addonCodes) || addonCodes.length === 0) {
+    return { normalizedAddons: [], addonsTotal: 0 };
+  }
+  const uniqueCodes = [...new Set(addonCodes.map((c) => String(typeof c === 'string' ? c : c?.code || '').trim().toUpperCase()))];
+  const normalizedAddons = [];
+  let addonsTotal = 0;
+  for (const code of uniqueCodes) {
+    const found = SERVICE_ADDONS.find((a) => a.code === code);
+    if (found) {
+      normalizedAddons.push({ code: found.code, name: found.name, price: found.price });
+      addonsTotal += found.price;
+    }
+  }
+  return { normalizedAddons, addonsTotal };
+}
+
+export async function computeOrderPricing({
+  items,
+  addons = [],
+  pickupType = 'pickup_courier',
+  deliveryType = 'deliver_courier',
+  voucherCode,
+}) {
   if (!Array.isArray(items) || items.length === 0) {
     throw new AppError('Minimal pilih 1 layanan laundry.', 400);
   }
 
-  const normalizedItems = [];
-  let subtotal = 0;
-
-  for (const row of items) {
+  const parsedRows = items.map((row) => {
     const qty = Number(row.qty ?? row.quantity ?? 1);
-    if (!row.serviceId || Number.isNaN(qty) || qty < 0.5) {
+    if (!row.serviceId || !mongoose.isValidObjectId(row.serviceId) || Number.isNaN(qty) || qty < 0.5) {
       throw new AppError('Jumlah layanan minimal 0,5 kg atau 1 pcs.', 400);
     }
+    return { serviceId: String(row.serviceId), qty };
+  });
 
-    const svc = await Service.findById(row.serviceId);
-    if (!svc || !svc.isActive) {
+  // Single batch query instead of N+1 Service.findById loop
+  const uniqueIds = [...new Set(parsedRows.map((r) => r.serviceId))];
+  const serviceDocs = await Service.find({ _id: { $in: uniqueIds }, isActive: true }).lean();
+  const serviceMap = new Map(serviceDocs.map((s) => [String(s._id), s]));
+
+  const normalizedItems = [];
+  let itemsSubtotal = 0;
+
+  for (const row of parsedRows) {
+    const svc = serviceMap.get(row.serviceId);
+    if (!svc) {
       throw new AppError('Salah satu layanan yang dipilih tidak tersedia.', 400);
     }
-
-    const lineSubtotal = Math.round(svc.price * qty);
-    subtotal += lineSubtotal;
+    const lineSubtotal = Math.round(svc.price * row.qty);
+    itemsSubtotal += lineSubtotal;
     normalizedItems.push({
       serviceId: svc._id,
       serviceName: svc.name,
       unit: svc.unit,
       price: svc.price,
-      qty,
+      qty: row.qty,
       subtotal: lineSubtotal,
     });
   }
+
+  const { normalizedAddons, addonsTotal } = normalizeAddons(addons);
+  const subtotal = itemsSubtotal + addonsTotal;
 
   let deliveryFee = 0;
   if (subtotal < 50000) {
@@ -84,6 +128,8 @@ export async function computeOrderPricing({ items, pickupType = 'pickup_courier'
   const totalAmount = Math.max(0, subtotal + deliveryFee - discountAmount);
   return {
     normalizedItems,
+    normalizedAddons,
+    addonsTotal,
     subtotal,
     deliveryFee,
     discountAmount,
@@ -121,7 +167,21 @@ export async function awardLoyaltyPointsOnce(orderId) {
 
   const earned = Math.floor(Number(claimed.totalAmount || 0) / 1000);
   if (earned > 0) {
-    await User.updateOne({ _id: claimed.memberId }, { $inc: { points: earned } });
+    const updatedUser = await User.findOneAndUpdate(
+      { _id: claimed.memberId },
+      { $inc: { points: earned } },
+      { new: true }
+    );
+    if (updatedUser) {
+      await PointLog.create({
+        userId: updatedUser._id,
+        orderId: claimed._id,
+        type: 'earn',
+        delta: earned,
+        balanceAfter: updatedUser.points || earned,
+        description: `Poin dari pesanan ${claimed.ticketCode}`,
+      });
+    }
   }
   return earned;
 }
@@ -145,7 +205,7 @@ export function validateStatusTransition({ actor, order, nextStatus }) {
   const role = actor.role;
   const current = order.status;
 
-  if (role === 'admin') {
+  if (role === 'admin' || role === 'superadmin') {
     return true;
   }
 
