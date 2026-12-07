@@ -4,7 +4,10 @@ Platform manajemen jasa laundry modern berbasis **Multi-Platform (REST API + Web
 
 > **Mata Kuliah:** Pemrograman Berbasis Platform (PBP) 2026  
 > **Program Studi:** S1 Teknik Informatika — Fakultas Teknik, Universitas Muhammadiyah Cirebon (UMC)  
-> **Kelompok:** Kelompok 2
+> **Kelompok:** Kelompok 2  
+> **Live Web App:** https://laundryku-web.vercel.app  
+> **Live REST API:** https://laundryku-api.vercel.app (Health: `https://laundryku-api.vercel.app/api/health`)  
+> **Database Cloud:** MongoDB Atlas (`Cluster0`, AWS Singapore `ap-southeast-1`)
 
 ---
 
