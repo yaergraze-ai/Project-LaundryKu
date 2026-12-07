@@ -5,6 +5,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.google.gson.Gson
 import com.umc.laundryku.data.*
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -214,33 +215,6 @@ class LaundryViewModel(application: Application) : AndroidViewModel(application)
                 .onFailure {
                     _state.update { it.copy(isLoading = false) }
                     showNotice("Gagal menghubungkan akun Google: ${it.localizedMessage}", true)
-                }
-        }
-    }
-
-    fun completeExternalLogin(token: String) {
-        if (token.isBlank()) return
-        viewModelScope.launch {
-            _state.update { it.copy(isLoading = true) }
-            session.updateToken(token)
-            runCatching { api.me() }
-                .onSuccess { resp ->
-                    val u = resp.body()?.data
-                    if (resp.isSuccessful && u != null) {
-                        session.saveSession(token, u)
-                        _state.update { it.copy(user = u, isLoading = false, appUnlocked = true) }
-                        showNotice("Berhasil masuk sebagai ${u.name}!")
-                        refreshAll()
-                    } else {
-                        session.clear()
-                        _state.update { it.copy(isLoading = false) }
-                        showNotice("Sesi Google tidak valid. Coba masuk kembali.", true)
-                    }
-                }
-                .onFailure {
-                    session.clear()
-                    _state.update { it.copy(isLoading = false) }
-                    showNotice("Gagal memuat akun Google.", true)
                 }
         }
     }
@@ -487,9 +461,20 @@ class LaundryViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
-    fun disable2Fa(password: String, onDone: () -> Unit) {
+    fun requestDisable2FaOtp() {
         viewModelScope.launch {
-            runCatching { api.disable2Fa(Disable2FaRequest(password)) }
+            runCatching { api.requestDisable2FaOtp() }
+                .onSuccess { r ->
+                    if (r.isSuccessful) showNotice(r.body()?.pesan ?: "Kode OTP konfirmasi 2FA dikirim ke email.")
+                    else showNotice(parseError(r)?.pesan ?: "Gagal mengirim OTP.", true)
+                }
+                .onFailure { showNotice("Koneksi gagal.", true) }
+        }
+    }
+
+    fun disable2Fa(password: String, code: String = "", onDone: () -> Unit) {
+        viewModelScope.launch {
+            runCatching { api.disable2Fa(Disable2FaRequest(password, code.trim().ifBlank { null })) }
                 .onSuccess { r ->
                     if (r.isSuccessful) {
                         showNotice(r.body()?.pesan ?: "2FA dinonaktifkan.")
@@ -608,56 +593,79 @@ class LaundryViewModel(application: Application) : AndroidViewModel(application)
             val isAdmin = role == "admin" || role == "superadmin"
             val isOutlet = isAdmin || role == "staf"
 
-            runCatching { api.getServices(if (isOutlet) "true" else null) }
-                .onSuccess { r -> r.body()?.data?.let { list -> _state.update { it.copy(services = list) } } }
-            runCatching { api.getOrderAddons() }
-                .onSuccess { r -> r.body()?.data?.let { list -> _state.update { it.copy(addons = list) } } }
-            runCatching { if (isOutlet) api.getAllOutlets() else api.getOutlets() }
-                .onSuccess { r -> r.body()?.data?.let { list -> _state.update { it.copy(outlets = list) } } }
-            runCatching { api.getVouchers(if (isOutlet) "true" else null) }
-                .onSuccess { r -> r.body()?.data?.let { list -> _state.update { it.copy(vouchers = list) } } }
-            runCatching { api.getPaymentChannels() }
-                .onSuccess { r ->
-                    r.body()?.data?.let { data ->
-                        _state.update { it.copy(channels = data.channels, codChannel = data.cod) }
-                    }
+            // Run independent fetches concurrently instead of sequential waterfall
+            coroutineScope {
+                launch {
+                    runCatching { api.getServices(if (isOutlet) "true" else null) }
+                        .onSuccess { r -> r.body()?.data?.let { list -> _state.update { it.copy(services = list) } } }
                 }
-            runCatching { api.getOrders() }
-                .onSuccess { r -> r.body()?.data?.let { list -> _state.update { it.copy(orders = list) } } }
-            runCatching { api.getNotifications() }
-                .onSuccess { r ->
-                    val body = r.body()
-                    if (body?.data != null) {
-                        _state.update {
-                            it.copy(
-                                notifications = body.data,
-                                unreadNotifications = body.unreadCount ?: body.data.count { n -> !n.isRead }
-                            )
+                launch {
+                    runCatching { api.getOrderAddons() }
+                        .onSuccess { r -> r.body()?.data?.let { list -> _state.update { it.copy(addons = list) } } }
+                }
+                launch {
+                    runCatching { if (isOutlet) api.getAllOutlets() else api.getOutlets() }
+                        .onSuccess { r -> r.body()?.data?.let { list -> _state.update { it.copy(outlets = list) } } }
+                }
+                launch {
+                    runCatching { api.getVouchers(if (isOutlet) "true" else null) }
+                        .onSuccess { r -> r.body()?.data?.let { list -> _state.update { it.copy(vouchers = list) } } }
+                }
+                launch {
+                    runCatching { api.getPaymentChannels() }
+                        .onSuccess { r ->
+                            r.body()?.data?.let { data ->
+                                _state.update { it.copy(channels = data.channels, codChannel = data.cod) }
+                            }
                         }
+                }
+                launch {
+                    runCatching { api.getOrders() }
+                        .onSuccess { r -> r.body()?.data?.let { list -> _state.update { it.copy(orders = list) } } }
+                }
+                launch {
+                    runCatching { api.getNotifications() }
+                        .onSuccess { r ->
+                            val body = r.body()
+                            if (body?.data != null) {
+                                _state.update {
+                                    it.copy(
+                                        notifications = body.data,
+                                        unreadNotifications = body.unreadCount ?: body.data.count { n -> !n.isRead }
+                                    )
+                                }
+                            }
+                        }
+                }
+                if (role == "member" || isOutlet) {
+                    launch {
+                        runCatching { api.getComplaints() }
+                            .onSuccess { r -> r.body()?.data?.let { list -> _state.update { it.copy(complaints = list) } } }
                     }
                 }
-            if (role == "member" || isOutlet) {
-                runCatching { api.getComplaints() }
-                    .onSuccess { r -> r.body()?.data?.let { list -> _state.update { it.copy(complaints = list) } } }
-            }
-            if (role == "member") {
-                loadChat()
-                loadPoints()
-            }
-            if (isOutlet || role == "kurir") {
-                runCatching { api.getDashboardStats() }
-                    .onSuccess { r -> r.body()?.data?.let { st -> _state.update { it.copy(stats = st) } } }
-                runCatching { api.getCourierCodSummary() }
-                    .onSuccess { r -> r.body()?.data?.let { cod -> _state.update { it.copy(codSummary = cod) } } }
-            }
-            if (isOutlet) {
-                loadInventory()
-                loadExpenses()
-                loadReviews()
-                loadActivityLogs()
-                loadOutletChatThreads()
-                if (isAdmin) {
-                    loadManagedUsers()
+                if (role == "member") {
+                    loadChat()
+                    loadPoints()
+                }
+                if (isOutlet || role == "kurir") {
+                    launch {
+                        runCatching { api.getDashboardStats() }
+                            .onSuccess { r -> r.body()?.data?.let { st -> _state.update { it.copy(stats = st) } } }
+                    }
+                    launch {
+                        runCatching { api.getCourierCodSummary() }
+                            .onSuccess { r -> r.body()?.data?.let { cod -> _state.update { it.copy(codSummary = cod) } } }
+                    }
+                }
+                if (isOutlet) {
+                    loadInventory()
+                    loadExpenses()
+                    loadReviews()
+                    loadActivityLogs()
+                    loadOutletChatThreads()
+                    if (isAdmin) {
+                        loadManagedUsers()
+                    }
                 }
             }
         }
@@ -817,6 +825,21 @@ class LaundryViewModel(application: Application) : AndroidViewModel(application)
                         showNotice(resp.body()?.pesan ?: "Tunai/COD dikonfirmasi lunas!")
                         refreshAll()
                     } else showNotice(parseError(resp)?.pesan ?: "Gagal konfirmasi tunai.", true)
+                }
+                .onFailure { showNotice("Koneksi gagal.", true) }
+        }
+    }
+
+    fun cancelOrder(orderId: String, onDone: () -> Unit = {}) {
+        viewModelScope.launch {
+            runCatching { api.cancelOrder(orderId) }
+                .onSuccess { resp ->
+                    if (resp.isSuccessful) {
+                        resp.body()?.data?.let { updated -> _state.update { it.copy(selectedOrder = updated) } }
+                        showNotice(resp.body()?.pesan ?: "Pesanan berhasil dibatalkan.")
+                        refreshAll()
+                        onDone()
+                    } else showNotice(parseError(resp)?.pesan ?: "Gagal membatalkan pesanan.", true)
                 }
                 .onFailure { showNotice("Koneksi gagal.", true) }
         }

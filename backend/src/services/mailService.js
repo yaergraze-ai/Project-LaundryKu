@@ -65,6 +65,10 @@ export async function sendOtpEmail({ email, name = 'Pelanggan', code, purpose = 
       subject: `${code} adalah kode keamanan pembuatan kata sandi LaundryKu`,
       action: 'Gunakan kode di bawah ini untuk mengonfirmasi pembuatan kata sandi baru pada akun LaundryKu Anda.',
     },
+    disable_2fa: {
+      subject: `${code} adalah kode konfirmasi nonaktifkan 2FA LaundryKu`,
+      action: 'Masukkan kode di bawah ini untuk mengonfirmasi penonaktifan Verifikasi 2 Langkah akun LaundryKu Anda.',
+    },
     register: {
       subject: `${code} adalah kode verifikasi LaundryKu Anda`,
       action: 'Gunakan kode di bawah ini untuk menyelesaikan verifikasi email akun LaundryKu Anda.',

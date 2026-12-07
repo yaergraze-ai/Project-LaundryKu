@@ -4,6 +4,7 @@ import { Expense } from '../models/Expense.js';
 import { Order } from '../models/Order.js';
 import { ActivityLog } from '../models/ActivityLog.js';
 import { requireAuth, requireRole } from '../middleware/auth.js';
+import { getWibDateString } from '../utils/security.js';
 
 export const expensesRouter = express.Router();
 expensesRouter.use(requireAuth, requireRole('admin', 'staf'));
@@ -78,7 +79,7 @@ expensesRouter.get('/report.csv', async (_req, res, next) => {
       const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
       return [
         esc(o.ticketCode),
-        esc(new Date(o.createdAt).toISOString().slice(0, 10)),
+        esc(getWibDateString(new Date(o.createdAt))),
         esc(o.customerName),
         esc(o.status),
         esc(o.paymentStatus),

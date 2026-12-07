@@ -1,6 +1,5 @@
 package com.umc.laundryku
 
-import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -23,32 +22,13 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.umc.laundryku.ui.*
 import com.umc.laundryku.ui.theme.LaundryKuTheme
 import com.umc.laundryku.ui.theme.WarmAlabaster
-import kotlinx.coroutines.flow.MutableStateFlow
 
 class MainActivity : ComponentActivity() {
-    private val pendingAuthToken = MutableStateFlow<String?>(null)
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        extractAuthCallback(intent)
         setContent {
             LaundryKuTheme {
-                LaundryKuApp(pendingAuthToken = pendingAuthToken)
-            }
-        }
-    }
-
-    override fun onNewIntent(intent: Intent) {
-        super.onNewIntent(intent)
-        setIntent(intent)
-        extractAuthCallback(intent)
-    }
-
-    private fun extractAuthCallback(intent: Intent?) {
-        val uri = intent?.data ?: return
-        if (uri.scheme == "laundryku" && uri.host == "auth-callback") {
-            uri.getQueryParameter("token")?.takeIf { it.isNotBlank() }?.let { tok ->
-                pendingAuthToken.value = tok
+                LaundryKuApp()
             }
         }
     }
@@ -56,19 +36,10 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 fun LaundryKuApp(
-    pendingAuthToken: MutableStateFlow<String?> = remember { MutableStateFlow(null) },
     vm: LaundryViewModel = viewModel()
 ) {
     val state by vm.state.collectAsState()
-    val deepLinkToken by pendingAuthToken.collectAsState()
     val snackbarHostState = remember { SnackbarHostState() }
-
-    LaunchedEffect(deepLinkToken) {
-        deepLinkToken?.let { tok ->
-            pendingAuthToken.value = null
-            vm.completeExternalLogin(tok)
-        }
-    }
 
     LaunchedEffect(state.message) {
         state.message?.let { msg ->
@@ -211,6 +182,7 @@ private fun AuthenticatedShell(state: UiState, vm: LaundryViewModel) {
                         onBack = { detailOrderId = null },
                         onSync = { vm.syncOrderPayment(it) },
                         onSwitchChannel = { id, ch -> vm.chargeExistingOrder(id, ch) },
+                        onCancel = { id -> vm.cancelOrder(id) },
                         onDelete = { id -> vm.deleteOrder(id) { detailOrderId = null } },
                         onSubmitReview = { id, r, c -> vm.submitReview(id, r, c) },
                         onSubmitComplaint = { oid, tc, s, d, cb -> vm.createComplaint(oid, tc, s, d, cb) },

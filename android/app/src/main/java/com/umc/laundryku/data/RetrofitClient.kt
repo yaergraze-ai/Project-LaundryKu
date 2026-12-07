@@ -66,6 +66,9 @@ interface ApiService {
     @POST("api/auth/2fa/email/enable")
     suspend fun enableEmail2Fa(): Response<ApiEnvelope<UserDto>>
 
+    @POST("api/auth/2fa/disable/request-otp")
+    suspend fun requestDisable2FaOtp(): Response<ApiEnvelope<Any>>
+
     @POST("api/auth/2fa/disable")
     suspend fun disable2Fa(@Body req: Disable2FaRequest): Response<ApiEnvelope<UserDto>>
 

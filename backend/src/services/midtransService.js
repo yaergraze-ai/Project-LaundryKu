@@ -295,7 +295,7 @@ function buildMidtransPayload(order, channelId, midtransOrderId, grossAmount) {
     return {
       ...basePayload,
       payment_type: 'shopeepay',
-      shopeepay: { callback_url: process.env.FRONTEND_URL || 'https://laundryku.vercel.app' },
+      shopeepay: { callback_url: process.env.FRONTEND_URL || 'https://laundryku-web.vercel.app' },
     };
   }
   if (channelId === 'va_mandiri') {
@@ -433,32 +433,42 @@ export async function chargeOrder({ order, channel, actor, httpClient = fetch })
   const grandTotal = order.totalAmount + paymentFee;
 
   if (channel === 'cod' || channel === 'cash') {
-    order.paymentFee = 0;
-    order.grandTotal = order.totalAmount;
-    order.paymentStatus = 'belum_bayar';
-    order.payment = {
-      method: 'cod',
-      channel: 'cod',
-      channelLabel: COD_OPTION.label,
-      midtransOrderId: null,
-      transactionId: null,
-      qrUrl: null,
-      qrString: null,
-      vaNumber: null,
-      billerCode: null,
-      billKey: null,
-      paymentCode: null,
-      redirectUrl: null,
-      simulatorUrl: null,
-      grossAmount: order.totalAmount,
-      paidAt: null,
-      expiredAt: null,
-    };
-    await order.save();
-    return order;
+    const updatedCod = await Order.findOneAndUpdate(
+      { _id: order._id, paymentStatus: { $ne: 'lunas' }, status: { $ne: 'dibatalkan' } },
+      {
+        $set: {
+          paymentFee: 0,
+          grandTotal: order.totalAmount,
+          paymentStatus: 'belum_bayar',
+          payment: {
+            method: 'cod',
+            channel: 'cod',
+            channelLabel: COD_OPTION.label,
+            midtransOrderId: null,
+            transactionId: null,
+            qrUrl: null,
+            qrString: null,
+            vaNumber: null,
+            billerCode: null,
+            billKey: null,
+            paymentCode: null,
+            redirectUrl: null,
+            simulatorUrl: null,
+            grossAmount: order.totalAmount,
+            paidAt: null,
+            expiredAt: null,
+          },
+        },
+      },
+      { new: true }
+    );
+    if (!updatedCod) {
+      throw new AppError('Pesanan sudah lunas atau dibatalkan.', 400);
+    }
+    return updatedCod;
   }
 
-  const { serverKey, baseUrl } = getMidtransConfig();
+  const { serverKey, isProd, baseUrl } = getMidtransConfig();
   if (!serverKey) {
     throw new AppError('MIDTRANS_SERVER_KEY belum dikonfigurasi di server.', 500);
   }
@@ -498,29 +508,44 @@ export async function chargeOrder({ order, channel, actor, httpClient = fetch })
 
   const ttlMs = channel === 'qris' || channel === 'gopay' || channel === 'shopeepay' ? 15 * 60000 : 24 * 3600000;
 
-  order.paymentFee = paymentFee;
-  order.grandTotal = grandTotal;
-  order.paymentStatus = 'menunggu_pembayaran';
-  order.payment = {
-    method: payload.payment_type,
-    channel,
-    channelLabel: meta.label,
-    midtransOrderId,
-    transactionId: data.transaction_id || null,
-    qrUrl: qrAction?.url || null,
-    qrString: data.qr_string || null,
-    vaNumber,
-    billerCode: data.biller_code || null,
-    billKey: data.bill_key || null,
-    paymentCode: data.payment_code || null,
-    redirectUrl: data.redirect_url || redirectAction?.url || null,
-    simulatorUrl: getSimulatorUrl(channel),
-    grossAmount: grandTotal,
-    paidAt: null,
-    expiredAt: new Date(Date.now() + ttlMs),
-  };
+  // Atomic update prevents an in-flight /v2/charge from overwriting a settled (lunas) webhook
+  const updatedOrder = await Order.findOneAndUpdate(
+    { _id: order._id, paymentStatus: { $ne: 'lunas' }, status: { $ne: 'dibatalkan' } },
+    {
+      $set: {
+        paymentFee,
+        grandTotal,
+        paymentStatus: 'menunggu_pembayaran',
+        payment: {
+          method: payload.payment_type,
+          channel,
+          channelLabel: meta.label,
+          midtransOrderId,
+          transactionId: data.transaction_id || null,
+          qrUrl: qrAction?.url || null,
+          qrString: data.qr_string || null,
+          vaNumber,
+          billerCode: data.biller_code || null,
+          billKey: data.bill_key || null,
+          paymentCode: data.payment_code || null,
+          redirectUrl: data.redirect_url || redirectAction?.url || null,
+          simulatorUrl: isProd ? null : getSimulatorUrl(channel),
+          grossAmount: grandTotal,
+          paidAt: null,
+          expiredAt: new Date(Date.now() + ttlMs),
+        },
+      },
+    },
+    { new: true }
+  );
 
-  await order.save();
+  if (!updatedOrder) {
+    const latest = await Order.findById(order._id);
+    if (latest?.paymentStatus === 'lunas') {
+      return latest;
+    }
+    throw new AppError('Pesanan sudah dibatalkan dan tidak dapat dibayar.', 400);
+  }
 
   if (actor) {
     await ActivityLog.create({
@@ -529,12 +554,12 @@ export async function chargeOrder({ order, channel, actor, httpClient = fetch })
       actorRole: actor.role,
       action: 'payment.charge',
       targetType: 'Order',
-      targetId: String(order._id),
-      summary: `Membuat tagihan ${meta.shortLabel} untuk ${order.ticketCode} (Rp ${grandTotal.toLocaleString('id-ID')})`,
+      targetId: String(updatedOrder._id),
+      summary: `Membuat tagihan ${meta.shortLabel} untuk ${updatedOrder.ticketCode} (Rp ${grandTotal.toLocaleString('id-ID')})`,
     });
   }
 
-  return order;
+  return updatedOrder;
 }
 
 export async function syncPaymentStatus({ order, httpClient = fetch }) {

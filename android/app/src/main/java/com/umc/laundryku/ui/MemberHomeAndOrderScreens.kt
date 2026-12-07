@@ -63,7 +63,7 @@ fun StatusPill(text: String, bg: Color, fg: Color) {
 }
 
 /* ==========================================================================
-   1. MEMBER HOME SCREEN — 100% Parity with Web MemberDashboard.jsx
+   1. MEMBER HOME SCREEN â€” 100% Parity with Web MemberDashboard.jsx
    (Live Activity Hero Pass + HorizontalPager Swipe Carousel + Grouped iOS List)
    ========================================================================== */
 @Composable
@@ -138,7 +138,7 @@ fun MemberHomeScreen(
                 if (featured != null) {
                     MetallicWalletPass(variant = PassVariant.EMERALD, onClick = { onOpenOrderDetail(featured.id) }) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                            StatusPill("LIVE · ${statusLabel(featured.status).uppercase()}", Color(0x2EFFFFFF), PureWhite)
+                            StatusPill("LIVE Â· ${statusLabel(featured.status).uppercase()}", Color(0x2EFFFFFF), PureWhite)
                             Text(
                                 formatRupiah(if (featured.grandTotal > 0) featured.grandTotal else featured.totalAmount),
                                 fontWeight = FontWeight.ExtraBold,
@@ -148,7 +148,7 @@ fun MemberHomeScreen(
                         }
                         Spacer(Modifier.height(12.dp))
                         Text(
-                            featured.items.joinToString(", ") { "${it.serviceName} · ${if (it.qty % 1.0 == 0.0) it.qty.toInt() else it.qty} ${it.unit}" },
+                            featured.items.joinToString(", ") { "${it.serviceName} Â· ${if (it.qty % 1.0 == 0.0) it.qty.toInt() else it.qty} ${it.unit}" },
                             fontSize = 19.sp,
                             fontWeight = FontWeight.ExtraBold,
                             color = PureWhite,
@@ -156,7 +156,7 @@ fun MemberHomeScreen(
                             overflow = TextOverflow.Ellipsis
                         )
                         Text(
-                            "${featured.ticketCode} · ${if (featured.paymentStatus == "lunas") "Lunas Terverifikasi" else "Menunggu Pembayaran"}",
+                            "${featured.ticketCode} Â· ${if (featured.paymentStatus == "lunas") "Lunas Terverifikasi" else "Menunggu Pembayaran"}",
                             fontSize = 12.5.sp,
                             color = Color(0xD9FFFFFF)
                         )
@@ -166,7 +166,7 @@ fun MemberHomeScreen(
                 } else {
                     MetallicWalletPass(variant = PassVariant.EMERALD) {
                         Text(
-                            "LAUNDRYKU REWARDS · ${(user?.tier ?: "Bronze").uppercase()}",
+                            "LAUNDRYKU REWARDS Â· ${(user?.tier ?: "Bronze").uppercase()}",
                             fontSize = 11.sp,
                             fontWeight = FontWeight.ExtraBold,
                             color = MintGlow
@@ -245,7 +245,7 @@ fun MemberHomeScreen(
                                             .background(Color(0x5211181C))
                                             .padding(horizontal = 10.dp, vertical = 5.dp)
                                     ) {
-                                        Text("${svc.etaHours} Jam · ${svc.category}", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = PureWhite)
+                                        Text("${svc.etaHours} Jam Â· ${svc.category}", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = PureWhite)
                                     }
                                     Row(
                                         modifier = Modifier.align(Alignment.BottomStart).fillMaxWidth(),
@@ -283,7 +283,7 @@ fun MemberHomeScreen(
                                 icon = Icons.Default.LocalOffer,
                                 iconBg = TerracottaTint,
                                 iconFg = Terracotta,
-                                title = "${v.code} · ${v.title}",
+                                title = "${v.code} Â· ${v.title}",
                                 subtitle = "Min. transaksi ${formatRupiah(v.minOrder)}",
                                 onClick = { onOpenOrderCreate(null) }
                             )
@@ -293,7 +293,7 @@ fun MemberHomeScreen(
                             icon = Icons.Default.LocationOn,
                             iconBg = ForestTealTint,
                             iconFg = ForestTeal,
-                            title = defaultAddr?.let { "${it.label} · ${it.recipientName}" } ?: "Tambah Alamat Penjemputan",
+                            title = defaultAddr?.let { "${it.label} Â· ${it.recipientName}" } ?: "Tambah Alamat Penjemputan",
                             subtitle = defaultAddr?.fullAddress ?: "Simpan titik alamat Cirebon untuk pesan 1 klik",
                             onClick = onOpenAddresses
                         )
@@ -348,7 +348,7 @@ fun MemberHomeScreen(
                                 StatusPill(statusLabel(o.status), ForestTealTint, ForestTeal)
                             }
                             Text(
-                                o.items.joinToString(", ") { "${it.serviceName} · ${if (it.qty % 1.0 == 0.0) it.qty.toInt() else it.qty} ${it.unit}" },
+                                o.items.joinToString(", ") { "${it.serviceName} Â· ${if (it.qty % 1.0 == 0.0) it.qty.toInt() else it.qty} ${it.unit}" },
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 15.sp
                             )
@@ -442,7 +442,7 @@ fun GroupedRowItem(
 }
 
 /* ==========================================================================
-   2. CREATE ORDER 4-STEP ANIMATED WIZARD — 100% Parity with Web OrderWizardPage
+   2. CREATE ORDER 4-STEP ANIMATED WIZARD â€” 100% Parity with Web OrderWizardPage
    (Real PNG Payment Logos + Cirebon Landmark GPS + Voucher + Live Wallet Pass)
    ========================================================================== */
 @Composable
@@ -469,7 +469,7 @@ fun CreateOrderScreen(
     var address by remember { mutableStateOf(defaultAddrObj?.fullAddress ?: "Jl. Kesambi No. 18, Cirebon") }
     var pickupLat by remember { mutableStateOf(defaultAddrObj?.lat ?: -6.732023) }
     var pickupLng by remember { mutableStateOf(defaultAddrObj?.lng ?: 108.552316) }
-    var pickupSlot by remember { mutableStateOf("Hari ini · 10:00 – 12:00 WIB") }
+    var pickupSlot by remember { mutableStateOf("Hari ini Â· 10:00 â€“ 12:00 WIB") }
     var notes by remember { mutableStateOf("") }
     var voucherCode by remember { mutableStateOf("") }
     var appliedVoucher by remember { mutableStateOf<ValidateVoucherData?>(null) }
@@ -566,7 +566,7 @@ fun CreateOrderScreen(
                                         )
                                         Column(Modifier.weight(1f)) {
                                             Text(svc.name, fontWeight = FontWeight.Bold, fontSize = 14.5.sp)
-                                            Text("${svc.etaHours} Jam · ${formatRupiah(svc.price)}/${svc.unit}", color = ForestTeal, fontWeight = FontWeight.Bold, fontSize = 12.5.sp)
+                                            Text("${svc.etaHours} Jam Â· ${formatRupiah(svc.price)}/${svc.unit}", color = ForestTeal, fontWeight = FontWeight.Bold, fontSize = 12.5.sp)
                                         }
                                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                             if (qty > 0) {
@@ -653,7 +653,7 @@ fun CreateOrderScreen(
                                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                                             ) {
                                                 Icon(Icons.Default.LocationOn, null, tint = ForestTeal, modifier = Modifier.size(18.dp))
-                                                Text("Titik Peta Cirebon · $km km dari Outlet Kesambi", fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = ForestTeal)
+                                                Text("Titik Peta Cirebon Â· $km km dari Outlet Kesambi", fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = ForestTeal)
                                             }
 
                                             Text("Pilih Area Cepat Cirebon atau Geser Pin Peta:", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = InkMuted)
@@ -709,10 +709,10 @@ fun CreateOrderScreen(
                                             LazyRow(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                                                 items(
                                                     listOf(
-                                                        "Hari ini · 10:00 – 12:00 WIB",
-                                                        "Hari ini · 13:00 – 15:00 WIB",
-                                                        "Hari ini · 16:00 – 18:00 WIB",
-                                                        "Besok · 08:00 – 10:00 WIB"
+                                                        "Hari ini Â· 10:00 â€“ 12:00 WIB",
+                                                        "Hari ini Â· 13:00 â€“ 15:00 WIB",
+                                                        "Hari ini Â· 16:00 â€“ 18:00 WIB",
+                                                        "Besok Â· 08:00 â€“ 10:00 WIB"
                                                     )
                                                 ) { slot ->
                                                     FilterChip(selected = pickupSlot == slot, onClick = { pickupSlot = slot }, label = { Text(slot, fontSize = 11.5.sp) })
@@ -753,7 +753,7 @@ fun CreateOrderScreen(
                                             ) { Text("Pakai") }
                                         }
                                         appliedVoucher?.let {
-                                            StatusPill("✓ ${it.code} aktif · Hemat ${formatRupiah(it.discountAmount)}", StatusSuccessBg, StatusSuccess)
+                                            StatusPill("âœ“ ${it.code} aktif Â· Hemat ${formatRupiah(it.discountAmount)}", StatusSuccessBg, StatusSuccess)
                                         }
                                     }
                                 }
@@ -858,7 +858,7 @@ fun CreateOrderScreen(
                                             Text(formatRupiah(subtotal), fontWeight = FontWeight.Bold, fontSize = 13.sp)
                                         }
                                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                            Text("Ongkir Kurir (≥ Rp50rb Gratis)", color = InkSecondary, fontSize = 13.sp)
+                                            Text("Ongkir Kurir (â‰¥ Rp50rb Gratis)", color = InkSecondary, fontSize = 13.sp)
                                             Text(if (deliveryFee == 0) "Gratis" else formatRupiah(deliveryFee), color = if (deliveryFee == 0) ForestTeal else InkPrimary, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                                         }
                                         if (discount > 0) {
@@ -973,7 +973,7 @@ fun MemberOrdersScreen(
                             Text(o.ticketCode, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
                             Text(formatRupiah(if (o.grandTotal > 0) o.grandTotal else o.totalAmount), fontWeight = FontWeight.ExtraBold, color = ForestTeal, fontSize = 16.sp)
                         }
-                        Text(o.items.joinToString(" · ") { "${it.serviceName} ×${if (it.qty % 1.0 == 0.0) it.qty.toInt() else it.qty}" }, fontSize = 13.sp, color = InkSecondary)
+                        Text(o.items.joinToString(" Â· ") { "${it.serviceName} Ã—${if (it.qty % 1.0 == 0.0) it.qty.toInt() else it.qty}" }, fontSize = 13.sp, color = InkSecondary)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                             StatusPill(statusLabel(o.status), ForestTealTint, ForestTeal)
                             StatusPill(
@@ -993,933 +993,3 @@ fun MemberOrdersScreen(
     }
 }
 
-/* ==========================================================================
-   4. ORDER DETAIL + PAYMENT PASS (Official PNG Logos) + COMPLAINT + REVIEW
-   ========================================================================== */
-@Composable
-fun OrderDetailScreen(
-    order: OrderDto?,
-    channels: List<ChannelMetaDto>,
-    codChannel: ChannelMetaDto?,
-    isLoading: Boolean,
-    onBack: () -> Unit,
-    onSync: (String) -> Unit,
-    onSwitchChannel: (String, String) -> Unit,
-    onDelete: (String) -> Unit,
-    onSubmitReview: (String, Int, String) -> Unit,
-    onSubmitComplaint: (String, String, String, String, () -> Unit) -> Unit,
-    onReorder: (String) -> Unit = {},
-    onConfirmWeight: (String, String) -> Unit = { _, _ -> }
-) {
-    val context = LocalContext.current
-    if (order == null) {
-        Box(Modifier.fillMaxSize().background(WarmAlabaster), contentAlignment = Alignment.Center) {
-            CircularProgressIndicator(color = ForestTeal)
-        }
-        return
-    }
-
-    val pay = order.payment
-    var reviewStars by remember { mutableStateOf(5) }
-    var reviewComment by remember { mutableStateOf("") }
-    var switchDialogOpen by remember { mutableStateOf(false) }
-    var complaintDialogOpen by remember { mutableStateOf(false) }
-    var complaintSubject by remember { mutableStateOf("Garansi cuci ulang / kendala hasil") }
-    var complaintDesc by remember { mutableStateOf("") }
-
-    val allChannels = remember(channels, codChannel) {
-        buildList {
-            addAll(channels)
-            codChannel?.let { add(it) }
-        }
-    }
-
-    fun copyToClipboard(label: String, text: String) {
-        val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-        cm.setPrimaryClip(ClipData.newPlainText(label, text))
-        Toast.makeText(context, "$label disalin!", Toast.LENGTH_SHORT).show()
-    }
-
-    AmbientMeshContainer {
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(18.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
-        ) {
-            item {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    IconButton(onClick = onBack, modifier = Modifier.clip(CircleShape).background(PureWhite)) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, "Kembali")
-                    }
-                    Column(Modifier.weight(1f)) {
-                        Text(order.ticketCode, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold)
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            StatusPill(statusLabel(order.status), ForestTealTint, ForestTeal)
-                            StatusPill(
-                                paymentStatusLabel(order.paymentStatus),
-                                if (order.paymentStatus == "lunas") StatusSuccessBg else StatusWarnBg,
-                                if (order.paymentStatus == "lunas") StatusSuccess else StatusWarn
-                            )
-                        }
-                    }
-                    FilledTonalIconButton(onClick = { onReorder(order.id) }) {
-                        Icon(Icons.Default.Replay, "Pesan Lagi", tint = ForestTeal)
-                    }
-                    FilledTonalIconButton(onClick = { complaintDialogOpen = true }) {
-                        Icon(Icons.Default.VerifiedUser, "Komplain / Garansi", tint = Terracotta)
-                    }
-                }
-            }
-
-            if (order.weightAdjustment?.status == "pending") {
-                item {
-                    BouncyGlowCard(cornerRadius = 20.dp, containerColor = TerracottaTint, borderColor = Terracotta) {
-                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text("Konfirmasi Berat Timbangan", fontWeight = FontWeight.ExtraBold, color = Terracotta, fontSize = 15.sp)
-                            Text(
-                                "${order.weightAdjustment.note} Total berubah dari ${formatRupiah(order.weightAdjustment.originalTotal ?: order.totalAmount)} menjadi ${formatRupiah(order.weightAdjustment.revisedTotal ?: order.totalAmount)}.",
-                                fontSize = 13.sp,
-                                color = InkSecondary
-                            )
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Button(onClick = { onConfirmWeight(order.id, "approve") }, shape = RoundedCornerShape(99.dp)) {
-                                    Text("Setujui Total Baru")
-                                }
-                                OutlinedButton(onClick = { onConfirmWeight(order.id, "reject") }, shape = RoundedCornerShape(99.dp)) {
-                                    Text("Cek Ulang")
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
-            // Apple Wallet Payment Pass with REAL Official PNG Logo
-            if (order.paymentStatus != "lunas" && order.status != "dibatalkan") {
-                item {
-                    val chId = pay?.channel ?: "qris"
-                    val variant = when {
-                        chId == "qris" || chId == "gopay" || chId == "cod" -> PassVariant.EMERALD
-                        chId == "alfamart" || chId == "indomaret" -> PassVariant.RETAIL
-                        else -> PassVariant.SAPPHIRE
-                    }
-
-                    MetallicWalletPass(variant = variant) {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                PaymentLogoPill(channel = chId, width = 82.dp, height = 38.dp, onDark = true)
-                                Column {
-                                    Text(pay?.channelLabel ?: "Tagihan Pembayaran", fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, color = PureWhite)
-                                    Text("Biaya Admin ${formatRupiah(order.paymentFee)}", fontSize = 11.5.sp, color = Color(0xDCFFFFFF))
-                                }
-                            }
-                            TextButton(onClick = { switchDialogOpen = true }) {
-                                Text("Ganti", color = MintGlow, fontWeight = FontWeight.ExtraBold)
-                            }
-                        }
-
-                        Spacer(Modifier.height(10.dp))
-                        Text(formatRupiah(if (order.grandTotal > 0) order.grandTotal else order.totalAmount), fontSize = 30.sp, fontWeight = FontWeight.ExtraBold, color = PureWhite)
-                        Spacer(Modifier.height(10.dp))
-
-                        pay?.vaNumber?.let { va ->
-                            Column(
-                                Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color(0x24FFFFFF)).padding(14.dp),
-                                verticalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                Text("NOMOR VIRTUAL ACCOUNT", fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = Color(0xDDFFFFFF))
-                                Text(va, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, color = PureWhite)
-                                Button(
-                                    onClick = { copyToClipboard("Nomor VA", va) },
-                                    colors = ButtonDefaults.buttonColors(containerColor = PureWhite, contentColor = SapphireDark),
-                                    shape = RoundedCornerShape(99.dp)
-                                ) {
-                                    Icon(Icons.Default.ContentCopy, null, modifier = Modifier.size(16.dp))
-                                    Spacer(Modifier.width(6.dp))
-                                    Text("Salin Nomor VA", fontWeight = FontWeight.Bold)
-                                }
-                            }
-                        }
-
-                        if (!pay?.billerCode.isNullOrBlank() && !pay?.billKey.isNullOrBlank()) {
-                            Column(
-                                Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color(0x24FFFFFF)).padding(14.dp),
-                                verticalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                Text("MANDIRI BILL PAYMENT", fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = Color(0xDDFFFFFF))
-                                Text("Biller: ${pay!!.billerCode} · Bill Key: ${pay.billKey}", fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, color = PureWhite)
-                                Button(
-                                    onClick = { copyToClipboard("Mandiri Bill Key", pay.billKey!!) },
-                                    colors = ButtonDefaults.buttonColors(containerColor = PureWhite, contentColor = SapphireDark),
-                                    shape = RoundedCornerShape(99.dp)
-                                ) {
-                                    Icon(Icons.Default.ContentCopy, null, modifier = Modifier.size(16.dp))
-                                    Spacer(Modifier.width(6.dp))
-                                    Text("Salin Bill Key", fontWeight = FontWeight.Bold)
-                                }
-                            }
-                        }
-
-                        pay?.paymentCode?.let { code ->
-                            Column(
-                                Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color(0x24FFFFFF)).padding(14.dp),
-                                verticalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                Text("KODE PEMBAYARAN GERAI", fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = Color(0xDDFFFFFF))
-                                Text(code, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, color = PureWhite)
-                                Button(
-                                    onClick = { copyToClipboard("Kode Bayar", code) },
-                                    colors = ButtonDefaults.buttonColors(containerColor = PureWhite, contentColor = InkPrimary),
-                                    shape = RoundedCornerShape(99.dp)
-                                ) { Text("Salin Kode", fontWeight = FontWeight.Bold) }
-                            }
-                        }
-
-                        pay?.redirectUrl?.let { url ->
-                            Button(
-                                onClick = {
-                                    runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
-                                        .onFailure { Toast.makeText(context, "Tidak dapat membuka tautan pembayaran.", Toast.LENGTH_SHORT).show() }
-                                },
-                                colors = ButtonDefaults.buttonColors(containerColor = PureWhite, contentColor = InkPrimary),
-                                shape = RoundedCornerShape(99.dp),
-                                modifier = Modifier.fillMaxWidth()
-                            ) { Text("Lanjutkan ke Aplikasi Pembayaran", fontWeight = FontWeight.Bold) }
-                        }
-
-                        pay?.qrUrl?.let { qrUrl ->
-                            Column(
-                                Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(PureWhite).padding(16.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(10.dp)
-                            ) {
-                                QrisEwalletLogoStrip(onDark = false)
-                                AsyncImage(model = qrUrl, contentDescription = "QRIS LaundryKu", modifier = Modifier.size(200.dp))
-                                Text("Pindai lewat DANA, GoPay, OVO, ShopeePay & M-Banking", fontSize = 11.5.sp, color = InkSecondary, fontWeight = FontWeight.SemiBold)
-                            }
-                        }
-
-                        Spacer(Modifier.height(10.dp))
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            if (pay?.midtransOrderId != null) {
-                                Button(
-                                    onClick = { onSync(order.id) },
-                                    enabled = !isLoading,
-                                    colors = ButtonDefaults.buttonColors(containerColor = PureWhite, contentColor = ForestTeal),
-                                    shape = RoundedCornerShape(99.dp),
-                                    modifier = Modifier.weight(1f)
-                                ) { Text("Cek Status", fontWeight = FontWeight.ExtraBold) }
-                            }
-                            pay?.simulatorUrl?.let { sim ->
-                                OutlinedButton(
-                                    onClick = { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(sim))) } },
-                                    colors = ButtonDefaults.outlinedButtonColors(contentColor = PureWhite),
-                                    shape = RoundedCornerShape(99.dp),
-                                    modifier = Modifier.weight(1f)
-                                ) { Text("Simulator", fontWeight = FontWeight.Bold) }
-                            }
-                        }
-                    }
-                }
-            }
-
-            // Receipt Summary Card with Scannable Native QR Ticket Code (1:1 parity with Web!)
-            item {
-                BouncyGlowCard(cornerRadius = 22.dp) {
-                    Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Text("STRUK DIGITAL · ${order.outletName.uppercase()}", fontSize = 10.5.sp, fontWeight = FontWeight.ExtraBold, color = ForestTeal)
-                                Text(order.ticketCode, fontWeight = FontWeight.ExtraBold, fontSize = 18.sp)
-                                Text("${order.customerName} · ${order.customerPhone}", fontSize = 12.5.sp, color = InkSecondary)
-                                pay?.channel?.let {
-                                    Spacer(Modifier.height(2.dp))
-                                    PaymentLogoPill(channel = it, width = 62.dp, height = 28.dp)
-                                }
-                            }
-                            QrTicketImage(content = "LAUNDRYKU:${order.ticketCode}", size = 78.dp)
-                        }
-                        HorizontalDivider()
-                        order.items.forEach { i ->
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Text("${i.serviceName} (${if (i.qty % 1.0 == 0.0) i.qty.toInt() else i.qty} ${i.unit})", fontSize = 13.5.sp)
-                                Text(formatRupiah(i.subtotal), fontWeight = FontWeight.Bold)
-                            }
-                        }
-                        if (order.addons.isNotEmpty()) {
-                            order.addons.forEach { a ->
-                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                    Text("Tambahan: ${a.name}", fontSize = 12.5.sp, color = InkSecondary)
-                                    Text("+${formatRupiah(a.price)}", fontWeight = FontWeight.SemiBold)
-                                }
-                            }
-                        }
-                        HorizontalDivider()
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text("Ongkir Kurir", color = InkSecondary, fontSize = 13.sp)
-                            Text(if (order.deliveryFee == 0) "GRATIS" else formatRupiah(order.deliveryFee), fontWeight = FontWeight.SemiBold)
-                        }
-                        if (order.discountAmount > 0) {
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Text("Diskon Voucher", color = StatusSuccess, fontSize = 13.sp)
-                                Text("-${formatRupiah(order.discountAmount)}", color = StatusSuccess, fontWeight = FontWeight.Bold)
-                            }
-                        }
-                        if (order.paymentFee > 0) {
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Text("Biaya Layanan", color = InkSecondary, fontSize = 13.sp)
-                                Text(formatRupiah(order.paymentFee))
-                            }
-                        }
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text("Total Akhir", fontWeight = FontWeight.ExtraBold, fontSize = 15.5.sp)
-                            Text(formatRupiah(if (order.grandTotal > 0) order.grandTotal else order.totalAmount), fontWeight = FontWeight.ExtraBold, fontSize = 18.sp, color = ForestTeal)
-                        }
-                        if (order.pickupAddress.isNotBlank()) {
-                            HorizontalDivider()
-                            Text("Alamat: ${order.pickupAddress}", fontSize = 12.5.sp, color = InkSecondary)
-                            if (order.pickupLat != null && order.pickupLng != null) {
-                                Text("Pin GPS: ${order.pickupLat}, ${order.pickupLng}", fontSize = 11.5.sp, color = ForestTeal, fontWeight = FontWeight.SemiBold)
-                            }
-                        }
-                    }
-                }
-            }
-
-            // Timeline
-            if (order.statusHistory.isNotEmpty()) {
-                item {
-                    BouncyGlowCard(cornerRadius = 22.dp) {
-                        Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Text("Riwayat Proses Cucian", fontWeight = FontWeight.ExtraBold, fontSize = 15.5.sp)
-                            order.statusHistory.reversed().forEachIndexed { idx, h ->
-                                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Top) {
-                                    Icon(Icons.Default.CheckCircle, null, tint = if (idx == 0) ForestTeal else InkMuted, modifier = Modifier.size(18.dp))
-                                    Column {
-                                        Text(h.label, fontWeight = FontWeight.Bold, fontSize = 13.5.sp)
-                                        if (h.note.isNotBlank()) Text(h.note, fontSize = 12.5.sp, color = InkSecondary)
-                                        Text(h.actorName, fontSize = 11.5.sp, color = InkMuted)
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
-            // Review widget (show existing + adminReply OR submit form)
-            if (order.status == "selesai") {
-                item {
-                    BouncyGlowCard(cornerRadius = 22.dp) {
-                        Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Text("Ulasan Layanan", fontWeight = FontWeight.ExtraBold, fontSize = 15.5.sp)
-                            if (order.review != null) {
-                                Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                                    repeat(order.review.rating) {
-                                        Icon(Icons.Default.Star, null, tint = Color(0xFFD99B26), modifier = Modifier.size(18.dp))
-                                    }
-                                }
-                                Text("“${order.review.comment}”", fontSize = 14.sp, color = InkSecondary)
-                                if (!order.review.adminReply.isNullOrBlank()) {
-                                    Column(
-                                        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(ForestTealTint).padding(12.dp)
-                                    ) {
-                                        Text("Balasan Outlet LaundryKu", fontSize = 11.5.sp, fontWeight = FontWeight.ExtraBold, color = ForestTeal)
-                                        Text(order.review.adminReply, fontSize = 13.sp, color = InkPrimary)
-                                    }
-                                }
-                            } else if (!order.hasReview) {
-                                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    (1..5).forEach { n ->
-                                        IconButton(onClick = { reviewStars = n }) {
-                                            Icon(Icons.Default.Star, "$n bintang", tint = if (n <= reviewStars) Color(0xFFD99B26) else SoftTray)
-                                        }
-                                    }
-                                }
-                                OutlinedTextField(
-                                    value = reviewComment,
-                                    onValueChange = { reviewComment = it },
-                                    label = { Text("Komentar Anda") },
-                                    shape = RoundedCornerShape(14.dp),
-                                    modifier = Modifier.fillMaxWidth()
-                                )
-                                Button(onClick = { onSubmitReview(order.id, reviewStars, reviewComment) }, shape = RoundedCornerShape(99.dp)) {
-                                    Text("Kirim Ulasan", fontWeight = FontWeight.Bold)
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
-            // Action Buttons: Komplain & Delete Unpaid
-            item {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilledTonalButton(
-                        onClick = { complaintDialogOpen = true },
-                        shape = RoundedCornerShape(99.dp),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Icon(Icons.Default.VerifiedUser, null, modifier = Modifier.size(17.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text("Ajukan Komplain / Garansi Cuci Ulang", fontWeight = FontWeight.Bold)
-                    }
-                    if (order.paymentStatus != "lunas" && order.status in listOf("menunggu_jemput", "antrean_cuci", "dibatalkan")) {
-                        OutlinedButton(
-                            onClick = { onDelete(order.id) },
-                            colors = ButtonDefaults.outlinedButtonColors(contentColor = StatusDanger),
-                            shape = RoundedCornerShape(99.dp),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Icon(Icons.Default.Delete, null, modifier = Modifier.size(17.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text("Hapus Pesanan Ini")
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    // Switch Payment Channel Dialog with Official PNG Logos
-    if (switchDialogOpen) {
-        AlertDialog(
-            onDismissRequest = { switchDialogOpen = false },
-            title = { Text("Ganti Kanal Pembayaran", fontWeight = FontWeight.ExtraBold) },
-            text = {
-                LazyColumn(modifier = Modifier.heightIn(max = 360.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(allChannels) { ch ->
-                        val fee = computeFeeFromChannel(ch, order.totalAmount)
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(WarmAlabaster)
-                                .clickable {
-                                    switchDialogOpen = false
-                                    onSwitchChannel(order.id, ch.id)
-                                }
-                                .padding(10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            PaymentLogoPill(channel = ch.id, width = 58.dp, height = 28.dp)
-                            Column(Modifier.weight(1f)) {
-                                Text(ch.shortLabel.ifBlank { ch.label }, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                                Text(if (fee == 0) "Gratis" else "+${formatRupiah(fee)}", fontSize = 11.5.sp, color = InkMuted)
-                            }
-                        }
-                    }
-                }
-            },
-            confirmButton = { TextButton(onClick = { switchDialogOpen = false }) { Text("Tutup") } }
-        )
-    }
-
-    // Complaint / Warranty Dialog
-    if (complaintDialogOpen) {
-        AlertDialog(
-            onDismissRequest = { complaintDialogOpen = false },
-            title = { Text("Komplain & Garansi", fontWeight = FontWeight.ExtraBold) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("Pesanan ${order.ticketCode}", fontSize = 12.5.sp, color = ForestTeal, fontWeight = FontWeight.Bold)
-                    OutlinedTextField(value = complaintSubject, onValueChange = { complaintSubject = it }, label = { Text("Judul Kendala") }, modifier = Modifier.fillMaxWidth())
-                    OutlinedTextField(value = complaintDesc, onValueChange = { complaintDesc = it }, label = { Text("Uraian Detail") }, minLines = 3, modifier = Modifier.fillMaxWidth())
-                }
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        onSubmitComplaint(order.id, order.ticketCode, complaintSubject, complaintDesc) {
-                            complaintDialogOpen = false
-                            complaintDesc = ""
-                        }
-                    },
-                    enabled = complaintSubject.isNotBlank() && complaintDesc.isNotBlank()
-                ) { Text("Kirim Tiket") }
-            },
-            dismissButton = { TextButton(onClick = { complaintDialogOpen = false }) { Text("Batal") } }
-        )
-    }
-}
-
-/* ==========================================================================
-   5. MEMBER CHAT SCREEN
-   ========================================================================== */
-@Composable
-fun MemberChatScreen(state: UiState, onRefresh: () -> Unit, onSend: (String) -> Unit) {
-    var draft by remember { mutableStateOf("") }
-    Column(Modifier.fillMaxSize().background(WarmAlabaster)) {
-        Row(
-            Modifier.fillMaxWidth().background(PureWhite).padding(horizontal = 18.dp, vertical = 14.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column {
-                Text("Chat Outlet LaundryKu", fontWeight = FontWeight.ExtraBold, fontSize = 18.sp)
-                Text("Pesan langsung diteruskan ke petugas outlet", fontSize = 12.sp, color = InkMuted)
-            }
-            IconButton(onClick = onRefresh) { Icon(Icons.Default.Refresh, null, tint = ForestTeal) }
-        }
-        LazyColumn(
-            modifier = Modifier.weight(1f).fillMaxWidth(),
-            contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            items(state.chatMessages) { m ->
-                val mine = m.senderRole == "member"
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalAlignment = if (mine) Alignment.End else Alignment.Start
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(18.dp))
-                            .background(if (mine) ForestTeal else PureWhite)
-                            .padding(horizontal = 14.dp, vertical = 10.dp)
-                    ) {
-                        Column {
-                            if (!mine) Text(m.senderName, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = ForestTeal)
-                            Text(m.body, color = if (mine) PureWhite else InkPrimary, fontSize = 14.sp)
-                        }
-                    }
-                }
-            }
-        }
-        Row(
-            Modifier.fillMaxWidth().background(PureWhite).padding(12.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            OutlinedTextField(
-                value = draft,
-                onValueChange = { draft = it },
-                placeholder = { Text("Tulis pesan ke outlet...") },
-                shape = RoundedCornerShape(99.dp),
-                modifier = Modifier.weight(1f),
-                singleLine = true
-            )
-            IconButton(
-                onClick = {
-                    if (draft.isNotBlank()) {
-                        onSend(draft)
-                        draft = ""
-                    }
-                },
-                modifier = Modifier.clip(CircleShape).background(ForestTeal)
-            ) { Icon(Icons.AutoMirrored.Filled.Send, null, tint = PureWhite) }
-        }
-    }
-}
-
-/* ==========================================================================
-   6. MEMBER ADDRESSES CRUD SCREEN (with Cirebon Landmark GPS)
-   ========================================================================== */
-@Composable
-fun MemberAddressesScreen(
-    user: UserDto?,
-    onBack: () -> Unit,
-    onAddAddress: (AddressPayload, () -> Unit) -> Unit,
-    onSetDefault: (String) -> Unit,
-    onDeleteAddress: (String) -> Unit
-) {
-    var addOpen by remember { mutableStateOf(false) }
-    var label by remember { mutableStateOf("Rumah") }
-    var recipient by remember { mutableStateOf(user?.name ?: "") }
-    var phone by remember { mutableStateOf(user?.phone ?: "") }
-    var fullAddress by remember { mutableStateOf("") }
-    var notes by remember { mutableStateOf("") }
-    var lat by remember { mutableStateOf(-6.732023) }
-    var lng by remember { mutableStateOf(108.552316) }
-
-    AmbientMeshContainer {
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(18.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            item {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        IconButton(onClick = onBack, modifier = Modifier.clip(CircleShape).background(PureWhite)) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, "Kembali")
-                        }
-                        Text("Buku Alamat", fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
-                    }
-                    Button(onClick = { addOpen = true }, shape = RoundedCornerShape(99.dp)) {
-                        Icon(Icons.Default.Add, null, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(4.dp))
-                        Text("Tambah")
-                    }
-                }
-            }
-            items(user?.addresses ?: emptyList()) { addr ->
-                BouncyGlowCard(cornerRadius = 20.dp, borderColor = if (addr.isDefault) ForestTeal else HairlineBorder) {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                            Text(addr.label, fontWeight = FontWeight.ExtraBold, fontSize = 15.5.sp)
-                            if (addr.isDefault) StatusPill("UTAMA", ForestTealTint, ForestTeal)
-                        }
-                        Text("${addr.recipientName} · ${addr.phone}", fontWeight = FontWeight.SemiBold, fontSize = 13.5.sp)
-                        Text(addr.fullAddress, fontSize = 13.sp, color = InkSecondary)
-                        if (addr.lat != null && addr.lng != null) {
-                            Text("Pin GPS: ${addr.lat}, ${addr.lng} (${haversineKmFromOutlet(addr.lat, addr.lng)} km)", fontSize = 11.5.sp, color = ForestTeal, fontWeight = FontWeight.Bold)
-                        }
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            if (!addr.isDefault) {
-                                FilledTonalButton(onClick = { onSetDefault(addr.id) }, shape = RoundedCornerShape(99.dp)) { Text("Jadikan Utama", fontSize = 12.sp) }
-                            }
-                            OutlinedButton(
-                                onClick = { onDeleteAddress(addr.id) },
-                                colors = ButtonDefaults.outlinedButtonColors(contentColor = StatusDanger),
-                                shape = RoundedCornerShape(99.dp)
-                            ) { Text("Hapus", fontSize = 12.sp) }
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    if (addOpen) {
-        AlertDialog(
-            onDismissRequest = { addOpen = false },
-            title = { Text("Tambah Alamat Baru", fontWeight = FontWeight.ExtraBold) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        items(CIREBON_LANDMARKS) { lm ->
-                            SuggestionChip(
-                                onClick = {
-                                    lat = lm.lat; lng = lm.lng; fullAddress = lm.address
-                                },
-                                label = { Text(lm.label, fontSize = 11.sp) }
-                            )
-                        }
-                    }
-                    InteractiveCirebonMap(
-                        lat = lat,
-                        lng = lng,
-                        height = 150.dp,
-                        onPinMoved = { newLat, newLng -> lat = newLat; lng = newLng }
-                    )
-                    OutlinedTextField(value = label, onValueChange = { label = it }, label = { Text("Label (Rumah/Kos)") }, singleLine = true)
-                    OutlinedTextField(value = recipient, onValueChange = { recipient = it }, label = { Text("Penerima") }, singleLine = true)
-                    OutlinedTextField(value = phone, onValueChange = { phone = it }, label = { Text("No. HP") }, singleLine = true)
-                    OutlinedTextField(value = fullAddress, onValueChange = { fullAddress = it }, label = { Text("Alamat Lengkap") })
-                    OutlinedTextField(value = notes, onValueChange = { notes = it }, label = { Text("Patokan (Opsional)") }, singleLine = true)
-                }
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        onAddAddress(
-                            AddressPayload(label, recipient, phone, fullAddress, "Cirebon", notes, lat, lng, user?.addresses.isNullOrEmpty())
-                        ) {
-                            addOpen = false
-                            fullAddress = ""
-                            notes = ""
-                        }
-                    },
-                    enabled = label.isNotBlank() && fullAddress.isNotBlank()
-                ) { Text("Simpan") }
-            },
-            dismissButton = { TextButton(onClick = { addOpen = false }) { Text("Batal") } }
-        )
-    }
-}
-
-/* ==========================================================================
-   7. MEMBER COMPLAINTS & WARRANTY SCREEN
-   ========================================================================== */
-@Composable
-fun MemberComplaintsScreen(
-    state: UiState,
-    onBack: () -> Unit,
-    onCreateComplaint: (String?, String, String, String, () -> Unit) -> Unit,
-    onReplyComplaint: (String, String, () -> Unit) -> Unit = { _, _, _ -> }
-) {
-    var open by remember { mutableStateOf(false) }
-    var subject by remember { mutableStateOf("") }
-    var description by remember { mutableStateOf("") }
-    var selectedOrder by remember { mutableStateOf<OrderDto?>(null) }
-    var replyTarget by remember { mutableStateOf<ComplaintDto?>(null) }
-    var replyText by remember { mutableStateOf("") }
-
-    AmbientMeshContainer {
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(18.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            item {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        IconButton(onClick = onBack, modifier = Modifier.clip(CircleShape).background(PureWhite)) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, "Kembali")
-                        }
-                        Text("Komplain & Garansi", fontSize = 21.sp, fontWeight = FontWeight.ExtraBold)
-                    }
-                    Button(onClick = { open = true }, shape = RoundedCornerShape(99.dp)) {
-                        Icon(Icons.Default.Add, null, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(4.dp))
-                        Text("Ajukan")
-                    }
-                }
-            }
-            if (state.complaints.isEmpty()) {
-                item {
-                    BouncyGlowCard(cornerRadius = 20.dp) {
-                        Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Icon(Icons.Default.VerifiedUser, null, tint = ForestTeal, modifier = Modifier.size(34.dp))
-                            Text("Belum ada komplain", fontWeight = FontWeight.Bold)
-                            Text("Nikmati jaminan garansi cuci ulang gratis jika ada kendala.", fontSize = 13.sp, color = InkMuted)
-                        }
-                    }
-                }
-            } else {
-                items(state.complaints) { c ->
-                    BouncyGlowCard(cornerRadius = 20.dp) {
-                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                                StatusPill(
-                                    when (c.status) {
-                                        "selesai" -> "Selesai"
-                                        "diproses" -> "Diproses"
-                                        else -> "Menunggu Outlet"
-                                    },
-                                    if (c.status == "selesai") StatusSuccessBg else TerracottaTint,
-                                    if (c.status == "selesai") StatusSuccess else Terracotta
-                                )
-                                if (c.ticketCode.isNotBlank()) Text(c.ticketCode, fontWeight = FontWeight.Bold, fontSize = 12.sp, color = InkMuted)
-                            }
-                            Text(c.subject, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
-                            Text(c.description, fontSize = 13.sp, color = InkSecondary)
-                            if (c.resolution.isNotBlank()) {
-                                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(ForestTealTint).padding(12.dp)) {
-                                    Text("Tindak Lanjut Outlet (${c.resolvedBy})", fontWeight = FontWeight.ExtraBold, fontSize = 11.5.sp, color = ForestTeal)
-                                    Text(c.resolution, fontSize = 13.sp)
-                                }
-                            }
-                            if (c.replies.isNotEmpty()) {
-                                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    c.replies.forEach { r ->
-                                        Text("${r.senderName}: ${r.body}", fontSize = 12.sp, color = if (r.senderRole == "member") InkSecondary else ForestTeal)
-                                    }
-                                }
-                            }
-                            if (c.status != "selesai") {
-                                FilledTonalButton(onClick = { replyTarget = c; replyText = "" }, shape = RoundedCornerShape(99.dp)) {
-                                    Text("Balas Outlet", fontSize = 12.sp)
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    if (open) {
-        AlertDialog(
-            onDismissRequest = { open = false },
-            title = { Text("Buat Tiket Garansi", fontWeight = FontWeight.ExtraBold) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    if (state.orders.isNotEmpty()) {
-                        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            items(state.orders.take(5)) { o ->
-                                FilterChip(
-                                    selected = selectedOrder?.id == o.id,
-                                    onClick = { selectedOrder = if (selectedOrder?.id == o.id) null else o },
-                                    label = { Text(o.ticketCode, fontSize = 11.sp) }
-                                )
-                            }
-                        }
-                    }
-                    OutlinedTextField(value = subject, onValueChange = { subject = it }, label = { Text("Judul Kendala") }, singleLine = true)
-                    OutlinedTextField(value = description, onValueChange = { description = it }, label = { Text("Penjelasan Detail") }, minLines = 3)
-                }
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        onCreateComplaint(selectedOrder?.id, selectedOrder?.ticketCode ?: "", subject, description) {
-                            open = false; subject = ""; description = ""
-                        }
-                    },
-                    enabled = subject.isNotBlank() && description.isNotBlank()
-                ) { Text("Kirim") }
-            },
-            dismissButton = { TextButton(onClick = { open = false }) { Text("Batal") } }
-        )
-    }
-
-    replyTarget?.let { target ->
-        AlertDialog(
-            onDismissRequest = { replyTarget = null },
-            title = { Text("Balas Komplain", fontWeight = FontWeight.ExtraBold) },
-            text = { OutlinedTextField(value = replyText, onValueChange = { replyText = it }, label = { Text("Pesan untuk outlet") }, minLines = 2) },
-            confirmButton = {
-                Button(onClick = { onReplyComplaint(target.id, replyText) { replyTarget = null } }, enabled = replyText.isNotBlank()) { Text("Kirim") }
-            },
-            dismissButton = { TextButton(onClick = { replyTarget = null }) { Text("Batal") } }
-        )
-    }
-}
-
-/* ==========================================================================
-   8. PROFILE SCREEN — Obsidian Charcoal Metallic Pass + Apple Settings List
-   ========================================================================== */
-@Composable
-fun ProfileScreen(
-    user: UserDto?,
-    hasAppPin: Boolean = false,
-    onUpdateProfile: (String, String, String?, String?, () -> Unit) -> Unit,
-    onOpenPoints: () -> Unit = {},
-    onOpenSecurity: () -> Unit = {},
-    onOpenAddresses: () -> Unit,
-    onOpenComplaints: () -> Unit,
-    onLogout: () -> Unit
-) {
-    var editOpen by remember { mutableStateOf(false) }
-    var name by remember(user) { mutableStateOf(user?.name ?: "") }
-    var phone by remember(user) { mutableStateOf(user?.phone ?: "") }
-    var currentPw by remember { mutableStateOf("") }
-    var newPw by remember { mutableStateOf("") }
-
-    val initials = (user?.name ?: "M").split(" ").mapNotNull { it.firstOrNull()?.uppercaseChar() }.take(2).joinToString("")
-    val points = user?.points ?: 0
-    val target = if (points >= 500) 1000 else 500
-    val pct = (points.toFloat() / target.toFloat()).coerceIn(0.05f, 1f)
-
-    AmbientMeshContainer {
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(20.dp),
-            verticalArrangement = Arrangement.spacedBy(18.dp)
-        ) {
-            item { Text("Profil & Keamanan", fontSize = 28.sp, fontWeight = FontWeight.ExtraBold) }
-
-            // Obsidian Charcoal Metallic Membership Pass (1:1 parity with Web ProfilePage)
-            item {
-                MetallicWalletPass(variant = PassVariant.OBSIDIAN) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                        Box(
-                            modifier = Modifier.size(52.dp).clip(CircleShape).background(ForestTeal),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(initials, color = PureWhite, fontWeight = FontWeight.ExtraBold, fontSize = 18.sp)
-                        }
-                        Column(Modifier.weight(1f)) {
-                            Text(user?.name ?: "-", fontSize = 19.sp, fontWeight = FontWeight.ExtraBold, color = PureWhite)
-                            Text("${user?.email ?: "-"} · ${user?.role?.uppercase()}", fontSize = 12.5.sp, color = Color(0xCCFFFFFF))
-                        }
-                    }
-                    Spacer(Modifier.height(16.dp))
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        StatusPill("${(user?.tier ?: "Bronze").uppercase()} MEMBER", Color(0x26FFFFFF), PureWhite)
-                        Text("$points / $target Poin", fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = MintGlow)
-                    }
-                    Spacer(Modifier.height(10.dp))
-                    Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(99.dp)).background(Color(0x29FFFFFF))) {
-                        Box(Modifier.fillMaxWidth(pct).fillMaxHeight().clip(RoundedCornerShape(99.dp)).background(MintGlow))
-                    }
-                    Spacer(Modifier.height(8.dp))
-                    Text("+1 poin otomatis setiap Rp 1.000 pesanan lunas", fontSize = 11.5.sp, color = Color(0xB8FFFFFF))
-                }
-            }
-
-            // Apple Grouped Settings List
-            item {
-                BouncyGlowCard(cornerRadius = 22.dp) {
-                    GroupedRowItem(
-                        icon = Icons.Default.Person,
-                        iconBg = ForestTealTint,
-                        iconFg = ForestTeal,
-                        title = "Edit Data Diri & Nomor HP",
-                        subtitle = "Ubah nama dan kontak aktif Anda",
-                        onClick = { editOpen = true }
-                    )
-                    HorizontalDivider(color = HairlineBorder)
-                    GroupedRowItem(
-                        icon = Icons.Default.Security,
-                        iconBg = ForestTealTint,
-                        iconFg = ForestTeal,
-                        title = "Pusat Keamanan & Preferensi",
-                        subtitle = buildString {
-                            append(if (user?.twoFactor?.enabled == true) "2FA Aktif" else "2FA Belum Aktif")
-                            append(" · ")
-                            append(if (hasAppPin) "PIN Aktif" else "PIN Off")
-                            append(" · Sesi & Email")
-                        },
-                        onClick = onOpenSecurity
-                    )
-                    if (user?.role == "member") {
-                        HorizontalDivider(color = HairlineBorder)
-                        GroupedRowItem(
-                            icon = Icons.Default.CardGiftcard,
-                            iconBg = StatusWarnBg,
-                            iconFg = StatusWarn,
-                            title = "Poin & Tukar Hadiah ($points Poin)",
-                            subtitle = "Tukar poin menjadi voucher potongan cucian",
-                            onClick = onOpenPoints
-                        )
-                        HorizontalDivider(color = HairlineBorder)
-                        GroupedRowItem(
-                            icon = Icons.Default.LocationOn,
-                            iconBg = ForestTealTint,
-                            iconFg = ForestTeal,
-                            title = "Buku Alamat (${user.addresses.size})",
-                            subtitle = "Kelola alamat penjemputan & pin lokasi Cirebon",
-                            onClick = onOpenAddresses
-                        )
-                        HorizontalDivider(color = HairlineBorder)
-                        GroupedRowItem(
-                            icon = Icons.Default.VerifiedUser,
-                            iconBg = StatusWarnBg,
-                            iconFg = StatusWarn,
-                            title = "Komplain & Garansi",
-                            subtitle = "Klaim garansi cuci ulang & diskusi langsung",
-                            onClick = onOpenComplaints
-                        )
-                    }
-                    HorizontalDivider(color = HairlineBorder)
-                    GroupedRowItem(
-                        icon = Icons.AutoMirrored.Filled.Logout,
-                        iconBg = StatusDangerBg,
-                        iconFg = StatusDanger,
-                        title = "Keluar dari Akun",
-                        subtitle = "Akhiri sesi di perangkat ini",
-                        titleColor = StatusDanger,
-                        onClick = onLogout
-                    )
-                }
-            }
-        }
-    }
-
-    if (editOpen) {
-        AlertDialog(
-            onDismissRequest = { editOpen = false },
-            title = { Text("Edit Profil & Sandi", fontWeight = FontWeight.ExtraBold) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Nama Lengkap") }, singleLine = true)
-                    OutlinedTextField(value = phone, onValueChange = { phone = it }, label = { Text("Nomor HP / WA") }, singleLine = true)
-                    OutlinedTextField(value = currentPw, onValueChange = { currentPw = it }, label = { Text("Sandi Lama (Opsional)") }, visualTransformation = PasswordVisualTransformation(), singleLine = true)
-                    OutlinedTextField(value = newPw, onValueChange = { newPw = it }, label = { Text("Sandi Baru (min. 8)") }, visualTransformation = PasswordVisualTransformation(), singleLine = true)
-                }
-            },
-            confirmButton = {
-                Button(onClick = {
-                    onUpdateProfile(name, phone, currentPw, newPw) {
-                        editOpen = false; currentPw = ""; newPw = ""
-                    }
-                }) { Text("Simpan") }
-            },
-            dismissButton = { TextButton(onClick = { editOpen = false }) { Text("Batal") } }
-        )
-    }
-}

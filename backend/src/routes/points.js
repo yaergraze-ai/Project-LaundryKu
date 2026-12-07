@@ -79,20 +79,27 @@ pointsRouter.post('/redeem', requireAuth, async (req, res, next) => {
       });
     }
 
-    const code = `POIN-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
+    const code = `POIN-${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
     const expiresAt = new Date(Date.now() + 30 * 86400000);
-    const voucher = await Voucher.create({
-      code,
-      title: `Tukar Poin · ${reward.title}`,
-      discountType: 'fixed',
-      discountValue: reward.discountValue,
-      minOrder: reward.minOrderAmount,
-      maxDiscount: reward.discountValue,
-      quota: 1,
-      usedCount: 0,
-      expiresAt,
-      isActive: true,
-    });
+    let voucher;
+    try {
+      voucher = await Voucher.create({
+        code,
+        title: `Tukar Poin · ${reward.title}`,
+        discountType: 'fixed',
+        discountValue: reward.discountValue,
+        minOrder: reward.minOrderAmount,
+        maxDiscount: reward.discountValue,
+        quota: 1,
+        usedCount: 0,
+        expiresAt,
+        isActive: true,
+      });
+    } catch (voucherErr) {
+      // Refund deducted points if voucher creation fails
+      await User.updateOne({ _id: req.user._id }, { $inc: { points: reward.pointsCost } }).catch(() => {});
+      throw voucherErr;
+    }
 
     const log = await PointLog.create({
       userId: updatedUser._id,

@@ -119,18 +119,34 @@ ordersRouter.get('/courier/cod-summary', requireAuth, requireRole('kurir', 'staf
       'payment.channel': { $in: ['cod', 'cash'] },
       ...(isKurir ? { courierId: req.user._id } : { courierId: { $ne: null } }),
     };
-    const codOrders = await Order.find(match)
-      .select('ticketCode customerName totalAmount courierId courierName courierCodSettled courierCodSettledAt payment.paidAt')
-      .sort({ 'payment.paidAt': -1 })
-      .limit(100)
-      .lean();
+    const [codOrders, codAgg] = await Promise.all([
+      Order.find(match)
+        .select('ticketCode customerName totalAmount courierId courierName courierCodSettled courierCodSettledAt payment.paidAt')
+        .sort({ 'payment.paidAt': -1 })
+        .limit(100)
+        .lean(),
+      Order.aggregate([
+        { $match: match },
+        {
+          $group: {
+            _id: null,
+            unsettledAmount: {
+              $sum: { $cond: [{ $eq: ['$courierCodSettled', true] }, 0, '$totalAmount'] },
+            },
+            settledAmount: {
+              $sum: { $cond: [{ $eq: ['$courierCodSettled', true] }, '$totalAmount', 0] },
+            },
+            unsettledCount: {
+              $sum: { $cond: [{ $eq: ['$courierCodSettled', true] }, 0, 1] },
+            },
+          },
+        },
+      ]),
+    ]);
 
-    let unsettledAmount = 0;
-    let settledAmount = 0;
-    for (const o of codOrders) {
-      if (o.courierCodSettled) settledAmount += Number(o.totalAmount || 0);
-      else unsettledAmount += Number(o.totalAmount || 0);
-    }
+    const agg = codAgg[0] || { unsettledAmount: 0, settledAmount: 0, unsettledCount: 0 };
+    const unsettledAmount = Number(agg.unsettledAmount || 0);
+    const settledAmount = Number(agg.settledAmount || 0);
 
     return res.json({
       sukses: true,
@@ -138,7 +154,7 @@ ordersRouter.get('/courier/cod-summary', requireAuth, requireRole('kurir', 'staf
         unsettledAmount,
         settledAmount,
         totalCollected: unsettledAmount + settledAmount,
-        unsettledCount: codOrders.filter((o) => !o.courierCodSettled).length,
+        unsettledCount: Number(agg.unsettledCount || 0),
         orders: codOrders,
       },
       pesan: 'Rekap setoran tunai/COD kurir berhasil dimuat.',
@@ -617,21 +633,34 @@ ordersRouter.put('/:id/weight-confirm', requireAuth, async (req, res, next) => {
     if (req.user.role === 'member' && String(order.memberId) !== String(req.user._id)) {
       return res.status(403).json({ sukses: false, pesan: 'Anda tidak berhak mengonfirmasi pesanan ini.' });
     }
+    if (order.paymentStatus === 'lunas') {
+      return res.status(400).json({ sukses: false, pesan: 'Pesanan yang sudah lunas tidak dapat disesuaikan beratnya.' });
+    }
     if (order.weightAdjustment?.status !== 'pending') {
       return res.status(400).json({ sukses: false, pesan: 'Tidak ada penyesuaian berat yang menunggu persetujuan.' });
     }
 
     const decision = String(req.body?.decision || 'approve').toLowerCase();
     if (decision === 'approve') {
-      order.totalAmount = order.weightAdjustment.revisedTotal;
-      order.grandTotal = order.weightAdjustment.revisedTotal + (order.paymentFee || 0);
+      const revisedTotal = order.weightAdjustment.revisedTotal;
+      const hadPendingDigital = order.paymentStatus === 'menunggu_pembayaran' && Boolean(order.payment?.midtransOrderId);
+      order.totalAmount = revisedTotal;
+      order.paymentFee = 0;
+      order.grandTotal = revisedTotal;
+      if (hadPendingDigital) {
+        // Clear stale Midtrans invoice so customer cannot pay old lower grossAmount
+        order.paymentStatus = 'belum_bayar';
+        order.payment = {};
+      }
       order.weightAdjustment.status = 'approved';
       order.statusHistory.push({
         status: order.status,
         label: 'Berat Timbang Disetujui',
         actorName: req.user.name,
         actorRole: req.user.role,
-        note: `Pelanggan menyetujui berat ${order.weightAdjustment.actualWeightKg} kg (total Rp ${order.totalAmount.toLocaleString('id-ID')}).`,
+        note: hadPendingDigital
+          ? `Pelanggan menyetujui berat ${order.weightAdjustment.actualWeightKg} kg (total Rp ${order.totalAmount.toLocaleString('id-ID')}). Tagihan digital lama direset agar sesuai nominal baru.`
+          : `Pelanggan menyetujui berat ${order.weightAdjustment.actualWeightKg} kg (total Rp ${order.totalAmount.toLocaleString('id-ID')}).`,
       });
     } else {
       order.weightAdjustment.status = 'rejected';
@@ -820,33 +849,46 @@ ordersRouter.put('/:id/cancel', requireAuth, async (req, res, next) => {
       return res.status(400).json({ sukses: false, pesan: 'Pesanan yang sudah selesai tidak dapat dibatalkan.' });
     }
 
-    order.status = 'dibatalkan';
-    order.statusHistory.push({
-      status: 'dibatalkan',
-      label: STATUS_LABELS.dibatalkan,
-      actorName: req.user.name,
-      actorRole: req.user.role,
-      note: String(req.body?.reason || 'Dibatalkan atas permintaan.').trim(),
-    });
-    await order.save();
+    // Atomic transition prevents concurrent cancel requests from refunding voucher quota twice
+    const cancelled = await Order.findOneAndUpdate(
+      { _id: order._id, status: { $ne: 'dibatalkan' } },
+      {
+        $set: { status: 'dibatalkan' },
+        $push: {
+          statusHistory: {
+            status: 'dibatalkan',
+            label: STATUS_LABELS.dibatalkan,
+            actorName: req.user.name,
+            actorRole: req.user.role,
+            note: String(req.body?.reason || 'Dibatalkan atas permintaan.').trim(),
+            at: new Date(),
+          },
+        },
+      },
+      { new: true }
+    );
 
-    // Refund voucher usage quota when order is cancelled
-    if (order.voucherCode) {
+    if (!cancelled) {
+      return res.status(400).json({ sukses: false, pesan: 'Pesanan ini sudah dibatalkan sebelumnya.' });
+    }
+
+    // Refund voucher usage quota exactly once when order transitions to dibatalkan
+    if (cancelled.voucherCode) {
       await Voucher.updateOne(
-        { code: order.voucherCode, usedCount: { $gt: 0 } },
+        { code: cancelled.voucherCode, usedCount: { $gt: 0 } },
         { $inc: { usedCount: -1 } }
       );
     }
 
     await safeNotifyMember({
-      order,
-      title: `Pesanan ${order.ticketCode} Dibatalkan`,
+      order: cancelled,
+      title: `Pesanan ${cancelled.ticketCode} Dibatalkan`,
       message: String(req.body?.reason || 'Pesanan Anda telah dibatalkan.').trim(),
     });
 
     return res.json({
       sukses: true,
-      data: order,
+      data: cancelled,
       pesan: 'Pesanan berhasil dibatalkan.',
     });
   } catch (err) {

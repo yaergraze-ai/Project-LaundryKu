@@ -24,7 +24,7 @@ usersRouter.get('/', requireAuth, requireRole('admin'), async (req, res, next) =
       ];
     }
 
-    const users = await User.find(filter).sort({ createdAt: -1 });
+    const users = await User.find(filter).sort({ createdAt: -1 }).limit(200);
     return res.json({
       sukses: true,
       jumlah: users.length,
@@ -39,6 +39,16 @@ usersRouter.get('/', requireAuth, requireRole('admin'), async (req, res, next) =
 usersRouter.post('/', requireAuth, requireRole('admin'), async (req, res, next) => {
   try {
     const { name, email, phone, password, role = 'staf' } = req.body || {};
+    const allowedRoles = ['member', 'kurir', 'staf', 'admin', 'superadmin'];
+    if (!allowedRoles.includes(role)) {
+      return res.status(400).json({ sukses: false, pesan: 'Peran pengguna tidak valid.' });
+    }
+    if (role === 'superadmin' && req.user.role !== 'superadmin') {
+      return res.status(403).json({
+        sukses: false,
+        pesan: 'Hanya Superadmin yang dapat membuat akun Superadmin.',
+      });
+    }
     const pwCheck = validateStrongPassword(password);
     if (!name || !email || !pwCheck.valid) {
       return res.status(400).json({
@@ -87,9 +97,28 @@ usersRouter.put('/:id', requireAuth, requireRole('admin'), async (req, res, next
       return res.status(404).json({ sukses: false, pesan: 'Pengguna tidak ditemukan.' });
     }
 
+    if (user.role === 'superadmin' && req.user.role !== 'superadmin') {
+      return res.status(403).json({
+        sukses: false,
+        pesan: 'Hanya Superadmin yang dapat mengubah akun Superadmin.',
+      });
+    }
+
     const { name, role, phone, isActive, password } = req.body || {};
+    if (role !== undefined) {
+      const allowedRoles = ['member', 'kurir', 'staf', 'admin', 'superadmin'];
+      if (!allowedRoles.includes(role)) {
+        return res.status(400).json({ sukses: false, pesan: 'Peran pengguna tidak valid.' });
+      }
+      if (role === 'superadmin' && req.user.role !== 'superadmin') {
+        return res.status(403).json({
+          sukses: false,
+          pesan: 'Hanya Superadmin yang dapat menetapkan peran Superadmin.',
+        });
+      }
+      user.role = role;
+    }
     if (name !== undefined) user.name = String(name).trim();
-    if (role !== undefined) user.role = role;
     if (phone !== undefined) user.phone = normalizePhone(phone) || undefined;
     if (isActive !== undefined) user.isActive = Boolean(isActive);
     if (password) {
@@ -152,14 +181,21 @@ usersRouter.delete('/:id', requireAuth, requireRole('admin'), async (req, res, n
     if (String(req.params.id) === String(req.user._id)) {
       return res.status(400).json({ sukses: false, pesan: 'Anda tidak dapat menghapus akun sendiri.' });
     }
-    const deleted = await User.findByIdAndDelete(req.params.id);
-    if (!deleted) {
+    const target = await User.findById(req.params.id);
+    if (!target) {
       return res.status(404).json({ sukses: false, pesan: 'Pengguna tidak ditemukan.' });
     }
+    if (target.role === 'superadmin' && req.user.role !== 'superadmin') {
+      return res.status(403).json({
+        sukses: false,
+        pesan: 'Hanya Superadmin yang dapat menghapus akun Superadmin.',
+      });
+    }
+    await target.deleteOne();
 
     return res.json({
       sukses: true,
-      data: { _id: deleted._id },
+      data: { _id: target._id },
       pesan: 'Pengguna berhasil dihapus.',
     });
   } catch (err) {

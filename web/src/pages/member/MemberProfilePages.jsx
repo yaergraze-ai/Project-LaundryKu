@@ -219,6 +219,7 @@ export function ProfilePage() {
   const [totpSetup, setTotpSetup] = useState(null);
   const [totpCode, setTotpCode] = useState('');
   const [disablePw, setDisablePw] = useState('');
+  const [disable2faCode, setDisable2faCode] = useState('');
 
   // Change Email state
   const [newEmail, setNewEmail] = useState('');
@@ -387,12 +388,25 @@ export function ProfilePage() {
     }
   };
 
+  const requestDisable2FAOtp = async () => {
+    try {
+      const res = await api.post('/api/auth/2fa/disable/request-otp', {});
+      showToast(res.pesan);
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+  };
+
   const disable2FA = async (e) => {
     e.preventDefault();
     try {
-      const res = await api.post('/api/auth/2fa/disable', { currentPassword: disablePw });
+      const res = await api.post('/api/auth/2fa/disable', {
+        currentPassword: disablePw,
+        code: disable2faCode,
+      });
       await refreshUser();
       setDisablePw('');
+      setDisable2faCode('');
       showToast(res.pesan);
     } catch (err) {
       showToast(err.message, 'error');
@@ -786,10 +800,33 @@ export function ProfilePage() {
                   Setiap proses masuk baru memerlukan kode 6 digit tambahan.
                 </div>
               </div>
-              {user.hasPassword && (
+              {user.hasPassword ? (
                 <div className="field-group">
                   <label className="field-label">Konfirmasi Kata Sandi Saat Ini</label>
                   <input type="password" className="field-input" required value={disablePw} onChange={(e) => setDisablePw(e.target.value)} />
+                </div>
+              ) : (
+                <div className="field-group">
+                  <label className="field-label">
+                    {user.twoFactor.method === 'totp'
+                      ? 'Kode 6 Digit Authenticator'
+                      : 'Kode OTP Email (Konfirmasi Nonaktifkan 2FA)'}
+                  </label>
+                  <div style={{ display: 'flex', gap: 8 }}>
+                    <input
+                      className="field-input"
+                      required
+                      maxLength={6}
+                      placeholder="6 digit kode"
+                      value={disable2faCode}
+                      onChange={(e) => setDisable2faCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                    />
+                    {user.twoFactor.method !== 'totp' && (
+                      <button type="button" className="btn btn-soft btn-sm" onClick={requestDisable2FAOtp}>
+                        Kirim OTP
+                      </button>
+                    )}
+                  </div>
                 </div>
               )}
               <SpringButton type="submit" className="btn btn-danger btn-block">Nonaktifkan 2FA</SpringButton>

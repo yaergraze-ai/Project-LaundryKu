@@ -189,9 +189,7 @@ function GoogleSignInSlot({ onCredential }) {
 export function LoginPage() {
   const { applySession } = useAuth();
   const { showToast } = useToast();
-  const location = useLocation();
   const navigate = useNavigate();
-  const isAndroidReturn = new URLSearchParams(location.search).get('app') === 'android';
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
   const [showPass, setShowPass] = useState(false);
@@ -203,10 +201,6 @@ export function LoginPage() {
   const finishAuth = (token, user, greeting) => {
     applySession(token, user);
     showToast(greeting);
-    if (isAndroidReturn && token) {
-      window.location.href = `laundryku://auth-callback?token=${encodeURIComponent(token)}`;
-      return;
-    }
     navigate(roleHomePath(user.role), { replace: true });
   };
 

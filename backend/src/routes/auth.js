@@ -1,46 +1,50 @@
 import express from 'express';
 import crypto from 'node:crypto';
 import bcrypt from 'bcryptjs';
-import mongoose from 'mongoose';
 import rateLimit from 'express-rate-limit';
 import { User } from '../models/User.js';
 import { OtpCode } from '../models/OtpCode.js';
 import { LoginSession } from '../models/LoginSession.js';
 import { ActivityLog } from '../models/ActivityLog.js';
+import { AppError } from '../middleware/errorHandler.js';
 import { normalizePhone, isValidIndoPhone } from '../utils/phone.js';
-import {
-  validateStrongPassword,
-  generateTotpSecret,
-  buildTotpUri,
-  verifyTotpCode,
-  parseDeviceInfo,
-} from '../utils/security.js';
+import { validateStrongPassword, verifyTotpCode, parseDeviceInfo } from '../utils/security.js';
 import { sendOtpEmail } from '../services/mailService.js';
 import { verifyGoogleIdToken } from '../services/googleAuthService.js';
-import {
-  requireAuth,
-  signToken,
-  signChallengeToken,
-  verifyChallengeToken,
-} from '../middleware/auth.js';
+import { signToken, signChallengeToken, verifyChallengeToken } from '../middleware/auth.js';
+import { registerAccountSecurityRoutes } from './accountSecurity.js';
+import { registerAddressRoutes } from './addresses.js';
 
 const MAX_FAILED_LOGINS = 5;
 const LOCK_DURATION_MS = 15 * 60 * 1000;
+const OTP_COOLDOWN_MS = 60 * 1000;
 
 function hashOtp(code) {
   return crypto.createHash('sha256').update(String(code)).digest('hex');
 }
 
 async function issueOtp({ email, name, purpose }) {
+  const cleanEmail = email.toLowerCase();
+  const recent = await OtpCode.findOne({
+    email: cleanEmail,
+    purpose,
+    usedAt: null,
+    createdAt: { $gt: new Date(Date.now() - OTP_COOLDOWN_MS) },
+  }).lean();
+  if (recent) {
+    const waitSec = Math.max(1, Math.ceil((recent.createdAt.getTime() + OTP_COOLDOWN_MS - Date.now()) / 1000));
+    throw new AppError(`Mohon tunggu ${waitSec} detik sebelum meminta kode OTP baru.`, 429);
+  }
+
   const code = String(crypto.randomInt(100000, 1000000));
-  await OtpCode.deleteMany({ email: email.toLowerCase(), purpose, usedAt: null });
+  await OtpCode.deleteMany({ email: cleanEmail, purpose, usedAt: null });
   await OtpCode.create({
-    email: email.toLowerCase(),
+    email: cleanEmail,
     codeHash: hashOtp(code),
     purpose,
     expiresAt: new Date(Date.now() + 10 * 60 * 1000),
   });
-  await sendOtpEmail({ email, name, code, purpose });
+  await sendOtpEmail({ email: cleanEmail, name, code, purpose });
   return code;
 }
 
@@ -113,7 +117,18 @@ export function createAuthRouter({ verifyGoogleToken = verifyGoogleIdToken } = {
   });
 
   router.use(
-    ['/login', '/verify-otp', '/verify-2fa', '/resend-otp', '/forgot-password', '/reset-password'],
+    [
+      '/register',
+      '/login',
+      '/verify-otp',
+      '/verify-2fa',
+      '/resend-otp',
+      '/forgot-password',
+      '/reset-password',
+      '/change-email/request',
+      '/request-set-password-otp',
+      '/2fa/disable/request-otp',
+    ],
     authRateLimiter
   );
 
@@ -555,477 +570,8 @@ export function createAuthRouter({ verifyGoogleToken = verifyGoogleIdToken } = {
     }
   });
 
-  router.get('/me', requireAuth, async (req, res) => {
-    return res.json({
-      sukses: true,
-      data: req.user.toSafeJSON(),
-      pesan: 'Profil akun berhasil dimuat.',
-    });
-  });
-
-  // Request OTP before a Google-only account sets a password for the first time
-  router.post('/request-set-password-otp', requireAuth, async (req, res, next) => {
-    try {
-      await issueOtp({ email: req.user.email, name: req.user.name, purpose: 'set_password' });
-      return res.json({
-        sukses: true,
-        pesan: `Kode verifikasi 6 digit telah dikirim ke ${req.user.email}.`,
-      });
-    } catch (err) {
-      next(err);
-    }
-  });
-
-  router.put('/profile', requireAuth, async (req, res, next) => {
-    try {
-      const {
-        name,
-        phone,
-        avatarUrl,
-        preferences,
-        courierAvailable,
-        currentPassword,
-        newPassword,
-        setPasswordOtp,
-      } = req.body || {};
-      const user = req.user;
-      let freshToken = null;
-
-      if (name !== undefined && String(name).trim()) {
-        user.name = String(name).trim();
-      }
-
-      if (avatarUrl !== undefined) {
-        const cleanAvatar = String(avatarUrl || '').trim();
-        if (cleanAvatar.length > 260000) {
-          return res.status(400).json({ sukses: false, pesan: 'Ukuran foto profil maksimal 200 KB.' });
-        }
-        if (cleanAvatar && !/^https?:\/\//i.test(cleanAvatar) && !/^data:image\/(png|jpeg|jpg|webp);base64,/i.test(cleanAvatar)) {
-          return res.status(400).json({ sukses: false, pesan: 'Format foto profil tidak valid.' });
-        }
-        user.avatarUrl = cleanAvatar;
-      }
-
-      if (preferences && typeof preferences === 'object') {
-        user.preferences = {
-          scent: String(preferences.scent || user.preferences?.scent || 'Sakura Lembut').trim().slice(0, 40),
-          orderNotif:
-            preferences.orderNotif !== undefined
-              ? Boolean(preferences.orderNotif)
-              : user.preferences?.orderNotif !== false,
-          promoNotif:
-            preferences.promoNotif !== undefined
-              ? Boolean(preferences.promoNotif)
-              : user.preferences?.promoNotif !== false,
-        };
-      }
-
-      if (courierAvailable !== undefined && user.role === 'kurir') {
-        user.courierAvailable = Boolean(courierAvailable);
-      }
-
-      if (phone !== undefined) {
-        const norm = normalizePhone(phone);
-        if (norm) {
-          if (!isValidIndoPhone(norm)) {
-            return res.status(400).json({
-              sukses: false,
-              pesan: 'Nomor HP harus diawali 08 atau +62 dengan 10–14 digit.',
-            });
-          }
-          const clash = await User.findOne({ phone: norm, _id: { $ne: user._id } });
-          if (clash) {
-            return res.status(409).json({
-              sukses: false,
-              pesan: 'Nomor HP tersebut sudah dipakai akun lain.',
-            });
-          }
-          user.phone = norm;
-        }
-      }
-
-      if (newPassword) {
-        const pwCheck = validateStrongPassword(newPassword);
-        if (!pwCheck.valid) {
-          return res.status(400).json({ sukses: false, pesan: pwCheck.message });
-        }
-        if (user.passwordHash) {
-          const valid = await bcrypt.compare(String(currentPassword || ''), user.passwordHash);
-          if (!valid) {
-            return res.status(400).json({
-              sukses: false,
-              pesan: 'Kata sandi saat ini tidak sesuai.',
-            });
-          }
-        } else {
-          // Account registered via Google without password must verify OTP first
-          const otpCheck = await verifyAndConsumeOtp({
-            email: user.email,
-            code: setPasswordOtp,
-            purpose: 'set_password',
-          });
-          if (!otpCheck.ok) {
-            return res.status(otpCheck.status).json({
-              sukses: false,
-              pesan: 'Masukkan kode OTP dari email Anda sebelum membuat kata sandi baru.',
-            });
-          }
-        }
-        user.passwordHash = await bcrypt.hash(String(newPassword), 10);
-        user.tokenVersion = (user.tokenVersion || 0) + 1;
-        await LoginSession.updateMany({ userId: user._id, revokedAt: null }, { $set: { revokedAt: new Date() } });
-        await user.save();
-        await recordLoginSession(user, req);
-        freshToken = signToken(user);
-      } else {
-        await user.save();
-      }
-
-      return res.json({
-        sukses: true,
-        data: user.toSafeJSON(),
-        ...(freshToken ? { token: freshToken } : {}),
-        pesan: freshToken
-          ? 'Kata sandi diperbarui. Perangkat lain telah dikeluarkan secara otomatis.'
-          : 'Profil berhasil diperbarui.',
-      });
-    } catch (err) {
-      next(err);
-    }
-  });
-
-  // Active Sessions & Logout All Devices
-  router.get('/sessions', requireAuth, async (req, res, next) => {
-    try {
-      const sessions = await LoginSession.find({ userId: req.user._id })
-        .sort({ createdAt: -1 })
-        .limit(15)
-        .lean();
-      return res.json({
-        sukses: true,
-        jumlah: sessions.length,
-        data: sessions.map((s) => ({
-          ...s,
-          isCurrentVersion: !s.revokedAt && (s.tokenVersion || 0) === (req.user.tokenVersion || 0),
-        })),
-        pesan: 'Riwayat sesi login berhasil dimuat.',
-      });
-    } catch (err) {
-      next(err);
-    }
-  });
-
-  router.post('/logout-all', requireAuth, async (req, res, next) => {
-    try {
-      const keepCurrent = Boolean(req.body?.keepCurrent);
-      const user = req.user;
-      user.tokenVersion = (user.tokenVersion || 0) + 1;
-      await user.save();
-      await LoginSession.updateMany({ userId: user._id, revokedAt: null }, { $set: { revokedAt: new Date() } });
-
-      let newToken = null;
-      if (keepCurrent) {
-        await recordLoginSession(user, req);
-        newToken = signToken(user);
-      }
-
-      return res.json({
-        sukses: true,
-        data: { token: newToken, user: user.toSafeJSON() },
-        pesan: keepCurrent
-          ? 'Semua perangkat lain telah dikeluarkan.'
-          : 'Anda telah keluar dari semua perangkat.',
-      });
-    } catch (err) {
-      next(err);
-    }
-  });
-
-  // 2FA: Email OTP & Authenticator App (TOTP)
-  router.post('/2fa/totp/setup', requireAuth, async (req, res, next) => {
-    try {
-      const secret = generateTotpSecret();
-      req.user.twoFactor = {
-        ...(req.user.twoFactor?.toObject?.() || req.user.twoFactor || {}),
-        pendingTotpSecret: secret,
-      };
-      await req.user.save();
-      const otpauthUrl = buildTotpUri({ email: req.user.email, secret, issuer: 'LaundryKu' });
-      return res.json({
-        sukses: true,
-        data: { secret, otpauthUrl },
-        pesan: 'Pindai kode QR menggunakan aplikasi Authenticator lalu masukkan kode 6 digit.',
-      });
-    } catch (err) {
-      next(err);
-    }
-  });
-
-  router.post('/2fa/totp/enable', requireAuth, async (req, res, next) => {
-    try {
-      const code = String(req.body?.code || '').trim();
-      const pending = req.user.twoFactor?.pendingTotpSecret;
-      if (!pending) {
-        return res.status(400).json({ sukses: false, pesan: 'Silakan mulai pengaturan Authenticator terlebih dahulu.' });
-      }
-      if (!verifyTotpCode(pending, code)) {
-        return res.status(400).json({ sukses: false, pesan: 'Kode 6 digit Authenticator tidak cocok.' });
-      }
-      req.user.twoFactor = {
-        enabled: true,
-        method: 'totp',
-        totpSecret: pending,
-        pendingTotpSecret: null,
-      };
-      await req.user.save();
-      return res.json({
-        sukses: true,
-        data: req.user.toSafeJSON(),
-        pesan: 'Verifikasi 2 langkah via Authenticator berhasil diaktifkan.',
-      });
-    } catch (err) {
-      next(err);
-    }
-  });
-
-  router.post('/2fa/email/enable', requireAuth, async (req, res, next) => {
-    try {
-      req.user.twoFactor = {
-        enabled: true,
-        method: 'email',
-        totpSecret: null,
-        pendingTotpSecret: null,
-      };
-      await req.user.save();
-      return res.json({
-        sukses: true,
-        data: req.user.toSafeJSON(),
-        pesan: 'Verifikasi 2 langkah via OTP Email berhasil diaktifkan.',
-      });
-    } catch (err) {
-      next(err);
-    }
-  });
-
-  router.post('/2fa/disable', requireAuth, async (req, res, next) => {
-    try {
-      const { currentPassword } = req.body || {};
-      if (req.user.passwordHash) {
-        const ok = await bcrypt.compare(String(currentPassword || ''), req.user.passwordHash);
-        if (!ok) {
-          return res.status(400).json({ sukses: false, pesan: 'Masukkan kata sandi saat ini untuk menonaktifkan 2FA.' });
-        }
-      }
-      req.user.twoFactor = {
-        enabled: false,
-        method: 'none',
-        totpSecret: null,
-        pendingTotpSecret: null,
-      };
-      await req.user.save();
-      return res.json({
-        sukses: true,
-        data: req.user.toSafeJSON(),
-        pesan: 'Verifikasi 2 langkah telah dinonaktifkan.',
-      });
-    } catch (err) {
-      next(err);
-    }
-  });
-
-  // Change Email with OTP confirmation
-  router.post('/change-email/request', requireAuth, async (req, res, next) => {
-    try {
-      const newEmail = String(req.body?.newEmail || '').trim().toLowerCase();
-      if (!newEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(newEmail)) {
-        return res.status(400).json({ sukses: false, pesan: 'Format email baru tidak valid.' });
-      }
-      if (newEmail === req.user.email) {
-        return res.status(400).json({ sukses: false, pesan: 'Email baru sama dengan email saat ini.' });
-      }
-      const clash = await User.findOne({ email: newEmail });
-      if (clash) {
-        return res.status(409).json({ sukses: false, pesan: 'Email tersebut sudah terdaftar pada akun lain.' });
-      }
-      await issueOtp({ email: newEmail, name: req.user.name, purpose: 'change_email' });
-      return res.json({
-        sukses: true,
-        pesan: `Kode verifikasi 6 digit telah dikirim ke ${newEmail}.`,
-      });
-    } catch (err) {
-      next(err);
-    }
-  });
-
-  router.post('/change-email/confirm', requireAuth, async (req, res, next) => {
-    try {
-      const newEmail = String(req.body?.newEmail || '').trim().toLowerCase();
-      const code = String(req.body?.code || '').trim();
-      const check = await verifyAndConsumeOtp({ email: newEmail, code, purpose: 'change_email' });
-      if (!check.ok) {
-        return res.status(check.status).json({ sukses: false, pesan: check.message });
-      }
-      const clash = await User.findOne({ email: newEmail, _id: { $ne: req.user._id } });
-      if (clash) {
-        return res.status(409).json({ sukses: false, pesan: 'Email tersebut sudah digunakan akun lain.' });
-      }
-      req.user.email = newEmail;
-      req.user.emailVerifiedAt = new Date();
-      await req.user.save();
-      return res.json({
-        sukses: true,
-        data: req.user.toSafeJSON(),
-        pesan: 'Alamat email berhasil diperbarui.',
-      });
-    } catch (err) {
-      next(err);
-    }
-  });
-
-  // Self-service account deactivation
-  router.post('/deactivate', requireAuth, async (req, res, next) => {
-    try {
-      const { password, confirmText } = req.body || {};
-      if (req.user.passwordHash) {
-        const ok = await bcrypt.compare(String(password || ''), req.user.passwordHash);
-        if (!ok) {
-          return res.status(400).json({ sukses: false, pesan: 'Kata sandi tidak sesuai.' });
-        }
-      } else if (String(confirmText || '').trim().toUpperCase() !== 'NONAKTIFKAN') {
-        return res.status(400).json({ sukses: false, pesan: 'Ketik NONAKTIFKAN untuk mengonfirmasi.' });
-      }
-
-      req.user.isActive = false;
-      req.user.tokenVersion = (req.user.tokenVersion || 0) + 1;
-      await req.user.save();
-      await LoginSession.updateMany({ userId: req.user._id, revokedAt: null }, { $set: { revokedAt: new Date() } });
-
-      return res.json({
-        sukses: true,
-        pesan: 'Akun Anda telah dinonaktifkan. Hubungi outlet jika ingin mengaktifkan kembali.',
-      });
-    } catch (err) {
-      next(err);
-    }
-  });
-
-  router.get('/addresses', requireAuth, (req, res) => {
-    return res.json({
-      sukses: true,
-      jumlah: req.user.addresses.length,
-      data: req.user.addresses,
-      pesan: 'Daftar alamat berhasil dimuat.',
-    });
-  });
-
-  router.post('/addresses', requireAuth, async (req, res, next) => {
-    try {
-      const { label, recipientName, phone, fullAddress, district, notes, isDefault } = req.body || {};
-      if (!label || !recipientName || !fullAddress) {
-        return res.status(400).json({
-          sukses: false,
-          pesan: 'Label, nama penerima, dan alamat lengkap wajib diisi.',
-        });
-      }
-
-      const user = req.user;
-      const shouldBeDefault = Boolean(isDefault) || user.addresses.length === 0;
-      if (shouldBeDefault) {
-        user.addresses.forEach((a) => {
-          a.isDefault = false;
-        });
-      }
-
-      user.addresses.push({
-        label: String(label).trim(),
-        recipientName: String(recipientName).trim(),
-        phone: normalizePhone(phone || user.phone || '081200000000'),
-        fullAddress: String(fullAddress).trim(),
-        district: String(district || 'Cirebon').trim(),
-        notes: String(notes || '').trim(),
-        lat: req.body?.lat !== undefined ? Number(req.body.lat) : -6.732023,
-        lng: req.body?.lng !== undefined ? Number(req.body.lng) : 108.552316,
-        isDefault: shouldBeDefault,
-      });
-
-      await user.save();
-      return res.status(201).json({
-        sukses: true,
-        jumlah: user.addresses.length,
-        data: user.addresses,
-        pesan: 'Alamat baru berhasil disimpan.',
-      });
-    } catch (err) {
-      next(err);
-    }
-  });
-
-  router.put('/addresses/:addressId', requireAuth, async (req, res, next) => {
-    try {
-      const { addressId } = req.params;
-      if (!mongoose.isValidObjectId(addressId)) {
-        return res.status(400).json({ sukses: false, pesan: 'ID alamat tidak valid.' });
-      }
-      const user = req.user;
-      const target = user.addresses.id(addressId);
-      if (!target) {
-        return res.status(404).json({ sukses: false, pesan: 'Alamat tidak ditemukan.' });
-      }
-
-      const { label, recipientName, phone, fullAddress, district, notes, isDefault } = req.body || {};
-      if (label !== undefined) target.label = String(label).trim();
-      if (recipientName !== undefined) target.recipientName = String(recipientName).trim();
-      if (phone !== undefined) target.phone = normalizePhone(phone);
-      if (fullAddress !== undefined) target.fullAddress = String(fullAddress).trim();
-      if (district !== undefined) target.district = String(district).trim();
-      if (notes !== undefined) target.notes = String(notes).trim();
-      if (isDefault) {
-        user.addresses.forEach((a) => {
-          a.isDefault = String(a._id) === String(addressId);
-        });
-      }
-
-      await user.save();
-      return res.json({
-        sukses: true,
-        jumlah: user.addresses.length,
-        data: user.addresses,
-        pesan: 'Alamat berhasil diperbarui.',
-      });
-    } catch (err) {
-      next(err);
-    }
-  });
-
-  router.delete('/addresses/:addressId', requireAuth, async (req, res, next) => {
-    try {
-      const { addressId } = req.params;
-      if (!mongoose.isValidObjectId(addressId)) {
-        return res.status(400).json({ sukses: false, pesan: 'ID alamat tidak valid.' });
-      }
-      const user = req.user;
-      const target = user.addresses.id(addressId);
-      if (!target) {
-        return res.status(404).json({ sukses: false, pesan: 'Alamat tidak ditemukan.' });
-      }
-
-      const wasDefault = target.isDefault;
-      target.deleteOne();
-      if (wasDefault && user.addresses.length > 0) {
-        user.addresses[0].isDefault = true;
-      }
-
-      await user.save();
-      return res.json({
-        sukses: true,
-        jumlah: user.addresses.length,
-        data: user.addresses,
-        pesan: 'Alamat berhasil dihapus.',
-      });
-    } catch (err) {
-      next(err);
-    }
-  });
+  registerAccountSecurityRoutes(router, { issueOtp, verifyAndConsumeOtp, recordLoginSession });
+  registerAddressRoutes(router);
 
   return router;
 }

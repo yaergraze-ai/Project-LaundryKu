@@ -14,29 +14,35 @@ chatRouter.get('/threads', async (req, res, next) => {
   try {
     const isOutlet = ['staf', 'admin', 'superadmin'].includes(req.user.role);
     const match = isOutlet ? {} : { memberId: req.user._id };
-    const messages = await ChatMessage.find(match).sort({ createdAt: -1 }).lean();
+    const threads = await ChatMessage.aggregate([
+      { $match: match },
+      { $sort: { createdAt: -1 } },
+      {
+        $group: {
+          _id: '$threadKey',
+          threadKey: { $first: '$threadKey' },
+          orderId: { $first: '$orderId' },
+          memberId: { $first: '$memberId' },
+          memberName: { $first: '$memberName' },
+          lastMessage: { $first: '$body' },
+          lastSenderRole: { $first: '$senderRole' },
+          lastAt: { $first: '$createdAt' },
+          unreadCount: {
+            $sum: {
+              $cond: [
+                { $eq: [isOutlet ? '$isReadByOutlet' : '$isReadByMember', false] },
+                1,
+                0,
+              ],
+            },
+          },
+        },
+      },
+      { $sort: { lastAt: -1 } },
+      { $limit: 100 },
+      { $project: { _id: 0 } },
+    ]);
 
-    const threadMap = new Map();
-    for (const msg of messages) {
-      const existing = threadMap.get(msg.threadKey);
-      if (!existing) {
-        threadMap.set(msg.threadKey, {
-          threadKey: msg.threadKey,
-          orderId: msg.orderId,
-          memberId: msg.memberId,
-          memberName: msg.memberName,
-          lastMessage: msg.body,
-          lastSenderRole: msg.senderRole,
-          lastAt: msg.createdAt,
-          unreadCount: 0,
-        });
-      }
-      const entry = threadMap.get(msg.threadKey);
-      if (!isOutlet && !msg.isReadByMember) entry.unreadCount += 1;
-      if (isOutlet && !msg.isReadByOutlet) entry.unreadCount += 1;
-    }
-
-    const threads = Array.from(threadMap.values());
     return res.json({
       sukses: true,
       jumlah: threads.length,

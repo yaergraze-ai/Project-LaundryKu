@@ -104,7 +104,7 @@ data class TotpSetupData(
 )
 
 data class CodePayload(val code: String)
-data class Disable2FaRequest(val currentPassword: String = "")
+data class Disable2FaRequest(val currentPassword: String = "", val code: String? = null)
 data class LogoutAllRequest(val keepCurrent: Boolean = true)
 data class ChangeEmailRequest(val newEmail: String)
 data class ConfirmEmailRequest(val newEmail: String, val code: String)

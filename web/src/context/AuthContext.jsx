@@ -27,10 +27,12 @@ export function AuthProvider({ children }) {
       setUser(res.data);
       setStoredSession(currentToken, res.data);
       return res.data;
-    } catch {
-      clearStoredSession();
-      setUser(null);
-      setToken('');
+    } catch (err) {
+      if (err?.status === 401 || err?.status === 403) {
+        clearStoredSession();
+        setUser(null);
+        setToken('');
+      }
       return null;
     } finally {
       setLoading(false);

@@ -165,6 +165,7 @@ fun SecurityCenterScreen(
     var totpData by remember { mutableStateOf<TotpSetupData?>(null) }
     var totpCode by remember { mutableStateOf("") }
     var disablePw by remember { mutableStateOf("") }
+    var disable2faCode by remember { mutableStateOf("") }
 
     // PIN state
     var newPin by remember { mutableStateOf("") }
@@ -315,9 +316,34 @@ fun SecurityCenterScreen(
                                 visualTransformation = PasswordVisualTransformation(),
                                 singleLine = true
                             )
+                        } else {
+                            OutlinedTextField(
+                                value = disable2faCode,
+                                onValueChange = { disable2faCode = it.filter(Char::isDigit).take(6) },
+                                label = {
+                                    Text(
+                                        if (user.twoFactor.method == "totp") "Kode 6 Digit Authenticator"
+                                        else "Kode OTP Email"
+                                    )
+                                },
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                singleLine = true
+                            )
+                            if (user.twoFactor.method != "totp") {
+                                TextButton(onClick = { vm.requestDisable2FaOtp() }) {
+                                    Text("Kirim Kode OTP ke Email")
+                                }
+                            }
                         }
                         Button(
-                            onClick = { vm.disable2Fa(disablePw) { disablePw = ""; activeDialog = null } },
+                            onClick = {
+                                vm.disable2Fa(disablePw, disable2faCode) {
+                                    disablePw = ""
+                                    disable2faCode = ""
+                                    activeDialog = null
+                                }
+                            },
+                            enabled = if (user.hasPassword) disablePw.isNotBlank() else disable2faCode.length == 6,
                             colors = ButtonDefaults.buttonColors(containerColor = StatusDanger),
                             modifier = Modifier.fillMaxWidth()
                         ) { Text("Nonaktifkan 2FA") }
