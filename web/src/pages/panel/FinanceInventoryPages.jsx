@@ -43,6 +43,8 @@ const EXP_CATEGORIES = [
   { value: 'gaji', label: 'Gaji & Komisi' },
   { value: 'perawatan', label: 'Perawatan Mesin' },
 ];
+const EXP_CATEGORY_MAP = Object.fromEntries(EXP_CATEGORIES.map((c) => [c.value, c.label]));
+const INV_CATEGORY_MAP = Object.fromEntries(INV_CATEGORIES.map((c) => [c.value, c.label]));
 
 /* ==========================================================================
    1. STOK BAHAN BAKU / INVENTORY PAGE (/panel/stok)
@@ -173,7 +175,7 @@ export function InventoryPage() {
                   }}
                 >
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-                    <span className="badge badge-neutral" style={{ textTransform: 'capitalize' }}>{item.category}</span>
+                    <span className="badge badge-neutral">{INV_CATEGORY_MAP[item.category] || item.category}</span>
                     {isLow ? (
                       <span className="badge badge-terracotta">Stok Menipis</span>
                     ) : (
@@ -192,13 +194,13 @@ export function InventoryPage() {
                     Harga satuan: <strong className="tabular">{formatRupiah(item.costPerUnit)}</strong>/{item.unit}
                   </div>
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 4 }}>
-                    <SpringButton className="btn btn-secondary btn-sm" onClick={() => adjustStock(item, -1)}>
+                    <SpringButton className="btn btn-secondary btn-sm" aria-label={`Kurangi 1 ${item.name}`} onClick={() => adjustStock(item, -1)}>
                       <Minus size={13} /> 1
                     </SpringButton>
-                    <SpringButton className="btn btn-soft btn-sm" onClick={() => adjustStock(item, 1)}>
+                    <SpringButton className="btn btn-soft btn-sm" aria-label={`Tambah 1 ${item.name}`} onClick={() => adjustStock(item, 1)}>
                       <Plus size={13} /> 1
                     </SpringButton>
-                    <SpringButton className="btn btn-primary btn-sm" onClick={() => adjustStock(item, 5)}>
+                    <SpringButton className="btn btn-primary btn-sm" aria-label={`Tambah 5 ${item.name}`} onClick={() => adjustStock(item, 5)}>
                       <Plus size={13} /> 5
                     </SpringButton>
                     {user?.role === 'admin' && (
@@ -423,7 +425,7 @@ export function FinanceReportPage() {
                   <div style={{ minWidth: 0 }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                       <strong style={{ fontSize: 14.5 }}>{exp.title}</strong>
-                      <span className="badge badge-neutral">{exp.category.replace('_', ' ')}</span>
+                      <span className="badge badge-neutral">{EXP_CATEGORY_MAP[exp.category] || exp.category.replace('_', ' ')}</span>
                     </div>
                     <div style={{ fontSize: 12, color: 'var(--ink-muted)', marginTop: 3 }}>
                       {formatDateTime(exp.date || exp.createdAt)} · Dicatat oleh {exp.actorName || 'Staf'}

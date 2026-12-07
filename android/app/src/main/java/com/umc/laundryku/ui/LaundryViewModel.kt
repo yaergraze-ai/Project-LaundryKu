@@ -8,6 +8,7 @@ import com.umc.laundryku.data.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import retrofit2.Response
 
@@ -55,11 +56,11 @@ class LaundryViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun clearMessage() {
-        _state.value = _state.value.copy(message = null, isError = false)
+        _state.update { it.copy(message = null, isError = false) }
     }
 
     private fun showNotice(msg: String, error: Boolean = false) {
-        _state.value = _state.value.copy(message = msg, isError = error)
+        _state.update { it.copy(message = msg, isError = error) }
     }
 
     private fun parseErrorJson(resp: Response<*>): com.google.gson.JsonObject? {
@@ -292,7 +293,7 @@ class LaundryViewModel(application: Application) : AndroidViewModel(application)
                 val u = r.body()?.data
                 if (u != null) {
                     session.getToken()?.let { session.saveSession(it, u) }
-                    _state.value = _state.value.copy(user = u)
+                    _state.update { it.copy(user = u) }
                 }
             }
 
@@ -300,37 +301,39 @@ class LaundryViewModel(application: Application) : AndroidViewModel(application)
             val isOutlet = role == "admin" || role == "staf"
 
             runCatching { api.getServices(if (isOutlet) "true" else null) }
-                .onSuccess { r -> r.body()?.data?.let { _state.value = _state.value.copy(services = it) } }
+                .onSuccess { r -> r.body()?.data?.let { list -> _state.update { it.copy(services = list) } } }
             runCatching { api.getVouchers(if (isOutlet) "true" else null) }
-                .onSuccess { r -> r.body()?.data?.let { _state.value = _state.value.copy(vouchers = it) } }
+                .onSuccess { r -> r.body()?.data?.let { list -> _state.update { it.copy(vouchers = list) } } }
             runCatching { api.getPaymentChannels() }
                 .onSuccess { r ->
-                    r.body()?.data?.let {
-                        _state.value = _state.value.copy(channels = it.channels, codChannel = it.cod)
+                    r.body()?.data?.let { data ->
+                        _state.update { it.copy(channels = data.channels, codChannel = data.cod) }
                     }
                 }
             runCatching { api.getOrders() }
-                .onSuccess { r -> r.body()?.data?.let { _state.value = _state.value.copy(orders = it) } }
+                .onSuccess { r -> r.body()?.data?.let { list -> _state.update { it.copy(orders = list) } } }
             runCatching { api.getNotifications() }
                 .onSuccess { r ->
                     val body = r.body()
                     if (body?.data != null) {
-                        _state.value = _state.value.copy(
-                            notifications = body.data,
-                            unreadNotifications = body.unreadCount ?: body.data.count { !it.isRead }
-                        )
+                        _state.update {
+                            it.copy(
+                                notifications = body.data,
+                                unreadNotifications = body.unreadCount ?: body.data.count { n -> !n.isRead }
+                            )
+                        }
                     }
                 }
             if (role == "member" || isOutlet) {
                 runCatching { api.getComplaints() }
-                    .onSuccess { r -> r.body()?.data?.let { _state.value = _state.value.copy(complaints = it) } }
+                    .onSuccess { r -> r.body()?.data?.let { list -> _state.update { it.copy(complaints = list) } } }
             }
             if (role == "member") {
                 loadChat()
             }
             if (isOutlet || role == "kurir") {
                 runCatching { api.getDashboardStats() }
-                    .onSuccess { r -> r.body()?.data?.let { _state.value = _state.value.copy(stats = it) } }
+                    .onSuccess { r -> r.body()?.data?.let { st -> _state.update { it.copy(stats = st) } } }
             }
             if (isOutlet) {
                 loadInventory()
@@ -577,7 +580,7 @@ class LaundryViewModel(application: Application) : AndroidViewModel(application)
     fun loadReviews() {
         viewModelScope.launch {
             runCatching { api.getReviews() }
-                .onSuccess { r -> r.body()?.data?.let { _state.value = _state.value.copy(reviews = it) } }
+                .onSuccess { r -> r.body()?.data?.let { list -> _state.update { it.copy(reviews = list) } } }
         }
     }
 
@@ -658,10 +661,12 @@ class LaundryViewModel(application: Application) : AndroidViewModel(application)
                 .onSuccess { r ->
                     val body = r.body()
                     if (body?.data != null) {
-                        _state.value = _state.value.copy(
-                            inventory = body.data,
-                            lowStockCount = body.lowStockCount ?: body.data.count { it.stock <= it.minStock }
-                        )
+                        _state.update {
+                            it.copy(
+                                inventory = body.data,
+                                lowStockCount = body.lowStockCount ?: body.data.count { item -> item.stock <= item.minStock }
+                            )
+                        }
                     }
                 }
         }
@@ -715,10 +720,12 @@ class LaundryViewModel(application: Application) : AndroidViewModel(application)
                 .onSuccess { r ->
                     val body = r.body()
                     if (body != null) {
-                        _state.value = _state.value.copy(
-                            expenses = body.data ?: emptyList(),
-                            financeSummary = body.summary ?: FinanceSummaryDto()
-                        )
+                        _state.update {
+                            it.copy(
+                                expenses = body.data ?: emptyList(),
+                                financeSummary = body.summary ?: FinanceSummaryDto()
+                            )
+                        }
                     }
                 }
         }
@@ -751,11 +758,27 @@ class LaundryViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
+    fun exportFinanceCsv(onReady: (String) -> Unit) {
+        viewModelScope.launch {
+            runCatching { api.downloadExpensesCsv() }
+                .onSuccess { resp ->
+                    val csv = resp.body()?.string()
+                    if (resp.isSuccessful && !csv.isNullOrBlank()) {
+                        showNotice("Laporan CSV siap dibagikan / disimpan!")
+                        onReady(csv)
+                    } else {
+                        showNotice("Gagal mengunduh laporan CSV.", true)
+                    }
+                }
+                .onFailure { showNotice("Koneksi gagal saat mengunduh CSV.", true) }
+        }
+    }
+
     /* ================= USERS & ACTIVITY LOGS ================= */
     fun loadManagedUsers() {
         viewModelScope.launch {
             runCatching { api.getUsers() }
-                .onSuccess { r -> r.body()?.data?.let { _state.value = _state.value.copy(managedUsers = it) } }
+                .onSuccess { r -> r.body()?.data?.let { list -> _state.update { it.copy(managedUsers = list) } } }
         }
     }
 
@@ -789,7 +812,7 @@ class LaundryViewModel(application: Application) : AndroidViewModel(application)
     fun loadActivityLogs() {
         viewModelScope.launch {
             runCatching { api.getActivityLogs() }
-                .onSuccess { r -> r.body()?.data?.let { _state.value = _state.value.copy(activityLogs = it) } }
+                .onSuccess { r -> r.body()?.data?.let { list -> _state.update { it.copy(activityLogs = list) } } }
         }
     }
 
@@ -798,7 +821,7 @@ class LaundryViewModel(application: Application) : AndroidViewModel(application)
         val uid = _state.value.user?.id ?: return
         viewModelScope.launch {
             runCatching { api.getChatMessages("member:$uid") }
-                .onSuccess { r -> r.body()?.data?.let { _state.value = _state.value.copy(chatMessages = it) } }
+                .onSuccess { r -> r.body()?.data?.let { list -> _state.update { it.copy(chatMessages = list) } } }
         }
     }
 
@@ -821,21 +844,21 @@ class LaundryViewModel(application: Application) : AndroidViewModel(application)
                 .onSuccess { r ->
                     val list = r.body()?.data ?: emptyList()
                     val active = _state.value.activeThreadKey ?: list.firstOrNull()?.threadKey
-                    _state.value = _state.value.copy(chatThreads = list, activeThreadKey = active)
+                    _state.update { it.copy(chatThreads = list, activeThreadKey = active) }
                     if (active != null) loadOutletThreadMessages(active)
                 }
         }
     }
 
     fun selectOutletChatThread(threadKey: String) {
-        _state.value = _state.value.copy(activeThreadKey = threadKey)
+        _state.update { it.copy(activeThreadKey = threadKey) }
         loadOutletThreadMessages(threadKey)
     }
 
     private fun loadOutletThreadMessages(threadKey: String) {
         viewModelScope.launch {
             runCatching { api.getChatMessages(threadKey) }
-                .onSuccess { r -> r.body()?.data?.let { _state.value = _state.value.copy(outletChatMessages = it) } }
+                .onSuccess { r -> r.body()?.data?.let { list -> _state.update { it.copy(outletChatMessages = list) } } }
         }
     }
 

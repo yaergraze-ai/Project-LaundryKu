@@ -21,7 +21,7 @@ import {
 } from '../../components/MotionPrimitives.jsx';
 import { PaymentLogo } from '../../components/PaymentLogo.jsx';
 import { api } from '../../lib/api.js';
-import { formatRupiah } from '../../lib/format.js';
+import { CATEGORY_LABELS, formatRupiah } from '../../lib/format.js';
 import { useAuth } from '../../context/AuthContext.jsx';
 
 export function HomePage() {
@@ -252,7 +252,7 @@ export function HomePage() {
                 <div className="service-photo-cover">
                   <img src={`/images/${svc.imageKey || 'service-express-shirt.jpg'}`} alt={svc.name} />
                   <div className="service-photo-scrim">
-                    <span className="service-eta-chip">{svc.etaHours} Jam · {svc.category}</span>
+                    <span className="service-eta-chip">{svc.etaHours} Jam · {CATEGORY_LABELS[svc.category] || svc.category}</span>
                     <div className="service-photo-title">{svc.name}</div>
                   </div>
                 </div>

@@ -3,6 +3,7 @@ package com.umc.laundryku.data
 import com.umc.laundryku.BuildConfig
 import okhttp3.Interceptor
 import okhttp3.OkHttpClient
+import okhttp3.ResponseBody
 import okhttp3.logging.HttpLoggingInterceptor
 import retrofit2.Response
 import retrofit2.Retrofit
@@ -160,6 +161,9 @@ interface ApiService {
 
     @GET("api/expenses")
     suspend fun getExpenses(): Response<ExpensesEnvelope>
+
+    @GET("api/expenses/report.csv")
+    suspend fun downloadExpensesCsv(): Response<ResponseBody>
 
     @POST("api/expenses")
     suspend fun createExpense(@Body payload: ExpensePayload): Response<ApiEnvelope<ExpenseDto>>

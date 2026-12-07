@@ -131,17 +131,18 @@ fun OrdersQueueScreen(
     val weightInputs = remember { mutableStateMapOf<String, String>() }
 
     val stages = listOf(
-        "all" to "Semua",
-        "menunggu_jemput" to "Jemput",
-        "antrean_cuci" to "Antrean",
-        "sedang_dicuci" to "Dicuci",
-        "setrika_packing" to "Setrika",
-        "siap_antar" to "Siap Antar",
-        "selesai" to "Selesai"
+        Triple("all", "Semua", emptyList<String>()),
+        Triple("jemput", "Jemput", listOf("menunggu_jemput", "dijemput_kurir")),
+        Triple("antrean", "Antrean", listOf("antrean_cuci")),
+        Triple("dicuci", "Dicuci", listOf("sedang_dicuci")),
+        Triple("setrika", "Setrika", listOf("setrika_packing")),
+        Triple("antar", "Siap/Antar", listOf("siap_antar", "diantar_kurir")),
+        Triple("selesai", "Selesai", listOf("selesai"))
     )
 
     val visibleOrders = remember(state.orders, selectedStage) {
-        if (selectedStage == "all") state.orders else state.orders.filter { it.status == selectedStage }
+        val match = stages.find { it.first == selectedStage }?.third.orEmpty()
+        if (match.isEmpty()) state.orders else state.orders.filter { it.status in match }
     }
 
     AmbientMeshContainer {
@@ -166,8 +167,8 @@ fun OrdersQueueScreen(
                 // Swipeable Kanban Stage Pills with live order counts
                 item {
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        items(stages) { (key, lbl) ->
-                            val count = if (key == "all") state.orders.size else state.orders.count { it.status == key }
+                        items(stages) { (key, lbl, statuses) ->
+                            val count = if (statuses.isEmpty()) state.orders.size else state.orders.count { it.status in statuses }
                             FilterChip(
                                 selected = selectedStage == key,
                                 onClick = { selectedStage = key },

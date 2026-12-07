@@ -1,5 +1,7 @@
 package com.umc.laundryku.ui
 
+import android.content.Intent
+import androidx.core.content.FileProvider
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -17,6 +19,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -24,20 +27,25 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.umc.laundryku.data.*
 import com.umc.laundryku.ui.theme.*
+import java.io.File
 
 @Composable
 private fun SubPageTopBar(title: String, onBack: () -> Unit, trailing: @Composable (() -> Unit)? = null) {
     Row(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            IconButton(onClick = onBack, modifier = Modifier.clip(CircleShape).background(PureWhite)) {
-                Icon(Icons.Default.ArrowBack, "Kembali")
-            }
-            Text(title, fontSize = 21.sp, fontWeight = FontWeight.ExtraBold)
+        IconButton(onClick = onBack, modifier = Modifier.clip(CircleShape).background(PureWhite)) {
+            Icon(Icons.Default.ArrowBack, "Kembali")
         }
+        Text(
+            text = title,
+            fontSize = 19.sp,
+            fontWeight = FontWeight.ExtraBold,
+            maxLines = 1,
+            modifier = Modifier.weight(1f)
+        )
         trailing?.invoke()
     }
 }
@@ -139,15 +147,32 @@ fun InventoryAdminScreen(
 fun FinanceAdminScreen(
     state: UiState,
     onBack: () -> Unit,
+    onExportCsv: ((String) -> Unit) -> Unit,
     onCreateExpense: (ExpensePayload, () -> Unit) -> Unit,
     onDeleteExpense: (String) -> Unit
 ) {
+    val context = LocalContext.current
     val isAdmin = state.user?.role == "admin"
     val sum = state.financeSummary
     var addOpen by remember { mutableStateOf(false) }
     var title by remember { mutableStateOf("") }
     var amount by remember { mutableStateOf("50000") }
     var note by remember { mutableStateOf("") }
+
+    fun shareCsvContent(csv: String) {
+        runCatching {
+            val file = File(context.cacheDir, "laporan-laundryku.csv")
+            file.writeText(csv, Charsets.UTF_8)
+            val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+            val intent = Intent(Intent.ACTION_SEND).apply {
+                type = "text/csv"
+                putExtra(Intent.EXTRA_STREAM, uri)
+                putExtra(Intent.EXTRA_SUBJECT, "Laporan Keuangan LaundryKu")
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            context.startActivity(Intent.createChooser(intent, "Simpan / Bagikan Laporan CSV"))
+        }
+    }
 
     AmbientMeshContainer {
         LazyColumn(
@@ -156,11 +181,26 @@ fun FinanceAdminScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             item {
-                SubPageTopBar("Keuangan & Laba", onBack) {
-                    Button(onClick = { addOpen = true }, shape = RoundedCornerShape(99.dp)) {
-                        Icon(Icons.Default.Add, null, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(4.dp))
-                        Text("Catat")
+                SubPageTopBar("Keuangan", onBack) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        FilledTonalButton(
+                            onClick = { onExportCsv { shareCsvContent(it) } },
+                            shape = RoundedCornerShape(99.dp),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+                        ) {
+                            Icon(Icons.Default.Download, null, modifier = Modifier.size(15.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text("CSV", fontSize = 12.sp, maxLines = 1, softWrap = false)
+                        }
+                        Button(
+                            onClick = { addOpen = true },
+                            shape = RoundedCornerShape(99.dp),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+                        ) {
+                            Icon(Icons.Default.Add, null, modifier = Modifier.size(15.dp))
+                            Spacer(Modifier.width(3.dp))
+                            Text("Catat", fontSize = 12.sp, maxLines = 1, softWrap = false)
+                        }
                     }
                 }
             }

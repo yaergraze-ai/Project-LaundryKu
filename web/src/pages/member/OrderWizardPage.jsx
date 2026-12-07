@@ -118,7 +118,7 @@ export function OrderWizardPage() {
   }, [subtotal]);
 
   const deliveryFee = useMemo(() => {
-    if (subtotal >= 50000) return 0;
+    if (subtotal === 0 || subtotal >= 50000) return 0;
     return (pickupType === 'pickup_courier' ? 5000 : 0) + (deliveryType === 'deliver_courier' ? 5000 : 0);
   }, [subtotal, pickupType, deliveryType]);
   const discountAmount = appliedVoucher?.discountAmount || 0;
@@ -675,6 +675,9 @@ export function OrderWizardPage() {
                 <SpringButton className="btn btn-primary btn-block btn-lg" disabled={submitting} onClick={handleCheckout}>
                   <Sparkles size={16} />
                   {submitting ? 'Membuat Tagihan Midtrans...' : selectedChannel === 'cod' ? `Buat Pesanan COD · ${formatRupiah(grandTotal)}` : `Bayar Sekarang · ${formatRupiah(grandTotal)}`}
+                </SpringButton>
+                <SpringButton className="btn btn-secondary btn-block btn-sm" onClick={() => setStep(3)}>
+                  <ArrowLeft size={14} /> Kembali ke Voucher
                 </SpringButton>
               </div>
             </motion.div>

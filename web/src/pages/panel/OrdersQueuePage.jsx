@@ -24,12 +24,12 @@ const NEXT_STAGE_MAP = {
 };
 
 const KANBAN_COLUMNS = [
-  { status: 'menunggu_jemput', title: 'Menunggu Jemput', accent: '#C86438' },
-  { status: 'antrean_cuci', title: 'Antrean Cuci', accent: '#0D5CC2' },
-  { status: 'sedang_dicuci', title: 'Sedang Dicuci', accent: '#156156' },
-  { status: 'setrika_packing', title: 'Setrika & Packing', accent: '#7B4FA3' },
-  { status: 'siap_antar', title: 'Siap Antar', accent: '#B4690E' },
-  { status: 'selesai', title: 'Selesai', accent: '#1E824C' },
+  { key: 'jemput', statuses: ['menunggu_jemput', 'dijemput_kurir'], title: 'Jemput & Kurir', accent: '#C86438' },
+  { key: 'antrean', statuses: ['antrean_cuci'], title: 'Antrean Cuci', accent: '#0D5CC2' },
+  { key: 'dicuci', statuses: ['sedang_dicuci'], title: 'Sedang Dicuci', accent: '#156156' },
+  { key: 'setrika', statuses: ['setrika_packing'], title: 'Setrika & Packing', accent: '#7B4FA3' },
+  { key: 'antar', statuses: ['siap_antar', 'diantar_kurir'], title: 'Siap / Diantar', accent: '#B4690E' },
+  { key: 'selesai', statuses: ['selesai'], title: 'Selesai', accent: '#1E824C' },
 ];
 
 export function OrdersQueuePage() {
@@ -225,9 +225,9 @@ export function OrdersQueuePage() {
         ) : viewMode === 'kanban' ? (
           <div className="kanban-board">
             {KANBAN_COLUMNS.map((col) => {
-              const colOrders = orders.filter((o) => o.status === col.status);
+              const colOrders = orders.filter((o) => col.statuses.includes(o.status));
               return (
-                <div key={col.status} className="kanban-col">
+                <div key={col.key} className="kanban-col">
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingBottom: 8, borderBottom: `2px solid ${col.accent}` }}>
                     <strong style={{ fontSize: 13.5, color: 'var(--ink-primary)' }}>{col.title}</strong>
                     <span

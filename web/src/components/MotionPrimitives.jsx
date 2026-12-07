@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, ChevronLeft, ChevronRight } from 'lucide-react';
 import { ORDER_STATUS_META, PAYMENT_STATUS_META } from '../lib/format.js';
@@ -27,12 +27,11 @@ export function AnimatedCard({ children, className = 'surface-card card-glow', d
       className={className}
       style={style}
       onClick={onClick}
-      initial={{ opacity: 0, y: 18, scale: 0.985 }}
-      whileInView={{ opacity: 1, y: 0, scale: 1 }}
-      viewport={{ once: true, amount: 0.12 }}
+      initial={{ opacity: 0, y: 12, scale: 0.99 }}
+      animate={{ opacity: 1, y: 0, scale: 1 }}
       whileHover={{ y: -4, transition: SPRING_SNAPPY }}
       whileTap={onClick ? { scale: 0.985 } : undefined}
-      transition={{ duration: 0.34, delay, ease: [0.22, 1, 0.36, 1] }}
+      transition={{ duration: 0.3, delay: Math.min(delay, 0.25), ease: [0.22, 1, 0.36, 1] }}
     >
       {children}
     </motion.div>
@@ -43,7 +42,7 @@ export function AnimatedCard({ children, className = 'surface-card card-glow', d
 export function SwipeCarousel({ children, title, subtitle, action, itemMinWidth = 280 }) {
   const trackRef = useRef(null);
   const [canPrev, setCanPrev] = useState(false);
-  const [canNext, setCanNext] = useState(true);
+  const [canNext, setCanNext] = useState(false);
 
   const updateEdges = () => {
     const el = trackRef.current;
@@ -51,6 +50,16 @@ export function SwipeCarousel({ children, title, subtitle, action, itemMinWidth 
     setCanPrev(el.scrollLeft > 8);
     setCanNext(el.scrollLeft + el.clientWidth < el.scrollWidth - 8);
   };
+
+  useEffect(() => {
+    updateEdges();
+    const timer = setTimeout(updateEdges, 120);
+    window.addEventListener('resize', updateEdges);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener('resize', updateEdges);
+    };
+  }, [children]);
 
   const scrollByCard = (dir) => {
     const el = trackRef.current;

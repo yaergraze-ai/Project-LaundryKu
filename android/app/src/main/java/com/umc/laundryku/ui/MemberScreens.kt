@@ -474,7 +474,7 @@ fun CreateOrderScreen(
         (state.services.find { it.id == id }?.price ?: 0) * qty
     }
     LaunchedEffect(subtotal) { appliedVoucher = null }
-    val deliveryFee = if (subtotal >= 50000) 0 else (if (pickupCourier) 5000 else 0) + (if (deliverCourier) 5000 else 0)
+    val deliveryFee = if (subtotal == 0 || subtotal >= 50000) 0 else (if (pickupCourier) 5000 else 0) + (if (deliverCourier) 5000 else 0)
     val discount = appliedVoucher?.discountAmount ?: 0
     val totalAmount = maxOf(0, subtotal + deliveryFee - discount)
     val paymentFee = clientPaymentFee(selectedChannel, totalAmount)
@@ -601,7 +601,7 @@ fun CreateOrderScreen(
                                                 Text("Titik Peta Cirebon · $km km dari Outlet Kesambi", fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = ForestTeal)
                                             }
 
-                                            Text("Pilih Area Cepat Cirebon:", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = InkMuted)
+                                            Text("Pilih Area Cepat Cirebon atau Geser Pin Peta:", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = InkMuted)
                                             LazyRow(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                                                 items(CIREBON_LANDMARKS) { lm ->
                                                     SuggestionChip(
@@ -614,6 +614,16 @@ fun CreateOrderScreen(
                                                     )
                                                 }
                                             }
+
+                                            InteractiveCirebonMap(
+                                                lat = pickupLat,
+                                                lng = pickupLng,
+                                                height = 195.dp,
+                                                onPinMoved = { newLat, newLng ->
+                                                    pickupLat = newLat
+                                                    pickupLng = newLng
+                                                }
+                                            )
 
                                             if (!state.user?.addresses.isNullOrEmpty()) {
                                                 Text("Alamat Tersimpan:", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = InkMuted)
@@ -1128,14 +1138,23 @@ fun OrderDetailScreen(
                 }
             }
 
-            // Receipt Summary Card
+            // Receipt Summary Card with Scannable Native QR Ticket Code (1:1 parity with Web!)
             item {
                 BouncyGlowCard(cornerRadius = 22.dp) {
-                    Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                            Text("Struk Digital & Rincian", fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
-                            pay?.channel?.let { PaymentLogoPill(channel = it, width = 58.dp, height = 26.dp) }
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text("STRUK DIGITAL LAUNDRYKU", fontSize = 10.5.sp, fontWeight = FontWeight.ExtraBold, color = ForestTeal)
+                                Text(order.ticketCode, fontWeight = FontWeight.ExtraBold, fontSize = 18.sp)
+                                Text("${order.customerName} · ${order.customerPhone}", fontSize = 12.5.sp, color = InkSecondary)
+                                pay?.channel?.let {
+                                    Spacer(Modifier.height(2.dp))
+                                    PaymentLogoPill(channel = it, width = 62.dp, height = 28.dp)
+                                }
+                            }
+                            QrTicketImage(content = "LAUNDRYKU:${order.ticketCode}", size = 78.dp)
                         }
+                        HorizontalDivider()
                         order.items.forEach { i ->
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                 Text("${i.serviceName} (${if (i.qty % 1.0 == 0.0) i.qty.toInt() else i.qty} ${i.unit})", fontSize = 13.5.sp)
@@ -1486,6 +1505,12 @@ fun MemberAddressesScreen(
                             )
                         }
                     }
+                    InteractiveCirebonMap(
+                        lat = lat,
+                        lng = lng,
+                        height = 150.dp,
+                        onPinMoved = { newLat, newLng -> lat = newLat; lng = newLng }
+                    )
                     OutlinedTextField(value = label, onValueChange = { label = it }, label = { Text("Label (Rumah/Kos)") }, singleLine = true)
                     OutlinedTextField(value = recipient, onValueChange = { recipient = it }, label = { Text("Penerima") }, singleLine = true)
                     OutlinedTextField(value = phone, onValueChange = { phone = it }, label = { Text("No. HP") }, singleLine = true)

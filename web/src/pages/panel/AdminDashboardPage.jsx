@@ -234,16 +234,16 @@ export function AdminDashboardPage() {
                     const next = getNextForOrder(o);
                     return (
                       <tr key={o._id}>
-                        <td>
+                        <td style={{ whiteSpace: 'nowrap' }}>
                           <div style={{ fontWeight: 800, fontSize: 13 }}>{o.ticketCode}</div>
                           <div style={{ marginTop: 4 }}><PaymentStatusBadge status={o.paymentStatus} /></div>
                         </td>
-                        <td>
+                        <td style={{ whiteSpace: 'nowrap' }}>
                           <div style={{ fontWeight: 700, fontSize: 13.5 }}>{o.customerName}</div>
                           <div style={{ fontSize: 11.5, color: 'var(--ink-muted)' }}>{o.customerPhone}</div>
                         </td>
                         <td style={{ fontSize: 12.5, color: 'var(--ink-secondary)' }}>
-                          {o.items.map((i) => `${i.serviceName} ${i.qty}${i.unit}`).join(', ')}
+                          {o.items.map((i) => `${i.serviceName} ${i.qty} ${i.unit}`).join(', ')}
                           <div className="tabular" style={{ fontWeight: 700, color: 'var(--ink-primary)', marginTop: 2 }}>
                             {formatRupiah(o.grandTotal || o.totalAmount)}
                           </div>

@@ -11,6 +11,13 @@ export async function connectDB(uri = process.env.MONGODB_URI) {
     throw new Error('MONGODB_URI belum diatur pada environment variables.');
   }
 
+  // On Vercel serverless cold/woken containers, readyState can drop to 0/3 while
+  // a previously resolved promise is still cached. Only reuse an in-flight promise
+  // while Mongoose is actively connecting (readyState === 2).
+  if (mongoose.connection.readyState !== 2) {
+    globalForMongoose.__laundrykuDbPromise = null;
+  }
+
   if (!globalForMongoose.__laundrykuDbPromise) {
     globalForMongoose.__laundrykuDbPromise = mongoose
       .connect(uri, {

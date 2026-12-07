@@ -163,6 +163,17 @@ private fun AuthenticatedShell(state: UiState, vm: LaundryViewModel) {
                 }
 
                 subPage != null -> {
+                    LaunchedEffect(subPage) {
+                        when (subPage) {
+                            "inventory" -> vm.loadInventory()
+                            "finance" -> vm.loadExpenses()
+                            "users" -> vm.loadManagedUsers()
+                            "reviews" -> vm.loadReviews()
+                            "logs" -> vm.loadActivityLogs()
+                            "chat_inbox" -> vm.loadOutletChatThreads()
+                            "complaints", "member_complaints", "vouchers", "addresses" -> vm.refreshAll()
+                        }
+                    }
                     when (subPage) {
                         "addresses" -> MemberAddressesScreen(
                             user = state.user,
@@ -186,6 +197,7 @@ private fun AuthenticatedShell(state: UiState, vm: LaundryViewModel) {
                         "finance" -> FinanceAdminScreen(
                             state = state,
                             onBack = { subPage = null },
+                            onExportCsv = { cb -> vm.exportFinanceCsv(cb) },
                             onCreateExpense = { p, cb -> vm.createExpense(p, cb) },
                             onDeleteExpense = { vm.deleteExpense(it) }
                         )

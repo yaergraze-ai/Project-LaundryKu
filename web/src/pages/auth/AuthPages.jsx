@@ -95,25 +95,30 @@ function AuthSplitLayout({ title, subtitle, children }) {
   );
 }
 
+let gsiInitialized = false;
+let latestGsiCallback = null;
+
 function GoogleSignInSlot({ onCredential }) {
   const containerRef = useRef(null);
-  const callbackRef = useRef(onCredential);
-  callbackRef.current = onCredential;
+  latestGsiCallback = onCredential;
   const clientId = import.meta.env.VITE_GOOGLE_CLIENT_ID;
 
   useEffect(() => {
     if (!clientId || !containerRef.current) return;
     let cancelled = false;
-    let initialized = false;
+    let rendered = false;
     const init = () => {
-      if (cancelled || initialized || !window.google?.accounts?.id || !containerRef.current) return;
-      initialized = true;
-      window.google.accounts.id.initialize({
-        client_id: clientId,
-        callback: (resp) => {
-          if (resp?.credential) callbackRef.current?.(resp.credential);
-        },
-      });
+      if (cancelled || rendered || !window.google?.accounts?.id || !containerRef.current) return;
+      rendered = true;
+      if (!gsiInitialized) {
+        gsiInitialized = true;
+        window.google.accounts.id.initialize({
+          client_id: clientId,
+          callback: (resp) => {
+            if (resp?.credential) latestGsiCallback?.(resp.credential);
+          },
+        });
+      }
       containerRef.current.innerHTML = '';
       const btnWidth = Math.min(360, Math.max(240, containerRef.current.clientWidth || 300));
       window.google.accounts.id.renderButton(containerRef.current, {

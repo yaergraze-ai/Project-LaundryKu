@@ -1,5 +1,6 @@
 package com.umc.laundryku.ui
 
+import android.graphics.Bitmap
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
@@ -8,6 +9,8 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
@@ -15,11 +18,14 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Remove
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -27,13 +33,25 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import coil.compose.AsyncImage
+import coil.request.ImageRequest
+import com.google.zxing.BarcodeFormat
+import com.google.zxing.EncodeHintType
+import com.google.zxing.qrcode.QRCodeWriter
 import com.umc.laundryku.R
 import com.umc.laundryku.ui.theme.*
 import kotlin.math.*
@@ -161,7 +179,7 @@ fun AmbientMeshContainer(
 /* Spring-bouncy Elevated Glow Card matching Web AnimatedCard */
 @Composable
 fun BouncyGlowCard(
-    modifier: Modifier = Modifier,
+    modifier: Modifier = Modifier.fillMaxWidth(),
     containerColor: Color = PureWhite,
     borderColor: Color = HairlineBorder,
     cornerRadius: Dp = 22.dp,
@@ -319,6 +337,203 @@ fun LiveActivityStageTrack(status: String) {
             listOf("Jemput", "Cuci", "Setrika", "Antar").forEach { lbl ->
                 Text(lbl, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = Color(0xD8FFFFFF))
             }
+        }
+    }
+}
+
+/* Native Scannable QR Ticket Code (100% parity with Web QRCodeSVG) */
+@Composable
+fun QrTicketImage(content: String, size: Dp = 88.dp) {
+    val bmp = remember(content) {
+        runCatching {
+            val hints = mapOf(EncodeHintType.MARGIN to 1)
+            val matrix = QRCodeWriter().encode(content, BarcodeFormat.QR_CODE, 256, 256, hints)
+            val w = matrix.width
+            val h = matrix.height
+            val pixels = IntArray(w * h)
+            for (y in 0 until h) {
+                for (x in 0 until w) {
+                    pixels[y * w + x] = if (matrix.get(x, y)) 0xFF11181C.toInt() else 0xFFFFFFFF.toInt()
+                }
+            }
+            Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888).apply {
+                setPixels(pixels, 0, w, 0, 0, w, h)
+            }
+        }.getOrNull()
+    }
+    if (bmp != null) {
+        Column(
+            modifier = Modifier
+                .clip(RoundedCornerShape(14.dp))
+                .background(PureWhite)
+                .border(1.dp, HairlineBorder, RoundedCornerShape(14.dp))
+                .padding(8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Image(
+                bitmap = bmp.asImageBitmap(),
+                contentDescription = "QR Tiket $content",
+                modifier = Modifier.size(size)
+            )
+            Text("QR TIKET", fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, color = InkMuted)
+        }
+    }
+}
+
+/* Native 60fps Interactive Retina Slippy-Tile Map (CartoDB Voyager OpenStreetMap) */
+private fun latLngToWorldTile(lat: Double, lng: Double, zoom: Int): Pair<Double, Double> {
+    val n = 2.0.pow(zoom)
+    val x = (lng + 180.0) / 360.0 * n
+    val latRad = Math.toRadians(lat.coerceIn(-85.0, 85.0))
+    val y = (1.0 - ln(tan(latRad) + 1.0 / cos(latRad)) / PI) / 2.0 * n
+    return x to y
+}
+
+private fun worldTileToLatLng(tx: Double, ty: Double, zoom: Int): Pair<Double, Double> {
+    val n = 2.0.pow(zoom)
+    val lng = tx / n * 360.0 - 180.0
+    val latRad = atan(sinh(PI * (1.0 - 2.0 * ty / n)))
+    val lat = Math.toDegrees(latRad)
+    return ((lat * 1_000_000).roundToInt() / 1_000_000.0) to ((lng * 1_000_000).roundToInt() / 1_000_000.0)
+}
+
+@Composable
+fun InteractiveCirebonMap(
+    lat: Double,
+    lng: Double,
+    height: Dp = 200.dp,
+    onPinMoved: (Double, Double) -> Unit
+) {
+    var zoom by remember { mutableStateOf(15) }
+    var boxSize by remember { mutableStateOf(IntSize(600, 400)) }
+    val density = LocalDensity.current
+    val tileDp = 256.dp
+    val tilePx = with(density) { tileDp.toPx() }
+    val currentLat by rememberUpdatedState(lat)
+    val currentLng by rememberUpdatedState(lng)
+    val currentOnMove by rememberUpdatedState(onPinMoved)
+
+    val (worldX, worldY) = latLngToWorldTile(lat, lng, zoom)
+    val centerTileX = floor(worldX).toInt()
+    val centerTileY = floor(worldY).toInt()
+    val fracX = (worldX - centerTileX).toFloat()
+    val fracY = (worldY - centerTileY).toFloat()
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(height)
+            .clip(RoundedCornerShape(18.dp))
+            .background(Color(0xFFE7E4DC))
+            .border(1.dp, HairlineBorder, RoundedCornerShape(18.dp))
+            .onSizeChanged { boxSize = it }
+            .pointerInput(zoom) {
+                detectTapGestures { offset ->
+                    val dxTiles = (offset.x - boxSize.width / 2f) / tilePx
+                    val dyTiles = (offset.y - boxSize.height / 2f) / tilePx
+                    val (wx, wy) = latLngToWorldTile(currentLat, currentLng, zoom)
+                    val (nLat, nLng) = worldTileToLatLng(wx + dxTiles, wy + dyTiles, zoom)
+                    currentOnMove(nLat, nLng)
+                }
+            }
+            .pointerInput(zoom) {
+                detectDragGestures { change, dragAmount ->
+                    change.consume()
+                    val (wx, wy) = latLngToWorldTile(currentLat, currentLng, zoom)
+                    val (nLat, nLng) = worldTileToLatLng(
+                        wx - dragAmount.x / tilePx,
+                        wy - dragAmount.y / tilePx,
+                        zoom
+                    )
+                    currentOnMove(nLat, nLng)
+                }
+            }
+    ) {
+        // Render 3x3 grid of crisp OpenStreetMap tiles centered exactly on (lat, lng)
+        val context = LocalContext.current
+        val halfW = boxSize.width / 2f
+        val halfH = boxSize.height / 2f
+        for (dy in -1..1) {
+            for (dx in -1..1) {
+                val tx = centerTileX + dx
+                val ty = centerTileY + dy
+                val url = "https://tile.openstreetmap.org/$zoom/$tx/$ty.png"
+                val req = remember(url) {
+                    ImageRequest.Builder(context)
+                        .data(url)
+                        .addHeader("User-Agent", "LaundryKuAndroid/1.0 (https://laundryku-web.vercel.app)")
+                        .crossfade(true)
+                        .build()
+                }
+                val offsetX = (halfW + (dx - fracX) * tilePx).roundToInt()
+                val offsetY = (halfH + (dy - fracY) * tilePx).roundToInt()
+
+                AsyncImage(
+                    model = req,
+                    contentDescription = null,
+                    contentScale = ContentScale.FillBounds,
+                    modifier = Modifier
+                        .offset { IntOffset(offsetX, offsetY) }
+                        .size(tileDp)
+                )
+            }
+        }
+
+        // Center Forest Teal Pin Marker
+        Box(
+            modifier = Modifier
+                .align(Alignment.Center)
+                .size(34.dp)
+                .shadow(8.dp, CircleShape)
+                .clip(CircleShape)
+                .background(ForestTeal)
+                .border(3.dp, PureWhite, CircleShape),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(Icons.Default.Star, null, tint = PureWhite, modifier = Modifier.size(16.dp))
+        }
+
+        // Zoom + / - Controls top-right
+        Column(
+            modifier = Modifier.align(Alignment.TopEnd).padding(10.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(32.dp)
+                    .shadow(4.dp, RoundedCornerShape(10.dp))
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(PureWhite)
+                    .clickable { zoom = (zoom + 1).coerceAtMost(17) },
+                contentAlignment = Alignment.Center
+            ) { Icon(Icons.Default.Add, "Zoom In", tint = InkPrimary, modifier = Modifier.size(17.dp)) }
+            Box(
+                modifier = Modifier
+                    .size(32.dp)
+                    .shadow(4.dp, RoundedCornerShape(10.dp))
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(PureWhite)
+                    .clickable { zoom = (zoom - 1).coerceAtLeast(12) },
+                contentAlignment = Alignment.Center
+            ) { Icon(Icons.Default.Remove, "Zoom Out", tint = InkPrimary, modifier = Modifier.size(17.dp)) }
+        }
+
+        // Bottom coordinates badge
+        Box(
+            modifier = Modifier
+                .align(Alignment.BottomStart)
+                .padding(10.dp)
+                .clip(RoundedCornerShape(99.dp))
+                .background(Color(0xD9FFFFFF))
+                .padding(horizontal = 10.dp, vertical = 4.dp)
+        ) {
+            Text(
+                text = "Geser/ketuk peta · ${String.format(java.util.Locale.US, "%.4f", lat)}, ${String.format(java.util.Locale.US, "%.4f", lng)}",
+                fontSize = 10.5.sp,
+                fontWeight = FontWeight.Bold,
+                color = InkPrimary
+            )
         }
     }
 }
