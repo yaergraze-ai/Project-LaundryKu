@@ -50,7 +50,12 @@ fun CourierTasksScreen(
                         Text(formatRupiah(if (o.grandTotal > 0) o.grandTotal else o.totalAmount), fontWeight = FontWeight.ExtraBold, color = ForestTeal)
                     }
                     Text("${o.customerName} · ${o.customerPhone}", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-                    Text(o.pickupAddress.ifBlank { "Outlet LaundryKu" }, fontSize = 12.5.sp, color = InkSecondary)
+                    val shownAddress = if (o.status == "siap_antar" || o.status == "diantar_kurir") {
+                        o.deliveryAddress.ifBlank { o.pickupAddress }.ifBlank { "Outlet LaundryKu" }
+                    } else {
+                        o.pickupAddress.ifBlank { o.deliveryAddress }.ifBlank { "Outlet LaundryKu" }
+                    }
+                    Text(shownAddress, fontSize = 12.5.sp, color = InkSecondary)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         StatusPill(statusLabel(o.status), ForestTealTint, ForestTeal)
                         StatusPill(paymentStatusLabel(o.paymentStatus), if (o.paymentStatus == "lunas") StatusSuccessBg else StatusWarnBg, if (o.paymentStatus == "lunas") StatusSuccess else StatusWarn)
@@ -113,7 +118,7 @@ fun OrdersQueueScreen(
                 "antrean_cuci" -> "sedang_dicuci" to "Mulai Cuci"
                 "sedang_dicuci" -> "setrika_packing" to "Setrika"
                 "setrika_packing" -> "siap_antar" to "Siap Antar"
-                "siap_antar" -> "selesai" to "Selesai"
+                "siap_antar" -> if (isAdmin || o.deliveryType == "self_pickup") ("selesai" to "Selesai") else null
                 else -> null
             }
 
@@ -243,7 +248,9 @@ fun ManageServicesScreen(
                         unit = unit.trim().ifBlank { "kg" },
                         price = price.toIntOrNull() ?: 10000,
                         etaHours = etaHours.toIntOrNull() ?: 24,
-                        description = desc.trim()
+                        description = desc.trim(),
+                        isPopular = editing?.isPopular ?: false,
+                        isActive = editing?.isActive ?: true
                     )
                     onSaveService(editing?.id, payload) { showDialog = false }
                 }) { Text("Simpan") }

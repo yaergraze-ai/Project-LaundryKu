@@ -19,17 +19,32 @@ ChartJS.register(CategoryScale, LinearScale, BarElement, Tooltip, Legend);
 export function AdminDashboardPage() {
   const [stats, setStats] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
 
-  useEffect(() => {
+  const loadStats = () => {
+    setLoading(true);
+    setError('');
     api
       .get('/api/dashboard/stats')
       .then((r) => setStats(r.data))
-      .catch(() => {})
+      .catch((err) => setError(err.message || 'Gagal memuat statistik operasional.'))
       .finally(() => setLoading(false));
+  };
+
+  useEffect(() => {
+    loadStats();
   }, []);
 
-  if (loading || !stats) {
+  if (loading) {
     return <div className="surface-card" style={{ padding: 28 }}>Memuat ringkasan operasional...</div>;
+  }
+  if (error || !stats) {
+    return (
+      <div className="surface-card" style={{ padding: 28, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+        <span style={{ color: 'var(--status-danger)', fontWeight: 600 }}>{error || 'Data statistik belum tersedia.'}</span>
+        <SpringButton className="btn btn-primary btn-sm" onClick={loadStats}>Coba Lagi</SpringButton>
+      </div>
+    );
   }
 
   const chartData = {

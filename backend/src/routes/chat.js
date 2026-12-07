@@ -1,15 +1,19 @@
 import express from 'express';
 import mongoose from 'mongoose';
 import { ChatMessage } from '../models/ChatMessage.js';
+import { Order } from '../models/Order.js';
 import { Notification } from '../models/Notification.js';
 import { User } from '../models/User.js';
-import { requireAuth } from '../middleware/auth.js';
+import { requireAuth, requireRole } from '../middleware/auth.js';
 
 export const chatRouter = express.Router();
 
-chatRouter.get('/threads', requireAuth, async (req, res, next) => {
+chatRouter.use(requireAuth, requireRole('member', 'staf', 'admin'));
+
+chatRouter.get('/threads', async (req, res, next) => {
   try {
-    const match = req.user.role === 'member' ? { memberId: req.user._id } : {};
+    const isOutlet = req.user.role === 'staf' || req.user.role === 'admin';
+    const match = isOutlet ? {} : { memberId: req.user._id };
     const messages = await ChatMessage.find(match).sort({ createdAt: -1 }).lean();
 
     const threadMap = new Map();
@@ -28,8 +32,8 @@ chatRouter.get('/threads', requireAuth, async (req, res, next) => {
         });
       }
       const entry = threadMap.get(msg.threadKey);
-      if (req.user.role === 'member' && !msg.isReadByMember) entry.unreadCount += 1;
-      if (req.user.role !== 'member' && !msg.isReadByOutlet) entry.unreadCount += 1;
+      if (!isOutlet && !msg.isReadByMember) entry.unreadCount += 1;
+      if (isOutlet && !msg.isReadByOutlet) entry.unreadCount += 1;
     }
 
     const threads = Array.from(threadMap.values());
@@ -44,10 +48,11 @@ chatRouter.get('/threads', requireAuth, async (req, res, next) => {
   }
 });
 
-chatRouter.get('/messages', requireAuth, async (req, res, next) => {
+chatRouter.get('/messages', async (req, res, next) => {
   try {
+    const isOutlet = req.user.role === 'staf' || req.user.role === 'admin';
     let threadKey = String(req.query.threadKey || '').trim();
-    if (!threadKey && req.user.role === 'member') {
+    if (!threadKey && !isOutlet) {
       threadKey = `member:${req.user._id}`;
     }
     if (!threadKey) {
@@ -55,14 +60,17 @@ chatRouter.get('/messages', requireAuth, async (req, res, next) => {
     }
 
     const filter = { threadKey };
-    if (req.user.role === 'member') {
+    if (!isOutlet) {
       filter.memberId = req.user._id;
     }
 
     const messages = await ChatMessage.find(filter).sort({ createdAt: 1 }).limit(150).lean();
 
-    if (req.user.role === 'member') {
-      await ChatMessage.updateMany({ threadKey, memberId: req.user._id, isReadByMember: false }, { $set: { isReadByMember: true } });
+    if (!isOutlet) {
+      await ChatMessage.updateMany(
+        { threadKey, memberId: req.user._id, isReadByMember: false },
+        { $set: { isReadByMember: true } }
+      );
     } else {
       await ChatMessage.updateMany({ threadKey, isReadByOutlet: false }, { $set: { isReadByOutlet: true } });
     }
@@ -78,27 +86,39 @@ chatRouter.get('/messages', requireAuth, async (req, res, next) => {
   }
 });
 
-chatRouter.post('/messages', requireAuth, async (req, res, next) => {
+chatRouter.post('/messages', async (req, res, next) => {
   try {
     const body = String(req.body?.body || '').trim();
     if (!body) {
       return res.status(400).json({ sukses: false, pesan: 'Isi pesan tidak boleh kosong.' });
     }
 
+    const isOutlet = req.user.role === 'staf' || req.user.role === 'admin';
     const orderId =
       req.body?.orderId && mongoose.isValidObjectId(req.body.orderId) ? req.body.orderId : null;
 
-    let threadKey = String(req.body?.threadKey || '').trim();
+    let threadKey;
     let memberId;
     let memberName;
 
-    if (req.user.role === 'member') {
+    if (!isOutlet) {
+      // Strictly derive threadKey server-side for members to prevent thread hijacking (IDOR)
       memberId = req.user._id;
       memberName = req.user.name;
-      if (!threadKey) {
-        threadKey = orderId ? `order:${orderId}` : `member:${req.user._id}`;
+      if (orderId) {
+        const owned = await Order.findOne({ _id: orderId, memberId: req.user._id }).lean();
+        if (!owned) {
+          return res.status(403).json({
+            sukses: false,
+            pesan: 'Anda hanya dapat mengirim chat pada pesanan milik Anda sendiri.',
+          });
+        }
+        threadKey = `order:${orderId}`;
+      } else {
+        threadKey = `member:${req.user._id}`;
       }
     } else {
+      threadKey = String(req.body?.threadKey || '').trim();
       if (!threadKey) {
         return res.status(400).json({ sukses: false, pesan: 'threadKey wajib diisi saat membalas pesan.' });
       }
@@ -125,11 +145,11 @@ chatRouter.post('/messages', requireAuth, async (req, res, next) => {
       senderName: req.user.name,
       senderRole: req.user.role,
       body,
-      isReadByMember: req.user.role === 'member',
-      isReadByOutlet: req.user.role !== 'member',
+      isReadByMember: !isOutlet,
+      isReadByOutlet: isOutlet,
     });
 
-    if (req.user.role !== 'member') {
+    if (isOutlet) {
       await Notification.create({
         userId: memberId,
         title: `Pesan baru dari ${req.user.name} (LaundryKu)`,

@@ -188,6 +188,9 @@ fun CreateOrderScreen(
         val svc = state.services.find { it.id == id }
         (svc?.price ?: 0) * qty
     }
+    LaunchedEffect(subtotal) {
+        appliedVoucher = null
+    }
     val deliveryFee = if (subtotal >= 50000) 0 else (if (pickupCourier) 5000 else 0) + (if (deliverCourier) 5000 else 0)
     val discount = appliedVoucher?.discountAmount ?: 0
     val totalAmount = maxOf(0, subtotal + deliveryFee - discount)
@@ -420,7 +423,7 @@ fun MemberOrdersScreen(
                         Text(o.ticketCode, fontWeight = FontWeight.ExtraBold, fontSize = 15.5.sp)
                         Text(formatRupiah(if (o.grandTotal > 0) o.grandTotal else o.totalAmount), fontWeight = FontWeight.ExtraBold, color = ForestTeal)
                     }
-                    Text(o.items.joinToString(" · ") { "${it.serviceName} ×${it.qty.toInt()}" }, fontSize = 13.sp, color = InkSecondary)
+                    Text(o.items.joinToString(" · ") { "${it.serviceName} ×${if (it.qty % 1.0 == 0.0) it.qty.toInt() else it.qty}" }, fontSize = 13.sp, color = InkSecondary)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         StatusPill(statusLabel(o.status), ForestTealTint, ForestTeal)
                         StatusPill(
@@ -526,6 +529,25 @@ fun OrderDetailScreen(
                             }
                         }
 
+                        if (!pay?.billerCode.isNullOrBlank() && !pay?.billKey.isNullOrBlank()) {
+                            Column(
+                                Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color(0x22FFFFFF)).padding(14.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Text("Mandiri Bill Payment", fontSize = 11.sp, color = Color(0xDDFFFFFF))
+                                Text("Kode Perusahaan: ${pay!!.billerCode} · Bill Key: ${pay.billKey}", fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, color = PureWhite)
+                                Button(
+                                    onClick = { copyToClipboard("Mandiri Bill Key", pay.billKey!!) },
+                                    colors = ButtonDefaults.buttonColors(containerColor = PureWhite, contentColor = SapphireDark),
+                                    shape = RoundedCornerShape(99.dp)
+                                ) {
+                                    Icon(Icons.Default.ContentCopy, null, modifier = Modifier.size(16.dp))
+                                    Spacer(Modifier.width(6.dp))
+                                    Text("Salin Bill Key", fontWeight = FontWeight.Bold)
+                                }
+                            }
+                        }
+
                         pay?.paymentCode?.let { code ->
                             Column(
                                 Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color(0x22FFFFFF)).padding(14.dp)
@@ -536,6 +558,20 @@ fun OrderDetailScreen(
                                 Button(onClick = { copyToClipboard("Kode Bayar", code) }, colors = ButtonDefaults.buttonColors(containerColor = PureWhite, contentColor = InkPrimary)) {
                                     Text("Salin Kode", fontWeight = FontWeight.Bold)
                                 }
+                            }
+                        }
+
+                        pay?.redirectUrl?.let { url ->
+                            Button(
+                                onClick = {
+                                    runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
+                                        .onFailure { Toast.makeText(context, "Tidak dapat membuka tautan pembayaran.", Toast.LENGTH_SHORT).show() }
+                                },
+                                colors = ButtonDefaults.buttonColors(containerColor = PureWhite, contentColor = InkPrimary),
+                                shape = RoundedCornerShape(99.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text("Lanjutkan ke Aplikasi Pembayaran", fontWeight = FontWeight.Bold)
                             }
                         }
 
@@ -598,6 +634,12 @@ fun OrderDetailScreen(
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         Text("Ongkir Kurir", color = InkSecondary, fontSize = 13.sp)
                         Text(if (order.deliveryFee == 0) "GRATIS" else formatRupiah(order.deliveryFee))
+                    }
+                    if (order.discountAmount > 0) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text("Diskon Voucher", color = StatusSuccess, fontSize = 13.sp)
+                            Text("-${formatRupiah(order.discountAmount)}", color = StatusSuccess, fontWeight = FontWeight.SemiBold)
+                        }
                     }
                     if (order.paymentFee > 0) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {

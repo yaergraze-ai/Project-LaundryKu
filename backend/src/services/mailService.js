@@ -10,11 +10,20 @@ export function clearSentOtps() {
   sentOtpStore.clear();
 }
 
+function escapeHtml(str = '') {
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
 function createTransporter() {
-  const host = process.env.SMTP_HOST || 'smtp.gmail.com';
-  const port = Number(process.env.SMTP_PORT || 587);
-  const user = process.env.SMTP_USER;
-  const pass = process.env.SMTP_PASS;
+  const host = process.env.MAIL_HOST || process.env.SMTP_HOST || 'smtp.gmail.com';
+  const port = Number(process.env.MAIL_PORT || process.env.SMTP_PORT || 587);
+  const user = process.env.MAIL_USER || process.env.SMTP_USER;
+  const pass = process.env.MAIL_PASS || process.env.SMTP_PASS;
   if (!user || !pass) return null;
 
   return nodemailer.createTransport({
@@ -27,15 +36,16 @@ function createTransporter() {
 
 export async function sendOtpEmail({ email, name = 'Pelanggan', code, purpose = 'register' }) {
   const normalizedEmail = String(email).toLowerCase();
-  sentOtpStore.set(normalizedEmail, code);
 
   if (process.env.NODE_ENV === 'test') {
+    sentOtpStore.set(normalizedEmail, code);
     return { delivered: true, mode: 'memory' };
   }
 
   const transporter = createTransporter();
   if (!transporter) {
-    return { delivered: false, mode: 'console' };
+    console.warn(`[MailService] SMTP/MAIL credentials missing; OTP for ${normalizedEmail} could not be emailed.`);
+    return { delivered: false, mode: 'disabled' };
   }
 
   const isReset = purpose === 'reset_password';
@@ -47,6 +57,7 @@ export async function sendOtpEmail({ email, name = 'Pelanggan', code, purpose = 
     ? 'Gunakan kode di bawah ini untuk mengatur ulang kata sandi akun LaundryKu Anda.'
     : 'Gunakan kode di bawah ini untuk menyelesaikan verifikasi email akun LaundryKu Anda.';
 
+  const safeName = escapeHtml(name);
   const text = [
     `Halo ${name},`,
     '',
@@ -67,7 +78,7 @@ export async function sendOtpEmail({ email, name = 'Pelanggan', code, purpose = 
     <tr>
       <td style="padding:28px 28px 12px 28px;">
         <div style="font-size:18px;font-weight:700;color:#156156;letter-spacing:-0.02em;">LaundryKu</div>
-        <p style="margin:14px 0 8px 0;font-size:15px;line-height:1.5;color:#141715;">Halo <strong>${name}</strong>,</p>
+        <p style="margin:14px 0 8px 0;font-size:15px;line-height:1.5;color:#141715;">Halo <strong>${safeName}</strong>,</p>
         <p style="margin:0 0 20px 0;font-size:14px;line-height:1.6;color:#4B524D;">${actionLine}</p>
         <div style="background:#F4F2EE;border-radius:14px;padding:18px;text-align:center;margin:0 0 20px 0;">
           <div style="font-size:12px;text-transform:uppercase;letter-spacing:0.12em;color:#6B726D;margin-bottom:6px;">Kode Verifikasi</div>
@@ -86,7 +97,8 @@ export async function sendOtpEmail({ email, name = 'Pelanggan', code, purpose = 
 </html>`;
 
   const fromName = process.env.MAIL_FROM_NAME || 'LaundryKu';
-  const fromAddr = process.env.MAIL_FROM_ADDRESS || process.env.SMTP_USER;
+  const fromAddr =
+    process.env.MAIL_FROM_ADDRESS || process.env.MAIL_USER || process.env.SMTP_USER;
 
   await transporter.sendMail({
     from: `"${fromName}" <${fromAddr}>`,

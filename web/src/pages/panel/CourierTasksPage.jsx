@@ -107,7 +107,11 @@ export function CourierTasksPage() {
                   <div style={{ fontWeight: 700, color: 'var(--ink-primary)' }}>{o.customerName}</div>
                   <div style={{ display: 'flex', gap: 6, alignItems: 'flex-start' }}>
                     <MapPin size={15} style={{ flexShrink: 0, marginTop: 2 }} color="var(--brand-primary)" />
-                    <span>{o.pickupAddress || o.deliveryAddress || 'Outlet LaundryKu'}</span>
+                    <span>
+                      {['siap_antar', 'diantar_kurir'].includes(o.status)
+                        ? o.deliveryAddress || o.pickupAddress || 'Outlet LaundryKu'
+                        : o.pickupAddress || o.deliveryAddress || 'Outlet LaundryKu'}
+                    </span>
                   </div>
                   <a href={`tel:${o.customerPhone}`} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, color: 'var(--brand-primary)', fontWeight: 600 }}>
                     <Phone size={14} /> {o.customerPhone}

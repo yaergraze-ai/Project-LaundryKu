@@ -49,11 +49,26 @@ class LaundryViewModel(application: Application) : AndroidViewModel(application)
         _state.value = _state.value.copy(message = msg, isError = error)
     }
 
-    private fun <T> parseError(resp: Response<ApiEnvelope<T>>): ApiEnvelope<T>? {
+    private fun parseErrorJson(resp: Response<*>): com.google.gson.JsonObject? {
         return runCatching {
             val raw = resp.errorBody()?.string() ?: return null
-            gson.fromJson(raw, ApiEnvelope::class.java) as? ApiEnvelope<T>
+            gson.fromJson(raw, com.google.gson.JsonObject::class.java)
         }.getOrNull()
+    }
+
+    private fun <T> parseError(resp: Response<ApiEnvelope<T>>): ApiEnvelope<T>? {
+        val obj = parseErrorJson(resp) ?: return null
+        return ApiEnvelope(
+            sukses = false,
+            pesan = obj.get("pesan")?.takeIf { !it.isJsonNull }?.asString,
+            needsVerification = obj.get("needsVerification")?.takeIf { !it.isJsonNull }?.asBoolean
+        )
+    }
+
+    private fun extractErrorEmail(resp: Response<*>): String? {
+        val obj = parseErrorJson(resp) ?: return null
+        val dataObj = obj.getAsJsonObject("data") ?: return null
+        return dataObj.get("email")?.takeIf { !it.isJsonNull }?.asString
     }
 
     fun login(identifier: String, password: String, onNeedOtp: (String) -> Unit) {
@@ -71,7 +86,7 @@ class LaundryViewModel(application: Application) : AndroidViewModel(application)
                         val errBody = parseError(resp)
                         _state.value = _state.value.copy(isLoading = false)
                         if (resp.code() == 403 && errBody?.needsVerification == true) {
-                            val email = identifier.trim()
+                            val email = extractErrorEmail(resp) ?: identifier.trim()
                             _state.value = _state.value.copy(pendingOtpEmail = email)
                             showNotice("Email belum diverifikasi. Masukkan kode OTP Anda.")
                             onNeedOtp(email)
@@ -132,6 +147,17 @@ class LaundryViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
+    fun resendOtp(email: String) {
+        viewModelScope.launch {
+            runCatching { api.resendOtp(ResendOtpRequest(email.trim(), "register")) }
+                .onSuccess { resp ->
+                    if (resp.isSuccessful) showNotice(resp.body()?.pesan ?: "Kode OTP baru telah dikirim.")
+                    else showNotice(parseError(resp)?.pesan ?: "Gagal mengirim ulang OTP.", true)
+                }
+                .onFailure { showNotice("Gagal mengirim ulang OTP.", true) }
+        }
+    }
+
     fun logout() {
         session.clear()
         _state.value = UiState()
@@ -140,6 +166,11 @@ class LaundryViewModel(application: Application) : AndroidViewModel(application)
     fun refreshAll() {
         viewModelScope.launch {
             runCatching { api.me() }.onSuccess { r ->
+                if (r.code() == 401 || r.code() == 403) {
+                    logout()
+                    showNotice("Sesi telah berakhir. Silakan masuk kembali.", true)
+                    return@launch
+                }
                 val u = r.body()?.data
                 if (u != null) {
                     session.getToken()?.let { session.saveSession(it, u) }
@@ -171,9 +202,14 @@ class LaundryViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun loadOrderDetail(orderId: String) {
+        _state.value = _state.value.copy(selectedOrder = null)
         viewModelScope.launch {
             runCatching { api.getOrder(orderId) }
-                .onSuccess { r -> r.body()?.data?.let { _state.value = _state.value.copy(selectedOrder = it) } }
+                .onSuccess { r ->
+                    if (r.isSuccessful) r.body()?.data?.let { _state.value = _state.value.copy(selectedOrder = it) }
+                    else showNotice(parseError(r)?.pesan ?: "Gagal memuat detail pesanan.", true)
+                }
+                .onFailure { showNotice("Koneksi gagal saat memuat pesanan.", true) }
         }
     }
 
@@ -258,6 +294,8 @@ class LaundryViewModel(application: Application) : AndroidViewModel(application)
                         _state.value = _state.value.copy(selectedOrder = resp.body()!!.data)
                         showNotice(resp.body()?.pesan ?: "Status pembayaran diperbarui.")
                         refreshAll()
+                    } else {
+                        showNotice(parseError(resp)?.pesan ?: "Gagal menyinkronkan status pembayaran.", true)
                     }
                 }
                 .onFailure {
@@ -293,6 +331,7 @@ class LaundryViewModel(application: Application) : AndroidViewModel(application)
                         showNotice(parseError(resp)?.pesan ?: "Gagal konfirmasi tunai.", true)
                     }
                 }
+                .onFailure { showNotice("Koneksi gagal saat konfirmasi tunai.", true) }
         }
     }
 
@@ -308,13 +347,15 @@ class LaundryViewModel(application: Application) : AndroidViewModel(application)
                         showNotice(parseError(resp)?.pesan ?: "Gagal menghapus pesanan.", true)
                     }
                 }
+                .onFailure { showNotice("Koneksi gagal saat menghapus pesanan.", true) }
         }
     }
 
     fun saveService(editingId: String?, payload: ServicePayload, onSaved: () -> Unit) {
         viewModelScope.launch {
-            val call = if (editingId == null) api.createService(payload) else api.updateService(editingId, payload)
-            runCatching { call }
+            runCatching {
+                if (editingId == null) api.createService(payload) else api.updateService(editingId, payload)
+            }
                 .onSuccess { resp ->
                     if (resp.isSuccessful) {
                         showNotice(if (editingId == null) "Layanan ditambahkan & sinkron ke Web!" else "Layanan diperbarui!")
@@ -324,7 +365,7 @@ class LaundryViewModel(application: Application) : AndroidViewModel(application)
                         showNotice(parseError(resp)?.pesan ?: "Gagal menyimpan layanan.", true)
                     }
                 }
-                .onFailure { showNotice("Koneksi gagal.", true) }
+                .onFailure { showNotice("Koneksi gagal saat menyimpan layanan.", true) }
         }
     }
 
@@ -339,6 +380,7 @@ class LaundryViewModel(application: Application) : AndroidViewModel(application)
                         showNotice(parseError(resp)?.pesan ?: "Gagal menghapus layanan.", true)
                     }
                 }
+                .onFailure { showNotice("Koneksi gagal saat menghapus layanan.", true) }
         }
     }
 
@@ -354,6 +396,7 @@ class LaundryViewModel(application: Application) : AndroidViewModel(application)
                         showNotice(parseError(resp)?.pesan ?: "Gagal mengirim ulasan.", true)
                     }
                 }
+                .onFailure { showNotice("Koneksi gagal saat mengirim ulasan.", true) }
         }
     }
 
@@ -371,10 +414,10 @@ class LaundryViewModel(application: Application) : AndroidViewModel(application)
         viewModelScope.launch {
             runCatching { api.sendChatMessage(SendChatRequest("member:$uid", body.trim())) }
                 .onSuccess { r ->
-                    if (r.isSuccessful) {
-                        loadChat()
-                    }
+                    if (r.isSuccessful) loadChat()
+                    else showNotice(parseError(r)?.pesan ?: "Pesan gagal dikirim.", true)
                 }
+                .onFailure { showNotice("Koneksi gagal saat mengirim pesan.", true) }
         }
     }
 }

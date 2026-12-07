@@ -46,8 +46,9 @@ servicesRouter.get('/', async (req, res, next) => {
     if (req.query.category && req.query.category !== 'all') {
       filter.category = String(req.query.category).toLowerCase();
     }
-    if (req.query.q) {
-      const escaped = String(req.query.q).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const searchTerm = req.query.q || req.query.search;
+    if (searchTerm) {
+      const escaped = String(searchTerm).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
       filter.$or = [
         { name: { $regex: escaped, $options: 'i' } },
         { description: { $regex: escaped, $options: 'i' } },

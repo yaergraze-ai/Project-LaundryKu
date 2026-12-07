@@ -116,12 +116,13 @@ function GoogleSignInSlot({ onCredential }) {
         },
       });
       containerRef.current.innerHTML = '';
+      const btnWidth = Math.min(340, Math.max(240, containerRef.current.clientWidth || 280));
       window.google.accounts.id.renderButton(containerRef.current, {
         theme: 'outline',
         size: 'large',
         shape: 'pill',
         text: 'continue_with',
-        width: 340,
+        width: btnWidth,
         locale: 'id',
       });
     };

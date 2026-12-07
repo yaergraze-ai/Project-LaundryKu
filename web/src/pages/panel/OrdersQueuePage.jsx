@@ -60,11 +60,14 @@ export function OrdersQueuePage() {
   }, [loadOrders]);
 
   useEffect(() => {
-    api.get('/api/services').then((r) => {
-      const list = r.data || [];
-      setServices(list);
-      if (list[0]) setWalkinForm((f) => ({ ...f, serviceId: f.serviceId || list[0]._id }));
-    });
+    api
+      .get('/api/services')
+      .then((r) => {
+        const list = r.data || [];
+        setServices(list);
+        if (list[0]) setWalkinForm((f) => ({ ...f, serviceId: f.serviceId || list[0]._id }));
+      })
+      .catch(() => {});
   }, []);
 
   const advanceOrder = async (order, nextStatus) => {
@@ -170,7 +173,14 @@ export function OrdersQueuePage() {
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
             {orders.map((o) => {
-              const nextAction = NEXT_STAGE_MAP[o.status];
+              const rawNext = NEXT_STAGE_MAP[o.status];
+              const nextAction =
+                rawNext &&
+                o.status === 'siap_antar' &&
+                o.deliveryType === 'deliver_courier' &&
+                user?.role === 'staf'
+                  ? null
+                  : rawNext;
               return (
                 <div key={o._id} className="surface-card-sm" style={{ padding: 18 }}>
                   <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12 }}>

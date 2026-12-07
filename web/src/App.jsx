@@ -95,11 +95,11 @@ export default function App() {
                   </RequireRole>
                 }
               >
-                <Route index element={<AdminDashboardPage />} />
-                <Route path="pesanan" element={<OrdersQueuePage />} />
-                <Route path="kurir" element={<CourierTasksPage />} />
-                <Route path="layanan" element={<ServicesCrudPage />} />
-                <Route path="chat" element={<ChatInboxPage />} />
+                <Route index element={<RequireRole allowed={['admin', 'staf']}><AdminDashboardPage /></RequireRole>} />
+                <Route path="pesanan" element={<RequireRole allowed={['admin', 'staf']}><OrdersQueuePage /></RequireRole>} />
+                <Route path="kurir" element={<RequireRole allowed={['kurir', 'admin']}><CourierTasksPage /></RequireRole>} />
+                <Route path="layanan" element={<RequireRole allowed={['admin', 'staf']}><ServicesCrudPage /></RequireRole>} />
+                <Route path="chat" element={<RequireRole allowed={['admin', 'staf']}><ChatInboxPage /></RequireRole>} />
                 <Route path="voucher" element={<RequireRole allowed={['admin']}><VouchersPage /></RequireRole>} />
                 <Route path="pengguna" element={<RequireRole allowed={['admin']}><UsersPage /></RequireRole>} />
                 <Route path="ulasan" element={<RequireRole allowed={['admin']}><ReviewsPage /></RequireRole>} />

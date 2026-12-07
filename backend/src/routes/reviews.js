@@ -87,6 +87,7 @@ reviewsRouter.delete('/:id', requireAuth, requireRole('admin'), async (req, res,
     if (!deleted) {
       return res.status(404).json({ sukses: false, pesan: 'Ulasan tidak ditemukan.' });
     }
+    await Order.updateOne({ _id: deleted.orderId }, { $set: { hasReview: false } });
     return res.json({
       sukses: true,
       data: { _id: deleted._id },

@@ -65,6 +65,7 @@ fun LaundryKuApp(vm: LaundryViewModel = viewModel()) {
                             initialEmail = state.pendingOtpEmail ?: "",
                             isLoading = state.isLoading,
                             onVerify = { e, c -> vm.verifyOtp(e, c) { authRoute = "login" } },
+                            onResend = { e -> vm.resendOtp(e) },
                             onBack = { authRoute = "login" }
                         )
                         else -> LoginScreen(

@@ -175,8 +175,14 @@ ordersRouter.post('/', requireAuth, async (req, res, next) => {
       throw new AppError('Nama dan nomor HP pelanggan wajib diisi.', 400);
     }
 
-    if (pickupType === 'pickup_courier' && !String(body.pickupAddress || '').trim()) {
+    const resolvedPickupAddress = String(body.pickupAddress || '').trim();
+    const resolvedDeliveryAddress = String(body.deliveryAddress || body.pickupAddress || '').trim();
+
+    if (pickupType === 'pickup_courier' && !resolvedPickupAddress) {
       throw new AppError('Alamat penjemputan wajib diisi untuk layanan Jemput Kurir.', 400);
+    }
+    if (deliveryType === 'deliver_courier' && !resolvedDeliveryAddress) {
+      throw new AppError('Alamat pengantaran wajib diisi untuk layanan Antar Kurir.', 400);
     }
 
     const initialStatus = pickupType === 'pickup_courier' ? 'menunggu_jemput' : 'antrean_cuci';
@@ -259,36 +265,58 @@ ordersRouter.put('/:id/status', requireAuth, requireRole('kurir', 'staf', 'admin
     const nextStatus = String(req.body?.status || '').trim();
     validateStatusTransition({ actor: req.user, order, nextStatus });
 
+    const setUpdate = { status: nextStatus };
     if (req.body?.actualWeightKg !== undefined && req.body.actualWeightKg !== null && req.body.actualWeightKg !== '') {
       const weight = Number(req.body.actualWeightKg);
       if (!Number.isNaN(weight) && weight >= 0) {
-        order.actualWeightKg = weight;
+        setUpdate.actualWeightKg = weight;
       }
     }
 
-    if (nextStatus === 'dijemput_kurir' || nextStatus === 'diantar_kurir') {
-      order.courierId = req.user._id;
-      order.courierName = req.user.name;
+    const isCourierClaim = nextStatus === 'dijemput_kurir' || nextStatus === 'diantar_kurir';
+    if (isCourierClaim) {
+      setUpdate.courierId = req.user._id;
+      setUpdate.courierName = req.user.name;
     } else if (nextStatus === 'siap_antar') {
       // Reset courierId so any available delivery courier can claim delivery
-      order.courierId = null;
-      order.courierName = null;
+      setUpdate.courierId = null;
+      setUpdate.courierName = null;
     }
 
-    order.status = nextStatus;
-    order.statusHistory.push({
-      status: nextStatus,
-      label: STATUS_LABELS[nextStatus],
-      actorName: req.user.name,
-      actorRole: req.user.role,
-      note: String(req.body?.note || '').trim(),
-    });
+    const atomicFilter = {
+      _id: order._id,
+      status: order.status,
+      ...(isCourierClaim ? { $or: [{ courierId: null }, { courierId: req.user._id }] } : {}),
+    };
 
-    await order.save();
+    const updatedOrder = await Order.findOneAndUpdate(
+      atomicFilter,
+      {
+        $set: setUpdate,
+        $push: {
+          statusHistory: {
+            status: nextStatus,
+            label: STATUS_LABELS[nextStatus],
+            actorName: req.user.name,
+            actorRole: req.user.role,
+            note: String(req.body?.note || '').trim(),
+            at: new Date(),
+          },
+        },
+      },
+      { new: true }
+    );
+
+    if (!updatedOrder) {
+      return res.status(409).json({
+        sukses: false,
+        pesan: 'Pesanan sudah diperbarui atau diklaim oleh petugas lain. Muat ulang halaman.',
+      });
+    }
 
     await safeNotifyMember({
-      order,
-      title: `Status ${order.ticketCode}: ${STATUS_LABELS[nextStatus]}`,
+      order: updatedOrder,
+      title: `Status ${updatedOrder.ticketCode}: ${STATUS_LABELS[nextStatus]}`,
       message:
         String(req.body?.note || '').trim() ||
         `Pesanan Anda kini berada pada tahap ${STATUS_LABELS[nextStatus]}.`,
@@ -300,13 +328,13 @@ ordersRouter.put('/:id/status', requireAuth, requireRole('kurir', 'staf', 'admin
       actorRole: req.user.role,
       action: 'order.status',
       targetType: 'Order',
-      targetId: String(order._id),
-      summary: `${order.ticketCode} diperbarui ke ${STATUS_LABELS[nextStatus]}`,
+      targetId: String(updatedOrder._id),
+      summary: `${updatedOrder.ticketCode} diperbarui ke ${STATUS_LABELS[nextStatus]}`,
     });
 
     return res.json({
       sukses: true,
-      data: order,
+      data: updatedOrder,
       pesan: `Status pesanan diperbarui menjadi ${STATUS_LABELS[nextStatus]}.`,
     });
   } catch (err) {
@@ -324,46 +352,69 @@ ordersRouter.put('/:id/pay/confirm', requireAuth, requireRole('kurir', 'staf', '
       return res.status(404).json({ sukses: false, pesan: 'Pesanan tidak ditemukan.' });
     }
 
-    if (order.paymentStatus !== 'lunas') {
-      order.paymentStatus = 'lunas';
-      order.payment = {
-        ...(order.payment?.toObject ? order.payment.toObject() : order.payment || {}),
-        method: order.payment?.method || 'cod',
-        channel: order.payment?.channel || 'cod',
-        channelLabel: order.payment?.channelLabel || 'Tunai / COD',
-        grossAmount: order.grandTotal || order.totalAmount,
-        paidAt: new Date(),
-      };
-      order.statusHistory.push({
-        status: order.status,
-        label: 'Pembayaran Lunas (Tunai/COD)',
-        actorName: req.user.name,
-        actorRole: req.user.role,
-        note: String(req.body?.note || 'Pembayaran tunai/COD dikonfirmasi oleh petugas.').trim(),
+    if (order.status === 'dibatalkan') {
+      return res.status(400).json({
+        sukses: false,
+        pesan: 'Pesanan yang dibatalkan tidak dapat dikonfirmasi lunas.',
       });
-      await order.save();
     }
+
+    if (req.user.role === 'kurir' && (!order.courierId || String(order.courierId) !== String(req.user._id))) {
+      return res.status(403).json({
+        sukses: false,
+        pesan: 'Kurir hanya dapat mengonfirmasi tunai/COD pada pesanan yang sedang diklaimnya.',
+      });
+    }
+
+    const updated = await Order.findOneAndUpdate(
+      { _id: order._id, paymentStatus: { $ne: 'lunas' }, status: { $ne: 'dibatalkan' } },
+      {
+        $set: {
+          paymentStatus: 'lunas',
+          paymentFee: 0,
+          grandTotal: order.totalAmount,
+          'payment.method': 'cod',
+          'payment.channel': 'cod',
+          'payment.channelLabel': 'Tunai / COD',
+          'payment.grossAmount': order.totalAmount,
+          'payment.paidAt': new Date(),
+        },
+        $push: {
+          statusHistory: {
+            status: order.status,
+            label: 'Pembayaran Lunas (Tunai/COD)',
+            actorName: req.user.name,
+            actorRole: req.user.role,
+            note: String(req.body?.note || 'Pembayaran tunai/COD dikonfirmasi oleh petugas.').trim(),
+            at: new Date(),
+          },
+        },
+      },
+      { new: true }
+    );
 
     const earnedPoints = await awardLoyaltyPointsOnce(order._id);
 
-    await safeNotifyMember({
-      order,
-      title: `Pembayaran ${order.ticketCode} Lunas`,
-      message:
-        earnedPoints > 0
-          ? `Pembayaran telah dikonfirmasi lunas. Anda mendapatkan +${earnedPoints} poin loyalitas!`
-          : 'Pembayaran pesanan Anda telah dikonfirmasi lunas.',
-    });
+    if (updated) {
+      await safeNotifyMember({
+        order: updated,
+        title: `Pembayaran ${updated.ticketCode} Lunas`,
+        message:
+          earnedPoints > 0
+            ? `Pembayaran telah dikonfirmasi lunas. Anda mendapatkan +${earnedPoints} poin loyalitas!`
+            : 'Pembayaran pesanan Anda telah dikonfirmasi lunas.',
+      });
 
-    await ActivityLog.create({
-      actorId: req.user._id,
-      actorName: req.user.name,
-      actorRole: req.user.role,
-      action: 'order.pay_confirm',
-      targetType: 'Order',
-      targetId: String(order._id),
-      summary: `Konfirmasi pembayaran tunai/COD ${order.ticketCode}`,
-    });
+      await ActivityLog.create({
+        actorId: req.user._id,
+        actorName: req.user.name,
+        actorRole: req.user.role,
+        action: 'order.pay_confirm',
+        targetType: 'Order',
+        targetId: String(updated._id),
+        summary: `Konfirmasi pembayaran tunai/COD ${updated.ticketCode}`,
+      });
+    }
 
     const refreshed = await Order.findById(order._id);
     return res.json({
@@ -384,6 +435,10 @@ ordersRouter.put('/:id/cancel', requireAuth, async (req, res, next) => {
     const order = await Order.findById(req.params.id);
     if (!order) {
       return res.status(404).json({ sukses: false, pesan: 'Pesanan tidak ditemukan.' });
+    }
+
+    if (order.status === 'dibatalkan') {
+      return res.status(400).json({ sukses: false, pesan: 'Pesanan ini sudah dibatalkan sebelumnya.' });
     }
 
     if (req.user.role === 'member') {
@@ -436,6 +491,10 @@ ordersRouter.delete('/:id', requireAuth, async (req, res, next) => {
     const order = await Order.findById(req.params.id);
     if (!order) {
       return res.status(404).json({ sukses: false, pesan: 'Pesanan tidak ditemukan.' });
+    }
+
+    if (order.status === 'dibatalkan') {
+      return res.status(400).json({ sukses: false, pesan: 'Pesanan ini sudah dibatalkan sebelumnya.' });
     }
 
     if (req.user.role === 'member') {

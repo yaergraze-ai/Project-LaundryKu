@@ -108,6 +108,9 @@ export function OrderWizardPage() {
   }, [cart, services]);
 
   const subtotal = useMemo(() => selectedItems.reduce((sum, i) => sum + i.subtotal, 0), [selectedItems]);
+  useEffect(() => {
+    setAppliedVoucher(null);
+  }, [subtotal]);
   const deliveryFee = useMemo(() => {
     if (subtotal >= 50000) return 0;
     return (pickupType === 'pickup_courier' ? 5000 : 0) + (deliveryType === 'deliver_courier' ? 5000 : 0);
@@ -140,8 +143,8 @@ export function OrderWizardPage() {
       setStep(1);
       return;
     }
-    if (pickupType === 'pickup_courier' && !pickupAddress.trim()) {
-      showToast('Alamat penjemputan wajib diisi.', 'error');
+    if ((pickupType === 'pickup_courier' || deliveryType === 'deliver_courier') && !pickupAddress.trim()) {
+      showToast('Alamat penjemputan/pengantaran wajib diisi untuk layanan kurir.', 'error');
       setStep(2);
       return;
     }
@@ -420,20 +423,25 @@ export function OrderWizardPage() {
                 </div>
               )}
 
-              {pickupType === 'pickup_courier' && (
+              {(pickupType === 'pickup_courier' || deliveryType === 'deliver_courier') && (
                 <div className="grid-2">
                   <div className="field-group">
-                    <label className="field-label">Alamat Penjemputan</label>
+                    <label className="field-label">
+                      {pickupType === 'pickup_courier' ? 'Alamat Penjemputan & Pengantaran' : 'Alamat Pengantaran Kurir'}
+                    </label>
                     <textarea
                       className="field-textarea"
                       rows={2}
                       placeholder="Jl. Kesambi No. 18, patokan rumah pagar putih..."
                       value={pickupAddress}
-                      onChange={(e) => setPickupAddress(e.target.value)}
+                      onChange={(e) => {
+                        setPickupAddress(e.target.value);
+                        setDeliveryAddress(e.target.value);
+                      }}
                     />
                   </div>
                   <div className="field-group">
-                    <label className="field-label">Jadwal Slot Penjemputan</label>
+                    <label className="field-label">Jadwal Slot Kurir</label>
                     <select className="field-select" value={pickupSlot} onChange={(e) => setPickupSlot(e.target.value)}>
                       {PICKUP_SLOTS.map((slot) => (
                         <option key={slot} value={slot}>

@@ -1,5 +1,7 @@
 package com.umc.laundryku.ui
 
+import android.content.ClipboardManager
+import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -15,6 +17,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -196,8 +199,10 @@ fun VerifyOtpScreen(
     initialEmail: String,
     isLoading: Boolean,
     onVerify: (String, String) -> Unit,
+    onResend: (String) -> Unit,
     onBack: () -> Unit
 ) {
+    val context = LocalContext.current
     var email by remember { mutableStateOf(initialEmail) }
     var code by remember { mutableStateOf("") }
 
@@ -221,15 +226,26 @@ fun VerifyOtpScreen(
                     shape = RoundedCornerShape(14.dp),
                     modifier = Modifier.fillMaxWidth()
                 )
-                OutlinedTextField(
-                    value = code,
-                    onValueChange = { code = it.filter(Char::isDigit).take(6) },
-                    label = { Text("Kode OTP (6 angka)") },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    shape = RoundedCornerShape(14.dp),
-                    modifier = Modifier.fillMaxWidth()
-                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    OutlinedTextField(
+                        value = code,
+                        onValueChange = { code = it.filter(Char::isDigit).take(6) },
+                        label = { Text("Kode OTP (6 angka)") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier.weight(1f)
+                    )
+                    FilledTonalButton(
+                        onClick = {
+                            val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                            val clip = cm.primaryClip?.getItemAt(0)?.coerceToText(context)?.toString().orEmpty()
+                            val digits = clip.filter(Char::isDigit).take(6)
+                            if (digits.isNotBlank()) code = digits
+                        },
+                        shape = RoundedCornerShape(14.dp)
+                    ) { Text("Tempel") }
+                }
                 Button(
                     onClick = { onVerify(email, code) },
                     enabled = !isLoading && code.length == 6,
@@ -238,8 +254,13 @@ fun VerifyOtpScreen(
                 ) {
                     Text(if (isLoading) "Memverifikasi..." else "Verifikasi & Masuk", fontWeight = FontWeight.Bold)
                 }
-                TextButton(onClick = onBack, modifier = Modifier.align(Alignment.CenterHorizontally)) {
-                    Text("Kembali ke Masuk", color = ForestTeal)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    TextButton(onClick = { if (email.isNotBlank()) onResend(email) }) {
+                        Text("Kirim Ulang OTP", color = ForestTeal, fontWeight = FontWeight.SemiBold)
+                    }
+                    TextButton(onClick = onBack) {
+                        Text("Kembali", color = InkSecondary)
+                    }
                 }
             }
         }

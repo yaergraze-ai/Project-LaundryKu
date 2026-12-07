@@ -34,9 +34,13 @@ export function VouchersPage() {
 
   const handleDelete = async (id) => {
     if (!window.confirm('Hapus voucher ini?')) return;
-    await api.del(`/api/vouchers/${id}`);
-    showToast('Voucher dihapus.');
-    load();
+    try {
+      await api.del(`/api/vouchers/${id}`);
+      showToast('Voucher dihapus.');
+      load();
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
   };
 
   return (
@@ -238,7 +242,12 @@ export function ChatInboxPage() {
 
   useEffect(() => {
     if (!activeKey) return;
-    api.get(`/api/chat/messages?threadKey=${encodeURIComponent(activeKey)}`).then((r) => setMessages(r.data || [])).catch(() => {});
+    const fetchMsgs = () => {
+      api.get(`/api/chat/messages?threadKey=${encodeURIComponent(activeKey)}`).then((r) => setMessages(r.data || [])).catch(() => {});
+    };
+    fetchMsgs();
+    const timer = setInterval(fetchMsgs, 6000);
+    return () => clearInterval(timer);
   }, [activeKey]);
 
   const sendReply = async (e) => {
@@ -248,7 +257,7 @@ export function ChatInboxPage() {
       const res = await api.post('/api/chat/messages', { threadKey: activeKey, body: reply.trim() });
       setMessages((prev) => [...prev, res.data]);
       setReply('');
-      loadThreads();
+      loadThreads().catch(() => {});
     } catch (err) {
       showToast(err.message, 'error');
     }
@@ -337,9 +346,13 @@ export function ReviewsPage() {
 
   const remove = async (id) => {
     if (!window.confirm('Hapus ulasan ini?')) return;
-    await api.del(`/api/reviews/${id}`);
-    showToast('Ulasan dihapus.');
-    load();
+    try {
+      await api.del(`/api/reviews/${id}`);
+      showToast('Ulasan dihapus.');
+      load();
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
   };
 
   return (

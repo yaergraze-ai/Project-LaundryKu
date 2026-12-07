@@ -21,6 +21,10 @@ async function loadOrderForPayment(req, res) {
     res.status(404).json({ sukses: false, pesan: 'Pesanan tidak ditemukan.' });
     return null;
   }
+  if (req.user.role === 'kurir') {
+    res.status(403).json({ sukses: false, pesan: 'Kurir tidak memiliki izin untuk membuat tagihan digital.' });
+    return null;
+  }
   if (req.user.role === 'member' && String(order.memberId) !== String(req.user._id)) {
     res.status(403).json({ sukses: false, pesan: 'Anda tidak berhak mengakses pembayaran pesanan ini.' });
     return null;

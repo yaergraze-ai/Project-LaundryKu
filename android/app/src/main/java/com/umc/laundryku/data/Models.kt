@@ -123,6 +123,7 @@ data class OrderDto(
     val pickupType: String = "pickup_courier",
     val deliveryType: String = "deliver_courier",
     val pickupAddress: String = "",
+    val deliveryAddress: String = "",
     val pickupSlot: String = "",
     val notes: String = "",
     val subtotal: Int = 0,

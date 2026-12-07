@@ -68,7 +68,7 @@ export function ServicesCrudPage() {
         showToast('Layanan baru berhasil ditambahkan & tersinkron ke Android!');
       }
       setModalOpen(false);
-      loadServices();
+      loadServices().catch(() => {});
     } catch (err) {
       showToast(err.message, 'error');
     }
@@ -79,7 +79,7 @@ export function ServicesCrudPage() {
     try {
       await api.del(`/api/services/${svc._id}`);
       showToast('Layanan berhasil dihapus.');
-      loadServices();
+      loadServices().catch(() => {});
     } catch (err) {
       showToast(err.message, 'error');
     }

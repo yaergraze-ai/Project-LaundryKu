@@ -2,7 +2,7 @@ import express from 'express';
 import mongoose from 'mongoose';
 import { Voucher } from '../models/Voucher.js';
 import { ActivityLog } from '../models/ActivityLog.js';
-import { requireAuth, requireRole } from '../middleware/auth.js';
+import { requireAuth, optionalAuth, requireRole } from '../middleware/auth.js';
 
 export function calculateVoucherDiscount(voucher, subtotal) {
   if (!voucher || !voucher.isActive) {
@@ -44,9 +44,10 @@ export function calculateVoucherDiscount(voucher, subtotal) {
 
 export const vouchersRouter = express.Router();
 
-vouchersRouter.get('/', async (req, res, next) => {
+vouchersRouter.get('/', optionalAuth, async (req, res, next) => {
   try {
-    const filter = req.query.all === 'true' ? {} : { isActive: true, expiresAt: { $gt: new Date() } };
+    const showAll = req.query.all === 'true' && req.user?.role === 'admin';
+    const filter = showAll ? {} : { isActive: true, expiresAt: { $gt: new Date() } };
     const vouchers = await Voucher.find(filter).sort({ createdAt: -1 });
     return res.json({
       sukses: true,
@@ -126,7 +127,19 @@ vouchersRouter.put('/:id', requireAuth, requireRole('admin'), async (req, res, n
     if (!mongoose.isValidObjectId(req.params.id)) {
       return res.status(400).json({ sukses: false, pesan: 'ID voucher tidak valid.' });
     }
-    const updated = await Voucher.findByIdAndUpdate(req.params.id, req.body, {
+    const body = req.body || {};
+    const update = {};
+    if (body.code !== undefined) update.code = String(body.code).trim().toUpperCase();
+    if (body.title !== undefined) update.title = String(body.title).trim();
+    if (body.discountType !== undefined) update.discountType = body.discountType;
+    if (body.discountValue !== undefined) update.discountValue = Number(body.discountValue);
+    if (body.minOrder !== undefined) update.minOrder = Number(body.minOrder);
+    if (body.maxDiscount !== undefined) update.maxDiscount = Number(body.maxDiscount);
+    if (body.quota !== undefined) update.quota = Number(body.quota);
+    if (body.expiresAt !== undefined) update.expiresAt = new Date(body.expiresAt);
+    if (body.isActive !== undefined) update.isActive = Boolean(body.isActive);
+
+    const updated = await Voucher.findByIdAndUpdate(req.params.id, update, {
       new: true,
       runValidators: true,
     });

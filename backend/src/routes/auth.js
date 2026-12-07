@@ -2,6 +2,7 @@ import express from 'express';
 import crypto from 'node:crypto';
 import bcrypt from 'bcryptjs';
 import mongoose from 'mongoose';
+import rateLimit from 'express-rate-limit';
 import { User } from '../models/User.js';
 import { OtpCode } from '../models/OtpCode.js';
 import { ActivityLog } from '../models/ActivityLog.js';
@@ -29,6 +30,20 @@ async function issueOtp({ email, name, purpose }) {
 
 export function createAuthRouter({ verifyGoogleToken = verifyGoogleIdToken } = {}) {
   const router = express.Router();
+
+  const authRateLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: 30,
+    standardHeaders: true,
+    legacyHeaders: false,
+    skip: () => process.env.NODE_ENV === 'test',
+    message: {
+      sukses: false,
+      pesan: 'Terlalu banyak percobaan autentikasi. Silakan tunggu beberapa menit lalu coba lagi.',
+    },
+  });
+
+  router.use(['/login', '/verify-otp', '/resend-otp', '/forgot-password', '/reset-password'], authRateLimiter);
 
   router.post('/register', async (req, res, next) => {
     try {
@@ -303,6 +318,13 @@ export function createAuthRouter({ verifyGoogleToken = verifyGoogleIdToken } = {
         });
       }
 
+      if (!payload?.email || !payload?.email_verified) {
+        return res.status(401).json({
+          sukses: false,
+          pesan: 'Email akun Google belum terverifikasi.',
+        });
+      }
+
       const cleanEmail = String(payload.email).toLowerCase();
       let user = await User.findOne({
         $or: [{ googleId: payload.sub }, { email: cleanEmail }],
@@ -385,7 +407,23 @@ export function createAuthRouter({ verifyGoogleToken = verifyGoogleIdToken } = {
         expiresAt: { $gt: new Date() },
       }).sort({ createdAt: -1 });
 
-      if (!otpDoc || otpDoc.codeHash !== hashOtp(code)) {
+      if (!otpDoc) {
+        return res.status(400).json({
+          sukses: false,
+          pesan: 'Kode verifikasi salah atau sudah kedaluwarsa.',
+        });
+      }
+
+      if (otpDoc.attempts >= 5) {
+        return res.status(429).json({
+          sukses: false,
+          pesan: 'Terlalu banyak percobaan salah. Silakan minta kode atur ulang baru.',
+        });
+      }
+
+      if (otpDoc.codeHash !== hashOtp(code)) {
+        otpDoc.attempts += 1;
+        await otpDoc.save();
         return res.status(400).json({
           sukses: false,
           pesan: 'Kode verifikasi salah atau sudah kedaluwarsa.',

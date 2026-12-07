@@ -180,7 +180,7 @@ export function validateStatusTransition({ actor, order, nextStatus }) {
       (current === 'antrean_cuci' && nextStatus === 'sedang_dicuci') ||
       (current === 'sedang_dicuci' && nextStatus === 'setrika_packing') ||
       (current === 'setrika_packing' && nextStatus === 'siap_antar') ||
-      (current === 'siap_antar' && nextStatus === 'selesai');
+      (current === 'siap_antar' && nextStatus === 'selesai' && order.deliveryType === 'self_pickup');
 
     if (!allowed) {
       throw new AppError(
