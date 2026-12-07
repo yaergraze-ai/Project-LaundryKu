@@ -1,0 +1,31 @@
+# Dependencies & build
+node_modules/
+dist/
+build/
+.vite/
+.cache/
+
+# Environment & secrets (NEVER commit!)
+.env
+.env.*
+!.env.example
+
+# Android local / signing secrets
+android/local.properties
+android/keystore.properties
+android/*.jks
+android/*.keystore
+android/app/*.jks
+android/app/*.keystore
+android/.gradle/
+android/app/build/
+android/build/
+android/.idea/
+*.iml
+
+# Superpowers scratch / IDE / OS
+.superpowers/
+.vercel/
+.DS_Store
+Thumbs.db
+*.log
