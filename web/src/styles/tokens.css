@@ -1,0 +1,117 @@
+:root {
+  /* Palette — Warm Alabaster & Forest Teal (FigCraft Apple HIG Blueprint) */
+  --bg-canvas: #F4F2EE;
+  --bg-surface: #FFFFFF;
+  --bg-subtle: #FAF9F6;
+  --bg-tray: #EAE7E0;
+  --bg-glass: rgba(255, 255, 255, 0.8);
+  --bg-glass-strong: rgba(255, 255, 255, 0.92);
+
+  --ink-primary: #141715;
+  --ink-secondary: #4B524D;
+  --ink-muted: #767E78;
+  --ink-inverse: #FFFFFF;
+
+  --brand-primary: #156156;
+  --brand-hover: #0F4B42;
+  --brand-tint: #E6F2EF;
+  --brand-border: rgba(21, 97, 86, 0.22);
+
+  --accent-terracotta: #C86438;
+  --accent-terracotta-tint: #FAEDE7;
+  --accent-sapphire: #0D5CC2;
+  --accent-gold: #B68425;
+  --accent-gold-tint: #FBF4E2;
+
+  --status-success: #16794B;
+  --status-success-bg: #E5F6EE;
+  --status-warn: #A85E12;
+  --status-warn-bg: #FDF3E3;
+  --status-info: #0D5CC2;
+  --status-info-bg: #E8F1FC;
+  --status-danger: #C53030;
+  --status-danger-bg: #FDECEC;
+
+  /* Borders & Elevation */
+  --border-hairline: rgba(20, 23, 21, 0.08);
+  --border-strong: rgba(20, 23, 21, 0.14);
+  --shadow-xs: 0 1px 2px rgba(20, 23, 21, 0.04);
+  --shadow-card: 0 8px 28px rgba(20, 23, 21, 0.055), 0 1px 3px rgba(20, 23, 21, 0.04);
+  --shadow-float: 0 18px 44px rgba(20, 23, 21, 0.12), 0 4px 12px rgba(20, 23, 21, 0.06);
+  --shadow-pill: 0 2px 8px rgba(20, 23, 21, 0.09);
+
+  /* Radii — Continuous Apple Squircle Feel */
+  --radius-sm: 10px;
+  --radius-md: 16px;
+  --radius-lg: 22px;
+  --radius-xl: 28px;
+  --radius-pill: 999px;
+
+  /* Typography */
+  --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', sans-serif;
+  --font-display: 'Newsreader', Georgia, serif;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  background-color: var(--bg-canvas);
+  color: var(--ink-primary);
+  font-family: var(--font-sans);
+  font-size: 15px;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  overflow-x: clip;
+  max-width: 100%;
+}
+
+img {
+  max-width: 100%;
+  display: block;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+button,
+input,
+select,
+textarea {
+  font-family: inherit;
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+.font-display {
+  font-family: var(--font-display);
+  letter-spacing: -0.02em;
+}
+
+/* Focus ring accessibility */
+:focus-visible {
+  outline: 2px solid var(--brand-primary);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

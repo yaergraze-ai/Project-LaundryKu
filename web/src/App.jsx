@@ -1,0 +1,116 @@
+import React from 'react';
+import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { MotionConfig } from 'framer-motion';
+import { AuthProvider, useAuth } from './context/AuthContext.jsx';
+import { ToastProvider } from './context/ToastContext.jsx';
+import { roleHomePath } from './lib/format.js';
+
+import { PublicLayout } from './layouts/PublicLayout.jsx';
+import { MemberLayout } from './layouts/MemberLayout.jsx';
+import { PanelLayout } from './layouts/PanelLayout.jsx';
+
+import { HomePage } from './pages/public/HomePage.jsx';
+import { ServicesPage } from './pages/public/ServicesPage.jsx';
+import { TrackOrderPage } from './pages/public/TrackOrderPage.jsx';
+import { FaqPage } from './pages/public/FaqPage.jsx';
+
+import { LoginPage, RegisterPage, VerifyOtpPage, ForgotPasswordPage } from './pages/auth/AuthPages.jsx';
+
+import { MemberDashboard } from './pages/member/MemberDashboard.jsx';
+import { OrderWizardPage } from './pages/member/OrderWizardPage.jsx';
+import { PaymentPage } from './pages/member/PaymentPage.jsx';
+import { MemberOrdersPage } from './pages/member/MemberOrdersPage.jsx';
+import { OrderDetailPage } from './pages/member/OrderDetailPage.jsx';
+import { MemberChatPage } from './pages/member/MemberChatPage.jsx';
+import { AddressesPage, ProfilePage } from './pages/member/MemberProfilePages.jsx';
+
+import { AdminDashboardPage } from './pages/panel/AdminDashboardPage.jsx';
+import { OrdersQueuePage } from './pages/panel/OrdersQueuePage.jsx';
+import { CourierTasksPage } from './pages/panel/CourierTasksPage.jsx';
+import { ServicesCrudPage } from './pages/panel/ServicesCrudPage.jsx';
+import {
+  VouchersPage,
+  UsersPage,
+  ChatInboxPage,
+  ReviewsPage,
+  ActivityLogsPage,
+} from './pages/panel/AdminModulesPages.jsx';
+
+function RequireRole({ allowed, children }) {
+  const { isAuthenticated, user, loading } = useAuth();
+  if (loading) return <div style={{ padding: 48, textAlign: 'center' }}>Memuat sesi LaundryKu...</div>;
+  if (!isAuthenticated) return <Navigate to="/masuk" replace />;
+  if (allowed && !allowed.includes(user.role)) {
+    return <Navigate to={roleHomePath(user.role)} replace />;
+  }
+  return children;
+}
+
+export default function App() {
+  return (
+    <MotionConfig reducedMotion="user">
+      <AuthProvider>
+        <ToastProvider>
+          <BrowserRouter>
+            <Routes>
+              {/* Public Routes */}
+              <Route element={<PublicLayout />}>
+                <Route path="/" element={<HomePage />} />
+                <Route path="/layanan" element={<ServicesPage />} />
+                <Route path="/lacak" element={<TrackOrderPage />} />
+                <Route path="/faq" element={<FaqPage />} />
+              </Route>
+
+              {/* Auth Routes */}
+              <Route path="/masuk" element={<LoginPage />} />
+              <Route path="/daftar" element={<RegisterPage />} />
+              <Route path="/verifikasi-otp" element={<VerifyOtpPage />} />
+              <Route path="/lupa-sandi" element={<ForgotPasswordPage />} />
+
+              {/* Member Portal */}
+              <Route
+                path="/member"
+                element={
+                  <RequireRole allowed={['member', 'admin', 'staf', 'kurir']}>
+                    <MemberLayout />
+                  </RequireRole>
+                }
+              >
+                <Route index element={<MemberDashboard />} />
+                <Route path="pesan" element={<OrderWizardPage />} />
+                <Route path="pesanan" element={<MemberOrdersPage />} />
+                <Route path="pesanan/:id" element={<OrderDetailPage />} />
+                <Route path="bayar/:id" element={<PaymentPage />} />
+                <Route path="chat" element={<MemberChatPage />} />
+                <Route path="alamat" element={<AddressesPage />} />
+                <Route path="profil" element={<ProfilePage />} />
+              </Route>
+
+              {/* Operational Panel (Admin, Staf, Kurir) */}
+              <Route
+                path="/panel"
+                element={
+                  <RequireRole allowed={['admin', 'staf', 'kurir']}>
+                    <PanelLayout />
+                  </RequireRole>
+                }
+              >
+                <Route index element={<AdminDashboardPage />} />
+                <Route path="pesanan" element={<OrdersQueuePage />} />
+                <Route path="kurir" element={<CourierTasksPage />} />
+                <Route path="layanan" element={<ServicesCrudPage />} />
+                <Route path="chat" element={<ChatInboxPage />} />
+                <Route path="voucher" element={<RequireRole allowed={['admin']}><VouchersPage /></RequireRole>} />
+                <Route path="pengguna" element={<RequireRole allowed={['admin']}><UsersPage /></RequireRole>} />
+                <Route path="ulasan" element={<RequireRole allowed={['admin']}><ReviewsPage /></RequireRole>} />
+                <Route path="aktivitas" element={<RequireRole allowed={['admin', 'staf']}><ActivityLogsPage /></RequireRole>} />
+              </Route>
+
+              <Route path="*" element={<Navigate to="/" replace />} />
+            </Routes>
+          </BrowserRouter>
+        </ToastProvider>
+      </AuthProvider>
+    </MotionConfig>
+  );
+}

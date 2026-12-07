@@ -1,0 +1,271 @@
+import React, { useEffect, useState, useCallback } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import {
+  ArrowLeft,
+  CreditCard,
+  Printer,
+  Star,
+  MessageCircle,
+  CheckCircle2,
+  Trash2,
+  XCircle,
+} from 'lucide-react';
+import {
+  PageTransition,
+  SpringButton,
+  OrderStatusBadge,
+  PaymentStatusBadge,
+} from '../../components/MotionPrimitives.jsx';
+import { api } from '../../lib/api.js';
+import { useToast } from '../../context/ToastContext.jsx';
+import { formatDateTime, formatRupiah } from '../../lib/format.js';
+
+export function OrderDetailPage() {
+  const { id } = useParams();
+  const navigate = useNavigate();
+  const { showToast } = useToast();
+
+  const [order, setOrder] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [rating, setRating] = useState(5);
+  const [comment, setComment] = useState('');
+  const [submittingReview, setSubmittingReview] = useState(false);
+
+  const loadOrder = useCallback(async () => {
+    try {
+      const res = await api.get(`/api/orders/${id}`);
+      setOrder(res.data);
+    } catch (err) {
+      showToast(err.message, 'error');
+    } finally {
+      setLoading(false);
+    }
+  }, [id, showToast]);
+
+  useEffect(() => {
+    loadOrder();
+  }, [loadOrder]);
+
+  const handleCancel = async () => {
+    if (!window.confirm('Yakin ingin membatalkan pesanan ini?')) return;
+    try {
+      const res = await api.put(`/api/orders/${id}/cancel`, { reason: 'Dibatalkan oleh pelanggan' });
+      setOrder(res.data);
+      showToast('Pesanan berhasil dibatalkan.');
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+  };
+
+  const handleDelete = async () => {
+    if (!window.confirm('Hapus permanen pesanan ini dari daftar Anda?')) return;
+    try {
+      await api.del(`/api/orders/${id}`);
+      showToast('Pesanan berhasil dihapus.');
+      navigate('/member/pesanan', { replace: true });
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+  };
+
+  const handleReview = async (e) => {
+    e.preventDefault();
+    setSubmittingReview(true);
+    try {
+      await api.post(`/api/reviews/${id}`, { rating, comment });
+      showToast('Terima kasih atas ulasan bintang Anda!');
+      loadOrder();
+    } catch (err) {
+      showToast(err.message, 'error');
+    } finally {
+      setSubmittingReview(false);
+    }
+  };
+
+  if (loading) return <div className="surface-card" style={{ padding: 24 }}>Memuat detail pesanan...</div>;
+  if (!order) return <div className="surface-card" style={{ padding: 24 }}>Pesanan tidak ditemukan.</div>;
+
+  const canCancelOrDelete =
+    ['menunggu_jemput', 'antrean_cuci', 'dibatalkan'].includes(order.status) && order.paymentStatus !== 'lunas';
+
+  return (
+    <PageTransition>
+      <div style={{ maxWidth: 820, margin: '0 auto', display: 'flex', flexDirection: 'column', gap: 18 }}>
+        <div className="no-print" style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
+          <Link to="/member/pesanan" className="btn btn-ghost btn-sm">
+            <ArrowLeft size={15} /> Kembali ke Daftar Pesanan
+          </Link>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+            <SpringButton className="btn btn-secondary btn-sm" onClick={() => window.print()}>
+              <Printer size={15} /> Cetak Struk Digital
+            </SpringButton>
+            <Link to={`/member/chat?orderId=${order._id}`}>
+              <SpringButton className="btn btn-soft btn-sm">
+                <MessageCircle size={15} /> Chat Outlet
+              </SpringButton>
+            </Link>
+            {order.paymentStatus !== 'lunas' && order.status !== 'dibatalkan' && (
+              <Link to={`/member/bayar/${order._id}`}>
+                <SpringButton className="btn btn-terracotta btn-sm">
+                  <CreditCard size={15} /> Bayar Sekarang
+                </SpringButton>
+              </Link>
+            )}
+          </div>
+        </div>
+
+        {/* Printable Digital Receipt / Main Summary */}
+        <div className="surface-card receipt-printable" style={{ padding: 24 }}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12, paddingBottom: 16, borderBottom: '1px dashed var(--border-strong)' }}>
+            <div>
+              <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--brand-primary)', textTransform: 'uppercase' }}>
+                Struk Digital LaundryKu Cirebon
+              </div>
+              <h1 style={{ margin: '4px 0 0', fontSize: 22, fontWeight: 800 }}>{order.ticketCode}</h1>
+              <div style={{ fontSize: 13, color: 'var(--ink-secondary)', marginTop: 4 }}>
+                {order.customerName} · {order.customerPhone}
+              </div>
+              <div style={{ fontSize: 12, color: 'var(--ink-muted)', marginTop: 2 }}>
+                Dibuat: {formatDateTime(order.createdAt)}
+              </div>
+            </div>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+              <OrderStatusBadge status={order.status} />
+              <PaymentStatusBadge status={order.paymentStatus} />
+            </div>
+          </div>
+
+          <div style={{ padding: '16px 0', borderBottom: '1px dashed var(--border-strong)' }}>
+            <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 10 }}>Rincian Item</div>
+            {order.items.map((item, idx) => (
+              <div key={idx} style={{ display: 'flex', justifyContent: 'space-between', padding: '6px 0', fontSize: 14 }}>
+                <span>
+                  {item.serviceName}{' '}
+                  <span style={{ color: 'var(--ink-muted)' }}>
+                    ({item.qty} {item.unit} × {formatRupiah(item.price)})
+                  </span>
+                </span>
+                <strong className="tabular">{formatRupiah(item.subtotal)}</strong>
+              </div>
+            ))}
+            {order.actualWeightKg && (
+              <div style={{ marginTop: 8, fontSize: 12.5, color: 'var(--brand-primary)', fontWeight: 600 }}>
+                Berat timbang aktual di outlet: {order.actualWeightKg} kg
+              </div>
+            )}
+          </div>
+
+          <div style={{ padding: '14px 0', display: 'flex', flexDirection: 'column', gap: 6, fontSize: 14 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+              <span style={{ color: 'var(--ink-secondary)' }}>Subtotal</span>
+              <span className="tabular">{formatRupiah(order.subtotal)}</span>
+            </div>
+            <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+              <span style={{ color: 'var(--ink-secondary)' }}>Ongkos Jemput-Antar</span>
+              <span className="tabular">{order.deliveryFee === 0 ? 'GRATIS' : formatRupiah(order.deliveryFee)}</span>
+            </div>
+            {order.discountAmount > 0 && (
+              <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--status-success)' }}>
+                <span>Diskon Voucher ({order.voucherCode})</span>
+                <span className="tabular">-{formatRupiah(order.discountAmount)}</span>
+              </div>
+            )}
+            {order.paymentFee > 0 && (
+              <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                <span style={{ color: 'var(--ink-secondary)' }}>Biaya Layanan ({order.payment?.channelLabel})</span>
+                <span className="tabular">{formatRupiah(order.paymentFee)}</span>
+              </div>
+            )}
+            <div style={{ display: 'flex', justifyContent: 'space-between', paddingTop: 10, borderTop: '1px solid var(--border-hairline)', fontSize: 17, fontWeight: 800 }}>
+              <span>Total Akhir</span>
+              <span className="tabular" style={{ color: 'var(--brand-primary)' }}>{formatRupiah(order.grandTotal || order.totalAmount)}</span>
+            </div>
+          </div>
+
+          <div style={{ marginTop: 12, padding: 14, borderRadius: 14, background: 'var(--bg-subtle)', fontSize: 13, color: 'var(--ink-secondary)' }}>
+            <div><strong>Alamat Jemput:</strong> {order.pickupAddress || 'Antar Sendiri ke Outlet'}</div>
+            <div style={{ marginTop: 4 }}><strong>Jadwal Slot:</strong> {order.pickupSlot}</div>
+            {order.courierName && <div style={{ marginTop: 4 }}><strong>Kurir Bertugas:</strong> {order.courierName}</div>}
+            {order.notes && <div style={{ marginTop: 4 }}><strong>Catatan:</strong> {order.notes}</div>}
+          </div>
+        </div>
+
+        {/* Status Timeline */}
+        <div className="surface-card-sm no-print" style={{ padding: 22 }}>
+          <h2 style={{ margin: '0 0 14px', fontSize: 16, fontWeight: 800 }}>Riwayat Proses Cucian</h2>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+            {(order.statusHistory || []).slice().reverse().map((h, i) => (
+              <div key={i} style={{ display: 'flex', gap: 12 }}>
+                <CheckCircle2 size={18} color={i === 0 ? 'var(--brand-primary)' : 'var(--ink-muted)'} style={{ flexShrink: 0, marginTop: 2 }} />
+                <div>
+                  <div style={{ fontWeight: 700, fontSize: 14 }}>{h.label}</div>
+                  {h.note && <div style={{ fontSize: 13, color: 'var(--ink-secondary)' }}>{h.note}</div>}
+                  <div style={{ fontSize: 12, color: 'var(--ink-muted)' }}>{formatDateTime(h.at)} · {h.actorName}</div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* Review Widget for Completed Orders */}
+        {order.status === 'selesai' && (
+          <div className="surface-card-sm no-print" style={{ padding: 22 }}>
+            <h2 style={{ margin: '0 0 10px', fontSize: 16, fontWeight: 800 }}>Ulasan Layanan</h2>
+            {order.review ? (
+              <div>
+                <div style={{ display: 'flex', gap: 4, marginBottom: 8 }}>
+                  {Array.from({ length: order.review.rating }).map((_, idx) => (
+                    <Star key={idx} size={18} fill="#D99B26" color="#D99B26" />
+                  ))}
+                </div>
+                <p style={{ margin: 0, fontSize: 14, color: 'var(--ink-secondary)' }}>“{order.review.comment}”</p>
+              </div>
+            ) : (
+              <form onSubmit={handleReview} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                <div style={{ display: 'flex', gap: 6 }}>
+                  {[1, 2, 3, 4, 5].map((n) => (
+                    <button
+                      key={n}
+                      type="button"
+                      onClick={() => setRating(n)}
+                      style={{ border: 'none', background: 'transparent', cursor: 'pointer', padding: 4 }}
+                      aria-label={`Beri ${n} bintang`}
+                    >
+                      <Star size={26} fill={n <= rating ? '#D99B26' : 'none'} color="#D99B26" />
+                    </button>
+                  ))}
+                </div>
+                <textarea
+                  className="field-textarea"
+                  rows={2}
+                  placeholder="Ceritakan pengalaman Anda dengan kualitas cuci & kurir LaundryKu..."
+                  value={comment}
+                  onChange={(e) => setComment(e.target.value)}
+                />
+                <div>
+                  <SpringButton type="submit" className="btn btn-primary btn-sm" disabled={submittingReview}>
+                    {submittingReview ? 'Mengirim...' : 'Kirim Ulasan'}
+                  </SpringButton>
+                </div>
+              </form>
+            )}
+          </div>
+        )}
+
+        {/* Cancel / Delete Controls */}
+        {canCancelOrDelete && (
+          <div className="no-print" style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+            {order.status !== 'dibatalkan' && (
+              <SpringButton className="btn btn-secondary btn-sm" onClick={handleCancel}>
+                <XCircle size={15} /> Batalkan Pesanan
+              </SpringButton>
+            )}
+            <SpringButton className="btn btn-danger btn-sm" onClick={handleDelete}>
+              <Trash2 size={15} /> Hapus Pesanan
+            </SpringButton>
+          </div>
+        )}
+      </div>
+    </PageTransition>
+  );
+}

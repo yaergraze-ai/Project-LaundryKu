@@ -1,0 +1,399 @@
+import React, { useEffect, useState, useCallback } from 'react';
+import { Plus, Trash2, Send, Star, MessageCircle } from 'lucide-react';
+import { PageTransition, SpringButton, BottomSheetModal, EmptyState } from '../../components/MotionPrimitives.jsx';
+import { api } from '../../lib/api.js';
+import { useToast } from '../../context/ToastContext.jsx';
+import { formatDateTime, formatRupiah } from '../../lib/format.js';
+
+export function VouchersPage() {
+  const { showToast } = useToast();
+  const [vouchers, setVouchers] = useState([]);
+  const [open, setOpen] = useState(false);
+  const [form, setForm] = useState({ code: '', title: '', discountType: 'percent', discountValue: 15, minOrder: 25000, maxDiscount: 20000, quota: 100 });
+
+  const load = useCallback(() => {
+    api.get('/api/vouchers?all=true').then((r) => setVouchers(r.data || [])).catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  const handleCreate = async (e) => {
+    e.preventDefault();
+    try {
+      await api.post('/api/vouchers', form);
+      showToast('Voucher baru berhasil dibuat.');
+      setOpen(false);
+      setForm({ code: '', title: '', discountType: 'percent', discountValue: 15, minOrder: 25000, maxDiscount: 20000, quota: 100 });
+      load();
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+  };
+
+  const handleDelete = async (id) => {
+    if (!window.confirm('Hapus voucher ini?')) return;
+    await api.del(`/api/vouchers/${id}`);
+    showToast('Voucher dihapus.');
+    load();
+  };
+
+  return (
+    <PageTransition>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 }}>
+          <h1 style={{ margin: 0, fontSize: 24, fontWeight: 800 }}>Manajemen Voucher Promo</h1>
+          <SpringButton className="btn btn-primary" onClick={() => setOpen(true)}>
+            <Plus size={16} /> Buat Voucher
+          </SpringButton>
+        </div>
+
+        <div className="grid-3">
+          {vouchers.map((v) => (
+            <div key={v._id} className="surface-card-sm" style={{ padding: 18, display: 'flex', flexDirection: 'column', gap: 6 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <strong style={{ fontSize: 18, color: 'var(--brand-primary)' }}>{v.code}</strong>
+                <span className="badge badge-teal">{v.usedCount}/{v.quota}</span>
+              </div>
+              <div style={{ fontWeight: 700, fontSize: 14.5 }}>{v.title}</div>
+              <div style={{ fontSize: 13, color: 'var(--ink-secondary)' }}>
+                Diskon: {v.discountType === 'percent' ? `${v.discountValue}% (maks ${formatRupiah(v.maxDiscount)})` : formatRupiah(v.discountValue)}
+              </div>
+              <div style={{ fontSize: 12.5, color: 'var(--ink-muted)' }}>Min. order {formatRupiah(v.minOrder)}</div>
+              <div style={{ marginTop: 10 }}>
+                <button type="button" className="btn btn-danger btn-sm" onClick={() => handleDelete(v._id)}>
+                  <Trash2 size={14} /> Hapus
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+
+        <BottomSheetModal open={open} onClose={() => setOpen(false)} title="Buat Voucher Promo Baru">
+          <form onSubmit={handleCreate} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+            <div className="grid-2">
+              <div className="field-group">
+                <label className="field-label">Kode Voucher</label>
+                <input className="field-input" required value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value.toUpperCase() })} placeholder="PROMO15" />
+              </div>
+              <div className="field-group">
+                <label className="field-label">Tipe Diskon</label>
+                <select className="field-select" value={form.discountType} onChange={(e) => setForm({ ...form, discountType: e.target.value })}>
+                  <option value="percent">Persen (%)</option>
+                  <option value="fixed">Nominal Tetap (Rp)</option>
+                </select>
+              </div>
+            </div>
+            <div className="field-group">
+              <label className="field-label">Judul Promo</label>
+              <input className="field-input" required value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} placeholder="Diskon Akhir Pekan 15%" />
+            </div>
+            <div className="grid-3">
+              <div className="field-group">
+                <label className="field-label">Nilai Diskon</label>
+                <input type="number" required className="field-input" value={form.discountValue} onChange={(e) => setForm({ ...form, discountValue: Number(e.target.value) })} />
+              </div>
+              <div className="field-group">
+                <label className="field-label">Min. Transaksi</label>
+                <input type="number" required className="field-input" value={form.minOrder} onChange={(e) => setForm({ ...form, minOrder: Number(e.target.value) })} />
+              </div>
+              <div className="field-group">
+                <label className="field-label">Maks. Potongan</label>
+                <input type="number" required className="field-input" value={form.maxDiscount} onChange={(e) => setForm({ ...form, maxDiscount: Number(e.target.value) })} />
+              </div>
+            </div>
+            <SpringButton type="submit" className="btn btn-primary btn-block" style={{ marginTop: 6 }}>Simpan Voucher</SpringButton>
+          </form>
+        </BottomSheetModal>
+      </div>
+    </PageTransition>
+  );
+}
+
+export function UsersPage() {
+  const { showToast } = useToast();
+  const [users, setUsers] = useState([]);
+  const [open, setOpen] = useState(false);
+  const [form, setForm] = useState({ name: '', email: '', phone: '', password: '', role: 'staf' });
+
+  const load = useCallback(() => {
+    api.get('/api/users').then((r) => setUsers(r.data || [])).catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  const createUser = async (e) => {
+    e.preventDefault();
+    try {
+      await api.post('/api/users', form);
+      showToast('Akun petugas/pengguna berhasil ditambahkan.');
+      setOpen(false);
+      setForm({ name: '', email: '', phone: '', password: '', role: 'staf' });
+      load();
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+  };
+
+  const toggleActive = async (u) => {
+    try {
+      await api.put(`/api/users/${u._id}`, { isActive: !u.isActive });
+      showToast(`Status ${u.name} diperbarui.`);
+      load();
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+  };
+
+  return (
+    <PageTransition>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 }}>
+          <h1 style={{ margin: 0, fontSize: 24, fontWeight: 800 }}>Pengguna & Tim Operasional</h1>
+          <SpringButton className="btn btn-primary" onClick={() => setOpen(true)}>
+            <Plus size={16} /> Tambah Akun
+          </SpringButton>
+        </div>
+
+        <div className="grid-2">
+          {users.map((u) => (
+            <div key={u._id} className="surface-card-sm" style={{ padding: 16, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
+              <div style={{ minWidth: 0 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                  <strong>{u.name}</strong>
+                  <span className="badge badge-teal">{u.role}</span>
+                  <span className={`badge ${u.isActive ? 'badge-success' : 'badge-danger'}`}>{u.isActive ? 'Aktif' : 'Nonaktif'}</span>
+                </div>
+                <div style={{ fontSize: 13, color: 'var(--ink-secondary)', marginTop: 4 }}>{u.email}</div>
+                <div style={{ fontSize: 12, color: 'var(--ink-muted)' }}>{u.phone || '-'} · {u.points || 0} poin</div>
+              </div>
+              <button type="button" className="btn btn-secondary btn-sm" onClick={() => toggleActive(u)}>
+                {u.isActive ? 'Nonaktifkan' : 'Aktifkan'}
+              </button>
+            </div>
+          ))}
+        </div>
+
+        <BottomSheetModal open={open} onClose={() => setOpen(false)} title="Tambah Akun Baru">
+          <form onSubmit={createUser} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+            <div className="field-group">
+              <label className="field-label">Nama Lengkap</label>
+              <input className="field-input" required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+            </div>
+            <div className="grid-2">
+              <div className="field-group">
+                <label className="field-label">Email</label>
+                <input type="email" className="field-input" required value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
+              </div>
+              <div className="field-group">
+                <label className="field-label">Peran</label>
+                <select className="field-select" value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value })}>
+                  <option value="staf">Staf Outlet</option>
+                  <option value="kurir">Kurir</option>
+                  <option value="admin">Admin</option>
+                  <option value="member">Member</option>
+                </select>
+              </div>
+            </div>
+            <div className="grid-2">
+              <div className="field-group">
+                <label className="field-label">No. HP</label>
+                <input className="field-input" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
+              </div>
+              <div className="field-group">
+                <label className="field-label">Kata Sandi</label>
+                <input type="password" required minLength={8} className="field-input" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} />
+              </div>
+            </div>
+            <SpringButton type="submit" className="btn btn-primary btn-block" style={{ marginTop: 6 }}>Buat Akun</SpringButton>
+          </form>
+        </BottomSheetModal>
+      </div>
+    </PageTransition>
+  );
+}
+
+export function ChatInboxPage() {
+  const { showToast } = useToast();
+  const [threads, setThreads] = useState([]);
+  const [activeKey, setActiveKey] = useState('');
+  const [messages, setMessages] = useState([]);
+  const [reply, setReply] = useState('');
+
+  const loadThreads = useCallback(async () => {
+    const res = await api.get('/api/chat/threads');
+    const list = res.data || [];
+    setThreads(list);
+    if (!activeKey && list[0]) setActiveKey(list[0].threadKey);
+  }, [activeKey]);
+
+  useEffect(() => {
+    loadThreads().catch(() => {});
+    const t = setInterval(() => loadThreads().catch(() => {}), 8000);
+    return () => clearInterval(t);
+  }, [loadThreads]);
+
+  useEffect(() => {
+    if (!activeKey) return;
+    api.get(`/api/chat/messages?threadKey=${encodeURIComponent(activeKey)}`).then((r) => setMessages(r.data || [])).catch(() => {});
+  }, [activeKey]);
+
+  const sendReply = async (e) => {
+    e.preventDefault();
+    if (!reply.trim() || !activeKey) return;
+    try {
+      const res = await api.post('/api/chat/messages', { threadKey: activeKey, body: reply.trim() });
+      setMessages((prev) => [...prev, res.data]);
+      setReply('');
+      loadThreads();
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+  };
+
+  return (
+    <PageTransition>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+        <h1 style={{ margin: 0, fontSize: 24, fontWeight: 800 }}>Chat Pelanggan Outlet</h1>
+        {threads.length === 0 ? (
+          <EmptyState icon={MessageCircle} title="Belum ada pesan masuk" description="Pesan dari pelanggan melalui aplikasi Web maupun Android akan tampil di sini." />
+        ) : (
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 290px), 1fr))', gap: 16 }}>
+            <div className="surface-card-sm" style={{ padding: 12, display: 'flex', flexDirection: 'column', gap: 8 }}>
+              {threads.map((t) => (
+                <button
+                  key={t.threadKey}
+                  type="button"
+                  onClick={() => setActiveKey(t.threadKey)}
+                  style={{
+                    border: 'none',
+                    borderRadius: 14,
+                    padding: 12,
+                    textAlign: 'left',
+                    cursor: 'pointer',
+                    background: activeKey === t.threadKey ? 'var(--brand-tint)' : 'var(--bg-subtle)',
+                  }}
+                >
+                  <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                    <strong style={{ fontSize: 14 }}>{t.memberName}</strong>
+                    {t.unreadCount > 0 && <span className="badge badge-terracotta">{t.unreadCount} baru</span>}
+                  </div>
+                  <div style={{ fontSize: 12.5, color: 'var(--ink-secondary)', marginTop: 3, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                    {t.lastMessage}
+                  </div>
+                </button>
+              ))}
+            </div>
+
+            <div className="surface-card-sm" style={{ display: 'flex', flexDirection: 'column', height: 480, overflow: 'hidden' }}>
+              <div style={{ flex: 1, overflowY: 'auto', padding: 16, display: 'flex', flexDirection: 'column', gap: 10, background: 'var(--bg-subtle)' }}>
+                {messages.map((m) => {
+                  const outletSide = m.senderRole !== 'member';
+                  return (
+                    <div
+                      key={m._id}
+                      style={{
+                        alignSelf: outletSide ? 'flex-end' : 'flex-start',
+                        maxWidth: '82%',
+                        padding: '10px 14px',
+                        borderRadius: 16,
+                        background: outletSide ? 'var(--brand-primary)' : '#fff',
+                        color: outletSide ? '#fff' : 'var(--ink-primary)',
+                        border: outletSide ? 'none' : '1px solid var(--border-hairline)',
+                      }}
+                    >
+                      <div style={{ fontSize: 13.5 }}>{m.body}</div>
+                      <div style={{ fontSize: 10.5, opacity: 0.72, marginTop: 4 }}>{m.senderName} · {formatDateTime(m.createdAt)}</div>
+                    </div>
+                  );
+                })}
+              </div>
+              <form onSubmit={sendReply} style={{ padding: 12, borderTop: '1px solid var(--border-hairline)', display: 'flex', gap: 8 }}>
+                <input className="field-input" placeholder="Balas pesan pelanggan..." value={reply} onChange={(e) => setReply(e.target.value)} />
+                <SpringButton type="submit" className="btn btn-primary btn-sm"><Send size={15} /> Balas</SpringButton>
+              </form>
+            </div>
+          </div>
+        )}
+      </div>
+    </PageTransition>
+  );
+}
+
+export function ReviewsPage() {
+  const { showToast } = useToast();
+  const [reviews, setReviews] = useState([]);
+
+  const load = useCallback(() => {
+    api.get('/api/reviews').then((r) => setReviews(r.data || [])).catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  const remove = async (id) => {
+    if (!window.confirm('Hapus ulasan ini?')) return;
+    await api.del(`/api/reviews/${id}`);
+    showToast('Ulasan dihapus.');
+    load();
+  };
+
+  return (
+    <PageTransition>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+        <h1 style={{ margin: 0, fontSize: 24, fontWeight: 800 }}>Ulasan Pelanggan</h1>
+        <div className="grid-3">
+          {reviews.map((r) => (
+            <div key={r._id} className="surface-card-sm" style={{ padding: 18 }}>
+              <div style={{ display: 'flex', gap: 3, marginBottom: 8 }}>
+                {Array.from({ length: r.rating }).map((_, idx) => (
+                  <Star key={idx} size={15} fill="#D99B26" color="#D99B26" />
+                ))}
+              </div>
+              <p style={{ margin: '0 0 12px', fontSize: 14 }}>“{r.comment}”</p>
+              <div style={{ fontSize: 13, fontWeight: 700 }}>{r.customerName}</div>
+              <div style={{ fontSize: 12, color: 'var(--ink-muted)' }}>{r.serviceSummary}</div>
+              <div style={{ marginTop: 12 }}>
+                <button type="button" className="btn btn-danger btn-sm" onClick={() => remove(r._id)}>
+                  <Trash2 size={13} /> Hapus
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    </PageTransition>
+  );
+}
+
+export function ActivityLogsPage() {
+  const [logs, setLogs] = useState([]);
+  useEffect(() => {
+    api.get('/api/dashboard/logs').then((r) => setLogs(r.data || [])).catch(() => {});
+  }, []);
+
+  return (
+    <PageTransition>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+        <h1 style={{ margin: 0, fontSize: 24, fontWeight: 800 }}>Log Aktivitas Sistem</h1>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+          {logs.map((l) => (
+            <div key={l._id} className="surface-card-sm" style={{ padding: 14, display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', gap: 8 }}>
+              <div>
+                <div style={{ fontWeight: 700, fontSize: 14 }}>{l.summary}</div>
+                <div style={{ fontSize: 12.5, color: 'var(--ink-muted)', marginTop: 2 }}>
+                  {l.actorName} ({l.actorRole}) · <code>{l.action}</code>
+                </div>
+              </div>
+              <div style={{ fontSize: 12, color: 'var(--ink-muted)' }}>{formatDateTime(l.createdAt)}</div>
+            </div>
+          ))}
+        </div>
+      </div>
+    </PageTransition>
+  );
+}

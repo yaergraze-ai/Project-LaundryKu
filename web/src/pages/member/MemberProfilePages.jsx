@@ -1,0 +1,253 @@
+import React, { useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { MapPin, Plus, Trash2, Check, User, Shield, LogOut, Award } from 'lucide-react';
+import { PageTransition, SpringButton, BottomSheetModal, EmptyState } from '../../components/MotionPrimitives.jsx';
+import { useAuth } from '../../context/AuthContext.jsx';
+import { useToast } from '../../context/ToastContext.jsx';
+import { api } from '../../lib/api.js';
+
+export function AddressesPage() {
+  const { user, refreshUser } = useAuth();
+  const { showToast } = useToast();
+  const [modalOpen, setModalOpen] = useState(false);
+  const [form, setForm] = useState({
+    label: 'Rumah',
+    recipientName: user?.name || '',
+    phone: user?.phone || '',
+    fullAddress: '',
+    district: 'Cirebon',
+    notes: '',
+    isDefault: true,
+  });
+
+  const addresses = user?.addresses || [];
+
+  const handleAdd = async (e) => {
+    e.preventDefault();
+    try {
+      await api.post('/api/auth/addresses', form);
+      await refreshUser();
+      setModalOpen(false);
+      setForm({ label: 'Kantor', recipientName: user?.name || '', phone: user?.phone || '', fullAddress: '', district: 'Cirebon', notes: '', isDefault: false });
+      showToast('Alamat baru berhasil disimpan.');
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+  };
+
+  const setDefault = async (addressId) => {
+    try {
+      await api.put(`/api/auth/addresses/${addressId}`, { isDefault: true });
+      await refreshUser();
+      showToast('Alamat utama diperbarui.');
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+  };
+
+  const removeAddr = async (addressId) => {
+    try {
+      await api.del(`/api/auth/addresses/${addressId}`);
+      await refreshUser();
+      showToast('Alamat berhasil dihapus.');
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+  };
+
+  return (
+    <PageTransition>
+      <div style={{ maxWidth: 820, margin: '0 auto', display: 'flex', flexDirection: 'column', gap: 18 }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 }}>
+          <div>
+            <h1 style={{ margin: 0, fontSize: 24, fontWeight: 800 }}>Buku Alamat</h1>
+            <p style={{ margin: '4px 0 0', fontSize: 14, color: 'var(--ink-secondary)' }}>
+              Simpan alamat rumah, kos, atau kantor untuk pemesanan jemput-antar 1 klik.
+            </p>
+          </div>
+          <SpringButton className="btn btn-primary btn-sm" onClick={() => setModalOpen(true)}>
+            <Plus size={16} /> Tambah Alamat
+          </SpringButton>
+        </div>
+
+        {addresses.length === 0 ? (
+          <EmptyState
+            icon={MapPin}
+            title="Belum ada alamat tersimpan"
+            description="Tambahkan alamat utama Anda agar kurir mudah menjemput cucian."
+            action={<SpringButton className="btn btn-primary" onClick={() => setModalOpen(true)}>Tambah Alamat Pertama</SpringButton>}
+          />
+        ) : (
+          <div className="grid-2">
+            {addresses.map((a) => (
+              <div key={a._id} className="surface-card-sm" style={{ padding: 18, borderColor: a.isDefault ? 'var(--brand-primary)' : undefined }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <strong style={{ fontSize: 15.5 }}>{a.label}</strong>
+                  {a.isDefault && <span className="badge badge-teal">Utama</span>}
+                </div>
+                <div style={{ fontSize: 13.5, fontWeight: 600, marginTop: 6 }}>{a.recipientName} · {a.phone}</div>
+                <div style={{ fontSize: 13.5, color: 'var(--ink-secondary)', marginTop: 4 }}>{a.fullAddress}</div>
+                {a.notes && <div style={{ fontSize: 12, color: 'var(--ink-muted)', marginTop: 4 }}>Catatan: {a.notes}</div>}
+                <div style={{ display: 'flex', gap: 8, marginTop: 14 }}>
+                  {!a.isDefault && (
+                    <button type="button" className="btn btn-soft btn-sm" onClick={() => setDefault(a._id)}>
+                      <Check size={14} /> Jadikan Utama
+                    </button>
+                  )}
+                  <button type="button" className="btn btn-danger btn-sm" onClick={() => removeAddr(a._id)}>
+                    <Trash2 size={14} /> Hapus
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+
+        <BottomSheetModal open={modalOpen} onClose={() => setModalOpen(false)} title="Tambah Alamat Baru">
+          <form onSubmit={handleAdd} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+            <div className="grid-2">
+              <div className="field-group">
+                <label className="field-label">Label Alamat</label>
+                <input className="field-input" required value={form.label} onChange={(e) => setForm({ ...form, label: e.target.value })} placeholder="Rumah / Kos / Kantor" />
+              </div>
+              <div className="field-group">
+                <label className="field-label">Kecamatan / Kota</label>
+                <input className="field-input" value={form.district} onChange={(e) => setForm({ ...form, district: e.target.value })} />
+              </div>
+            </div>
+            <div className="grid-2">
+              <div className="field-group">
+                <label className="field-label">Nama Penerima</label>
+                <input className="field-input" required value={form.recipientName} onChange={(e) => setForm({ ...form, recipientName: e.target.value })} />
+              </div>
+              <div className="field-group">
+                <label className="field-label">Nomor HP</label>
+                <input className="field-input" required value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
+              </div>
+            </div>
+            <div className="field-group">
+              <label className="field-label">Alamat Lengkap</label>
+              <textarea className="field-textarea" rows={2} required value={form.fullAddress} onChange={(e) => setForm({ ...form, fullAddress: e.target.value })} />
+            </div>
+            <div className="field-group">
+              <label className="field-label">Patokan / Catatan (Opsional)</label>
+              <input className="field-input" value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} />
+            </div>
+            <SpringButton type="submit" className="btn btn-primary btn-block" style={{ marginTop: 6 }}>Simpan Alamat</SpringButton>
+          </form>
+        </BottomSheetModal>
+      </div>
+    </PageTransition>
+  );
+}
+
+export function ProfilePage() {
+  const { user, refreshUser, logout } = useAuth();
+  const { showToast } = useToast();
+  const navigate = useNavigate();
+
+  const [name, setName] = useState(user?.name || '');
+  const [phone, setPhone] = useState(user?.phone || '');
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [saving, setSaving] = useState(false);
+
+  const handleSave = async (e) => {
+    e.preventDefault();
+    setSaving(true);
+    try {
+      const payload = { name, phone };
+      if (newPassword) {
+        payload.currentPassword = currentPassword;
+        payload.newPassword = newPassword;
+      }
+      await api.put('/api/auth/profile', payload);
+      await refreshUser();
+      setCurrentPassword('');
+      setNewPassword('');
+      showToast('Profil berhasil diperbarui.');
+    } catch (err) {
+      showToast(err.message, 'error');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <PageTransition>
+      <div style={{ maxWidth: 720, margin: '0 auto', display: 'flex', flexDirection: 'column', gap: 18 }}>
+        <div className="wallet-pass wallet-pass-qris">
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+              <div style={{ width: 48, height: 48, borderRadius: 16, background: 'rgba(255,255,255,0.2)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                <User size={24} />
+              </div>
+              <div>
+                <div style={{ fontSize: 19, fontWeight: 800 }}>{user?.name}</div>
+                <div style={{ fontSize: 13, opacity: 0.85 }}>{user?.email}</div>
+              </div>
+            </div>
+            <div style={{ textAlign: 'right' }}>
+              <div style={{ fontSize: 11, opacity: 0.8 }}>TIER MEMBER</div>
+              <div style={{ fontSize: 16, fontWeight: 800, display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                <Award size={15} /> {user?.tier || 'Bronze'} · {user?.points || 0} Poin
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <form onSubmit={handleSave} className="surface-card" style={{ padding: 24, display: 'flex', flexDirection: 'column', gap: 14 }}>
+          <h2 style={{ margin: 0, fontSize: 18, fontWeight: 800 }}>Pengaturan Akun</h2>
+          <div className="grid-2">
+            <div className="field-group">
+              <label className="field-label">Nama Lengkap</label>
+              <input className="field-input" required value={name} onChange={(e) => setName(e.target.value)} />
+            </div>
+            <div className="field-group">
+              <label className="field-label">Nomor WhatsApp / HP</label>
+              <input className="field-input" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="0812xxxxxxxx" />
+            </div>
+          </div>
+
+          <div style={{ paddingTop: 12, borderTop: '1px solid var(--border-hairline)' }}>
+            <div style={{ fontSize: 14, fontWeight: 700, marginBottom: 10, display: 'flex', alignItems: 'center', gap: 6 }}>
+              <Shield size={15} color="var(--brand-primary)" /> Ubah Kata Sandi (Opsional)
+            </div>
+            <div className="grid-2">
+              <div className="field-group">
+                <label className="field-label">Kata Sandi Saat Ini</label>
+                <input type="password" className="field-input" value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} />
+              </div>
+              <div className="field-group">
+                <label className="field-label">Kata Sandi Baru (min. 8 karakter)</label>
+                <input type="password" className="field-input" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} />
+              </div>
+            </div>
+          </div>
+
+          <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', gap: 10, marginTop: 6 }}>
+            <div style={{ display: 'flex', gap: 10 }}>
+              <SpringButton type="submit" className="btn btn-primary" disabled={saving}>
+                {saving ? 'Menyimpan...' : 'Simpan Perubahan'}
+              </SpringButton>
+              <Link to="/member/alamat">
+                <SpringButton className="btn btn-secondary">
+                  <MapPin size={15} /> Kelola Alamat
+                </SpringButton>
+              </Link>
+            </div>
+            <SpringButton
+              className="btn btn-danger"
+              onClick={() => {
+                logout();
+                navigate('/masuk');
+              }}
+            >
+              <LogOut size={15} /> Keluar Akun
+            </SpringButton>
+          </div>
+        </form>
+      </div>
+    </PageTransition>
+  );
+}
