@@ -1,0 +1,149 @@
+import express from 'express';
+import mongoose from 'mongoose';
+import { ChatMessage } from '../models/ChatMessage.js';
+import { Notification } from '../models/Notification.js';
+import { User } from '../models/User.js';
+import { requireAuth } from '../middleware/auth.js';
+
+export const chatRouter = express.Router();
+
+chatRouter.get('/threads', requireAuth, async (req, res, next) => {
+  try {
+    const match = req.user.role === 'member' ? { memberId: req.user._id } : {};
+    const messages = await ChatMessage.find(match).sort({ createdAt: -1 }).lean();
+
+    const threadMap = new Map();
+    for (const msg of messages) {
+      const existing = threadMap.get(msg.threadKey);
+      if (!existing) {
+        threadMap.set(msg.threadKey, {
+          threadKey: msg.threadKey,
+          orderId: msg.orderId,
+          memberId: msg.memberId,
+          memberName: msg.memberName,
+          lastMessage: msg.body,
+          lastSenderRole: msg.senderRole,
+          lastAt: msg.createdAt,
+          unreadCount: 0,
+        });
+      }
+      const entry = threadMap.get(msg.threadKey);
+      if (req.user.role === 'member' && !msg.isReadByMember) entry.unreadCount += 1;
+      if (req.user.role !== 'member' && !msg.isReadByOutlet) entry.unreadCount += 1;
+    }
+
+    const threads = Array.from(threadMap.values());
+    return res.json({
+      sukses: true,
+      jumlah: threads.length,
+      data: threads,
+      pesan: 'Daftar percakapan berhasil dimuat.',
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+chatRouter.get('/messages', requireAuth, async (req, res, next) => {
+  try {
+    let threadKey = String(req.query.threadKey || '').trim();
+    if (!threadKey && req.user.role === 'member') {
+      threadKey = `member:${req.user._id}`;
+    }
+    if (!threadKey) {
+      return res.status(400).json({ sukses: false, pesan: 'Parameter threadKey wajib diisi.' });
+    }
+
+    const filter = { threadKey };
+    if (req.user.role === 'member') {
+      filter.memberId = req.user._id;
+    }
+
+    const messages = await ChatMessage.find(filter).sort({ createdAt: 1 }).limit(150).lean();
+
+    if (req.user.role === 'member') {
+      await ChatMessage.updateMany({ threadKey, memberId: req.user._id, isReadByMember: false }, { $set: { isReadByMember: true } });
+    } else {
+      await ChatMessage.updateMany({ threadKey, isReadByOutlet: false }, { $set: { isReadByOutlet: true } });
+    }
+
+    return res.json({
+      sukses: true,
+      jumlah: messages.length,
+      data: messages,
+      pesan: 'Pesan percakapan berhasil dimuat.',
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+chatRouter.post('/messages', requireAuth, async (req, res, next) => {
+  try {
+    const body = String(req.body?.body || '').trim();
+    if (!body) {
+      return res.status(400).json({ sukses: false, pesan: 'Isi pesan tidak boleh kosong.' });
+    }
+
+    const orderId =
+      req.body?.orderId && mongoose.isValidObjectId(req.body.orderId) ? req.body.orderId : null;
+
+    let threadKey = String(req.body?.threadKey || '').trim();
+    let memberId;
+    let memberName;
+
+    if (req.user.role === 'member') {
+      memberId = req.user._id;
+      memberName = req.user.name;
+      if (!threadKey) {
+        threadKey = orderId ? `order:${orderId}` : `member:${req.user._id}`;
+      }
+    } else {
+      if (!threadKey) {
+        return res.status(400).json({ sukses: false, pesan: 'threadKey wajib diisi saat membalas pesan.' });
+      }
+      const existing = await ChatMessage.findOne({ threadKey }).lean();
+      if (existing) {
+        memberId = existing.memberId;
+        memberName = existing.memberName;
+      } else if (req.body?.memberId && mongoose.isValidObjectId(req.body.memberId)) {
+        const u = await User.findById(req.body.memberId);
+        if (!u) return res.status(404).json({ sukses: false, pesan: 'Pelanggan tidak ditemukan.' });
+        memberId = u._id;
+        memberName = u.name;
+      } else {
+        return res.status(404).json({ sukses: false, pesan: 'Percakapan tidak ditemukan.' });
+      }
+    }
+
+    const msg = await ChatMessage.create({
+      threadKey,
+      orderId,
+      memberId,
+      memberName,
+      senderId: req.user._id,
+      senderName: req.user.name,
+      senderRole: req.user.role,
+      body,
+      isReadByMember: req.user.role === 'member',
+      isReadByOutlet: req.user.role !== 'member',
+    });
+
+    if (req.user.role !== 'member') {
+      await Notification.create({
+        userId: memberId,
+        title: `Pesan baru dari ${req.user.name} (LaundryKu)`,
+        message: body.slice(0, 120),
+        orderId,
+      });
+    }
+
+    return res.status(201).json({
+      sukses: true,
+      data: msg,
+      pesan: 'Pesan berhasil dikirim.',
+    });
+  } catch (err) {
+    next(err);
+  }
+});

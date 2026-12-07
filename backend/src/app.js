@@ -3,15 +3,25 @@ import cors from 'cors';
 import helmet from 'helmet';
 import mongoose from 'mongoose';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler.js';
+import { authRouter } from './routes/auth.js';
+import { servicesRouter } from './routes/services.js';
+import { vouchersRouter } from './routes/vouchers.js';
+import { ordersRouter } from './routes/orders.js';
+import { paymentsRouter, webhookRouter } from './routes/payments.js';
+import { dashboardRouter } from './routes/dashboard.js';
+import { usersRouter } from './routes/users.js';
+import { notificationsRouter } from './routes/notifications.js';
+import { reviewsRouter } from './routes/reviews.js';
+import { chatRouter } from './routes/chat.js';
 
-export function createApp(routers = {}) {
+export function createApp(routers = null) {
   const app = express();
 
   app.set('trust proxy', 1);
   app.use(helmet({ crossOriginResourcePolicy: false }));
   app.use(
     cors({
-      origin: (origin, cb) => cb(null, true),
+      origin: (_origin, cb) => cb(null, true),
       credentials: true,
     })
   );
@@ -43,20 +53,38 @@ export function createApp(routers = {}) {
     });
   });
 
-  if (routers.auth) app.use('/api/auth', routers.auth);
-  if (routers.services) {
-    app.use('/api/services', routers.services);
-    app.use('/api/items', routers.services);
+  const resolved = routers || {
+    auth: authRouter,
+    services: servicesRouter,
+    vouchers: vouchersRouter,
+    orders: ordersRouter,
+    payments: paymentsRouter,
+    webhooks: webhookRouter,
+    dashboard: dashboardRouter,
+    users: usersRouter,
+    notifications: notificationsRouter,
+    reviews: reviewsRouter,
+    chat: chatRouter,
+  };
+
+  if (resolved.auth) app.use('/api/auth', resolved.auth);
+  if (resolved.services) {
+    app.use('/api/services', resolved.services);
+    app.use('/api/items', resolved.services);
   }
-  if (routers.vouchers) app.use('/api/vouchers', routers.vouchers);
-  if (routers.orders) app.use('/api/orders', routers.orders);
-  if (routers.payments) app.use('/api/payments', routers.payments);
-  if (routers.webhooks) app.use('/api/webhooks', routers.webhooks);
-  if (routers.dashboard) app.use('/api/dashboard', routers.dashboard);
-  if (routers.users) app.use('/api/users', routers.users);
-  if (routers.notifications) app.use('/api/notifications', routers.notifications);
-  if (routers.reviews) app.use('/api/reviews', routers.reviews);
-  if (routers.chat) app.use('/api/chat', routers.chat);
+  if (resolved.vouchers) app.use('/api/vouchers', resolved.vouchers);
+  if (resolved.orders) app.use('/api/orders', resolved.orders);
+  if (resolved.payments) {
+    app.use('/api/payments', resolved.payments);
+    // Convenience aliases matching /api/orders/:id/pay and /api/orders/:id/pay/sync
+    app.use('/api/orders', resolved.payments);
+  }
+  if (resolved.webhooks) app.use('/api/webhooks', resolved.webhooks);
+  if (resolved.dashboard) app.use('/api/dashboard', resolved.dashboard);
+  if (resolved.users) app.use('/api/users', resolved.users);
+  if (resolved.notifications) app.use('/api/notifications', resolved.notifications);
+  if (resolved.reviews) app.use('/api/reviews', resolved.reviews);
+  if (resolved.chat) app.use('/api/chat', resolved.chat);
 
   app.use(notFoundHandler);
   app.use(errorHandler);
