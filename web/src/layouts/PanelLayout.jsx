@@ -119,8 +119,28 @@ export function PanelLayout() {
 
   const renderSidebarContent = (onItemClick) => (
     <>
-      <div style={{ padding: '2px 8px 8px', flexShrink: 0 }}>
+      <div
+        style={{
+          padding: onItemClick ? '2px 2px 8px 8px' : '2px 8px 8px',
+          flexShrink: 0,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: 8,
+        }}
+      >
         <BrandMark size={34} subtitle="Panel Operasional" />
+        {onItemClick && (
+          <button
+            type="button"
+            className="btn btn-ghost btn-sm"
+            onClick={onItemClick}
+            aria-label="Tutup menu"
+            style={{ padding: 6, flexShrink: 0 }}
+          >
+            <X size={18} />
+          </button>
+        )}
       </div>
 
       <div className="panel-nav-scroll">
@@ -140,9 +160,9 @@ export function PanelLayout() {
                   >
                     {({ isActive }) => (
                       <>
-                        {isActive && !onItemClick && (
+                        {isActive && (
                           <motion.span
-                            layoutId="panel-sidebar-pill"
+                            layoutId={onItemClick ? 'panel-drawer-pill' : 'panel-sidebar-pill'}
                             className="panel-nav-pill"
                             transition={SPRING_BOUNCY}
                           />
@@ -282,14 +302,9 @@ export function PanelLayout() {
                 flexDirection: 'column',
                 boxShadow: 'var(--shadow-float)',
                 zIndex: 2,
-                overflowY: 'auto',
+                overflow: 'hidden',
               }}
             >
-              <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 4 }}>
-                <button type="button" className="btn btn-ghost btn-sm" onClick={() => setDrawerOpen(false)} aria-label="Tutup menu">
-                  <X size={18} />
-                </button>
-              </div>
               {renderSidebarContent(() => setDrawerOpen(false))}
             </motion.aside>
           </div>

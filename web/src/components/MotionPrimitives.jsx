@@ -66,22 +66,19 @@ export function PageTransition({ children, className = '', standalone = false })
   );
 }
 
-/* Single-layer Route-aware AnimatePresence Outlet: crisp, zero blur, silky glide */
+/* Single-layer Route-aware Outlet: instant switch with gentle enter glide (zero blank mode="wait" flash) */
 export function AnimatedOutlet() {
   const location = useLocation();
   const outlet = useOutlet();
   return (
-    <AnimatePresence mode="wait" initial={false}>
-      <motion.div
-        key={location.pathname}
-        initial={{ opacity: 0, y: 12 }}
-        animate={{ opacity: 1, y: 0 }}
-        exit={{ opacity: 0, y: -8 }}
-        transition={{ duration: 0.24, ease: EASE_SILKY }}
-      >
-        {outlet}
-      </motion.div>
-    </AnimatePresence>
+    <motion.div
+      key={location.pathname}
+      initial={{ opacity: 0, y: 8 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.18, ease: EASE_SILKY }}
+    >
+      {outlet}
+    </motion.div>
   );
 }
 

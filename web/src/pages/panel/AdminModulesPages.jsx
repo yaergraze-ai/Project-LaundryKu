@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState, useCallback } from 'react';
 import { Plus, Trash2, Send, Star, MessageCircle } from 'lucide-react';
-import { PageTransition, SpringButton, BottomSheetModal, EmptyState } from '../../components/MotionPrimitives.jsx';
+import { PageTransition, SpringButton, BottomSheetModal, EmptyState, SkeletonBlock } from '../../components/MotionPrimitives.jsx';
 import { api } from '../../lib/api.js';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { useToast } from '../../context/ToastContext.jsx';
@@ -302,6 +302,7 @@ export function UsersPage() {
 export function ChatInboxPage() {
   const { showToast } = useToast();
   const [threads, setThreads] = useState([]);
+  const [loading, setLoading] = useState(true);
   const [activeKey, setActiveKey] = useState('');
   const [messages, setMessages] = useState([]);
   const [reply, setReply] = useState('');
@@ -310,10 +311,14 @@ export function ChatInboxPage() {
   activeKeyRef.current = activeKey;
 
   const loadThreads = useCallback(async () => {
-    const res = await api.get('/api/chat/threads');
-    const list = res.data || [];
-    setThreads(list);
-    if (!activeKeyRef.current && list[0]) setActiveKey(list[0].threadKey);
+    try {
+      const res = await api.get('/api/chat/threads');
+      const list = res.data || [];
+      setThreads(list);
+      if (!activeKeyRef.current && list[0]) setActiveKey(list[0].threadKey);
+    } finally {
+      setLoading(false);
+    }
   }, []);
 
   useEffect(() => {
@@ -353,7 +358,20 @@ export function ChatInboxPage() {
     <PageTransition>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
         <h1 style={{ margin: 0, fontSize: 24, fontWeight: 800 }}>Chat Pelanggan Outlet</h1>
-        {threads.length === 0 ? (
+        {loading ? (
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 290px), 1fr))', gap: 16 }}>
+            <div className="surface-card-sm" style={{ padding: 14, display: 'flex', flexDirection: 'column', gap: 10 }}>
+              <SkeletonBlock height={58} radius={14} />
+              <SkeletonBlock height={58} radius={14} />
+              <SkeletonBlock height={58} radius={14} />
+            </div>
+            <div className="surface-card-sm" style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 12, height: 320 }}>
+              <SkeletonBlock height={44} width="72%" radius={16} />
+              <SkeletonBlock height={44} width="64%" radius={16} style={{ alignSelf: 'flex-end' }} />
+              <SkeletonBlock height={44} width="58%" radius={16} />
+            </div>
+          </div>
+        ) : threads.length === 0 ? (
           <EmptyState icon={MessageCircle} title="Belum ada pesan masuk" description="Pesan dari pelanggan melalui aplikasi Web maupun Android akan tampil di sini." />
         ) : (
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 290px), 1fr))', gap: 16 }}>
