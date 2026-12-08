@@ -18,6 +18,7 @@ import {
   awardLoyaltyPointsOnce,
   validateStatusTransition,
 } from '../services/orderService.js';
+import { expireOverdueOrders } from '../services/midtransService.js';
 
 export const ordersRouter = express.Router();
 
@@ -66,6 +67,7 @@ ordersRouter.post('/estimate', optionalAuth, async (req, res, next) => {
 ordersRouter.get('/track/:ticketCode', async (req, res, next) => {
   try {
     const code = String(req.params.ticketCode || '').trim().toUpperCase();
+    await expireOverdueOrders({ ticketCode: code });
     const order = await Order.findOne({ ticketCode: code }).lean();
     if (!order) {
       return res.status(404).json({
@@ -248,6 +250,8 @@ ordersRouter.get('/', requireAuth, async (req, res, next) => {
       }
     }
 
+    const ordersScope = role === 'member' ? { memberId: req.user._id } : {};
+    await expireOverdueOrders(ordersScope);
     const orders = await Order.find(filter).sort({ createdAt: -1 }).limit(200);
     return res.json({
       sukses: true,
@@ -265,6 +269,7 @@ ordersRouter.get('/:id', requireAuth, async (req, res, next) => {
     if (!mongoose.isValidObjectId(req.params.id)) {
       return res.status(400).json({ sukses: false, pesan: 'Format ID pesanan tidak valid.' });
     }
+    await expireOverdueOrders({ _id: req.params.id });
     const order = await Order.findById(req.params.id);
     if (!order) {
       return res.status(404).json({ sukses: false, pesan: 'Pesanan tidak ditemukan.' });

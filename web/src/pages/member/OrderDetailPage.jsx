@@ -14,6 +14,8 @@ import {
   MessageSquareText,
   RefreshCw,
   Scale,
+  Clock,
+  AlertTriangle,
 } from 'lucide-react';
 import {
   PageTransition,
@@ -180,6 +182,26 @@ export function OrderDetailPage() {
           </div>
         </div>
 
+        {/* Payment Expired Alert Banner */}
+        {order.paymentStatus === 'kadaluarsa' && order.status !== 'dibatalkan' && (
+          <div className="surface-card no-print" style={{ padding: 18, borderColor: 'var(--status-danger)', borderWidth: 1.8, background: '#FFF7F6', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+              <AlertTriangle size={20} color="var(--status-danger)" />
+              <div>
+                <div style={{ fontWeight: 800, color: 'var(--status-danger)', fontSize: 14.5 }}>Waktu Pembayaran Telah Habis (Kedaluwarsa)</div>
+                <div style={{ fontSize: 13, color: 'var(--ink-secondary)' }}>
+                  Buat kode QRIS / Virtual Account baru atau ganti ke COD agar pesanan dapat segera diproses.
+                </div>
+              </div>
+            </div>
+            <Link to={`/member/bayar/${order._id}`}>
+              <SpringButton className="btn btn-primary btn-sm">
+                <CreditCard size={15} /> Buat Tagihan Baru
+              </SpringButton>
+            </Link>
+          </div>
+        )}
+
         {/* Weight Adjustment Confirmation Banner */}
         {order.weightAdjustment?.status === 'pending' && (
           <div className="surface-card no-print" style={{ padding: 18, borderColor: 'var(--accent-terracotta)', borderWidth: 1.8, background: '#FFF7F2', display: 'flex', flexDirection: 'column', gap: 10 }}>
@@ -220,6 +242,11 @@ export function OrderDetailPage() {
                 <OrderStatusBadge status={order.status} />
                 <PaymentStatusBadge status={order.paymentStatus} />
               </div>
+              {order.paymentStatus === 'menunggu_pembayaran' && order.payment?.expiredAt && (
+                <div style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 12, fontWeight: 700, color: 'var(--accent-terracotta)', marginTop: 8 }}>
+                  <Clock size={13} /> Batas bayar s/d {formatDateTime(order.payment.expiredAt)} WIB
+                </div>
+              )}
             </div>
 
             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6, padding: 10, borderRadius: 16, background: '#fff', border: '1px solid var(--border-hairline)' }}>

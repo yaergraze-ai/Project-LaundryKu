@@ -565,15 +565,42 @@ fun UsersAdminScreen(
     state: UiState,
     onBack: () -> Unit,
     onCreateUser: (CreateUserRequest, () -> Unit) -> Unit,
+    onUpdateUser: (String, UpdateManagedUserRequest, () -> Unit) -> Unit = { _, _, _ -> },
+    onDeleteUser: (String) -> Unit = {},
     onToggleActive: (UserDto) -> Unit,
     onUnlockUser: (String) -> Unit = {}
 ) {
+    val isSuperadmin = state.user?.role == "superadmin"
+    val currentUserId = state.user?.id.orEmpty()
+    val allowedRoles = if (isSuperadmin) listOf("member", "kurir", "staf", "admin", "superadmin") else listOf("member", "kurir", "staf")
+    fun canManage(u: UserDto) = isSuperadmin || u.role !in listOf("admin", "superadmin")
+
+    var roleFilter by remember { mutableStateOf("all") }
+    var search by remember { mutableStateOf("") }
     var open by remember { mutableStateOf(false) }
     var name by remember { mutableStateOf("") }
     var email by remember { mutableStateOf("") }
     var phone by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var role by remember { mutableStateOf("staf") }
+
+    var editing by remember { mutableStateOf<UserDto?>(null) }
+    var editName by remember { mutableStateOf("") }
+    var editEmail by remember { mutableStateOf("") }
+    var editPhone by remember { mutableStateOf("") }
+    var editRole by remember { mutableStateOf("member") }
+    var editPoints by remember { mutableStateOf("0") }
+    var editPassword by remember { mutableStateOf("") }
+    var editReset2Fa by remember { mutableStateOf(false) }
+    var deletingTarget by remember { mutableStateOf<UserDto?>(null) }
+
+    val filteredUsers = remember(state.managedUsers, roleFilter, search) {
+        val q = search.trim().lowercase()
+        state.managedUsers.filter { u ->
+            (roleFilter == "all" || u.role == roleFilter) &&
+                (q.isBlank() || u.name.lowercase().contains(q) || u.email.lowercase().contains(q) || u.phone.lowercase().contains(q))
+        }
+    }
 
     AmbientMeshContainer {
         LazyColumn(
@@ -586,31 +613,88 @@ fun UsersAdminScreen(
                     Button(onClick = { open = true }, shape = RoundedCornerShape(99.dp)) { Text("+ Akun") }
                 }
             }
-            itemsIndexed(state.managedUsers, key = { _, u -> u.id }) { idx, u ->
+            item {
+                OutlinedTextField(
+                    value = search,
+                    onValueChange = { search = it },
+                    placeholder = { Text("Cari nama, email, atau HP...") },
+                    leadingIcon = { Icon(Icons.Default.Search, null) },
+                    singleLine = true,
+                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+            item {
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    items(listOf("all" to "Semua", "superadmin" to "Superadmin", "admin" to "Admin", "staf" to "Staf", "kurir" to "Kurir", "member" to "Member")) { (key, label) ->
+                        FilterChip(
+                            selected = roleFilter == key,
+                            onClick = { roleFilter = key },
+                            label = { Text(label, fontSize = 12.sp) }
+                        )
+                    }
+                }
+            }
+            itemsIndexed(filteredUsers, key = { _, u -> u.id }) { idx, u ->
+                val manageable = canManage(u)
+                val isSelf = u.id == currentUserId
                 MotionReveal(index = idx.coerceAtMost(5), delayStepMs = 35, modifier = Modifier.animateItem()) {
-                BouncyGlowCard(cornerRadius = 18.dp) {
-                    Row(Modifier.fillMaxWidth().padding(15.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Text(u.name, fontWeight = FontWeight.ExtraBold, fontSize = 14.5.sp)
-                                StatusPill(u.role.uppercase(), ForestTealTint, ForestTeal)
-                                if (u.isLocked) StatusPill("Terkunci", StatusWarnBg, StatusWarn)
-                            }
-                            Text(u.email, fontSize = 12.5.sp, color = InkSecondary)
-                            Text("${u.phone.ifBlank { "-" }} · ${u.points} poin", fontSize = 11.5.sp, color = InkMuted)
-                        }
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            if (u.isLocked) {
-                                Button(onClick = { onUnlockUser(u.id) }, shape = RoundedCornerShape(99.dp)) {
-                                    Text("Buka", fontSize = 11.sp)
+                    BouncyGlowCard(cornerRadius = 18.dp) {
+                        Column(Modifier.fillMaxWidth().padding(15.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Text(u.name, fontWeight = FontWeight.ExtraBold, fontSize = 14.5.sp)
+                                    StatusPill(u.role.uppercase(), ForestTealTint, ForestTeal)
+                                    if (!u.isActive) StatusPill("Nonaktif", StatusDangerBg, StatusDanger)
+                                    if (u.isLocked) StatusPill("Terkunci", StatusWarnBg, StatusWarn)
+                                    if (u.twoFactor.enabled) StatusPill("2FA", SapphireTint, SapphireBlue)
                                 }
+                                Text(u.email, fontSize = 12.5.sp, color = InkSecondary)
+                                Text("${u.phone.ifBlank { "-" }} · ${u.points} poin", fontSize = 11.5.sp, color = InkMuted)
                             }
-                            FilledTonalButton(onClick = { onToggleActive(u) }, shape = RoundedCornerShape(99.dp)) {
-                                Text(if (u.isActive) "Aktif" else "Nonaktif", fontSize = 12.sp)
+                            if (manageable) {
+                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    FilledTonalButton(
+                                        onClick = {
+                                            editing = u
+                                            editName = u.name
+                                            editEmail = u.email
+                                            editPhone = u.phone
+                                            editRole = u.role
+                                            editPoints = u.points.toString()
+                                            editPassword = ""
+                                            editReset2Fa = false
+                                        },
+                                        shape = RoundedCornerShape(99.dp),
+                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+                                    ) {
+                                        Icon(Icons.Default.Edit, null, modifier = Modifier.size(14.dp))
+                                        Spacer(Modifier.width(4.dp))
+                                        Text("Edit / Sandi", fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
+                                    }
+                                    if (u.isLocked) {
+                                        Button(
+                                            onClick = { onUnlockUser(u.id) },
+                                            shape = RoundedCornerShape(99.dp),
+                                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+                                        ) { Text("Buka", fontSize = 11.5.sp) }
+                                    }
+                                    if (!isSelf) {
+                                        OutlinedButton(
+                                            onClick = { onToggleActive(u) },
+                                            shape = RoundedCornerShape(99.dp),
+                                            contentPadding = PaddingValues(horizontal = 11.dp, vertical = 6.dp)
+                                        ) { Text(if (u.isActive) "Nonaktif" else "Aktifkan", fontSize = 11.5.sp) }
+                                        IconButton(onClick = { deletingTarget = u }, modifier = Modifier.size(34.dp)) {
+                                            Icon(Icons.Default.Delete, "Hapus Akun", tint = StatusDanger, modifier = Modifier.size(18.dp))
+                                        }
+                                    }
+                                }
+                            } else {
+                                Text("Dilindungi khusus untuk Superadmin", fontSize = 11.5.sp, color = InkMuted)
                             }
                         }
                     }
-                }
                 }
             }
         }
@@ -620,21 +704,21 @@ fun UsersAdminScreen(
         PremiumBottomSheet(onDismissRequest = { open = false }) {
             SecurityHeroBanner(
                 icon = Icons.Default.Group,
-                title = "Tambah Akun Petugas",
-                subtitle = "Buat akun staf kasir, kurir jemput-antar, atau admin outlet",
+                title = "Tambah Akun Baru",
+                subtitle = if (isSuperadmin) "Hak Superadmin: buat akun Member, Kurir, Staf, Admin, atau Superadmin" else "Buat akun Member, Staf kasir, atau Kurir jemput-antar",
                 tone = HeroTone.SAPPHIRE
             )
             OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Nama") }, shape = RoundedCornerShape(16.dp), singleLine = true, modifier = Modifier.fillMaxWidth())
             OutlinedTextField(value = email, onValueChange = { email = it }, label = { Text("Email") }, shape = RoundedCornerShape(16.dp), singleLine = true, modifier = Modifier.fillMaxWidth())
             OutlinedTextField(value = phone, onValueChange = { phone = it }, label = { Text("No. HP") }, shape = RoundedCornerShape(16.dp), singleLine = true, modifier = Modifier.fillMaxWidth())
-            ModernPasswordField(label = "Kata Sandi (min 8)", value = password, onValueChange = { password = it })
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                listOf("staf", "kurir", "admin").forEach { r ->
-                    FilterChip(selected = role == r, onClick = { role = r }, label = { Text(r.uppercase()) })
+            ModernPasswordField(label = "Kata Sandi (min 8, A-Z, a-z, 0-9)", value = password, onValueChange = { password = it })
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                items(allowedRoles) { r ->
+                    FilterChip(selected = role == r, onClick = { role = r }, label = { Text(r.uppercase(), fontSize = 11.5.sp) })
                 }
             }
             SpringPrimaryButton(
-                text = "Buat Akun Petugas",
+                text = "Buat Akun",
                 onClick = {
                     onCreateUser(CreateUserRequest(name.trim(), email.trim(), phone.trim(), password, role)) {
                         open = false; name = ""; email = ""; phone = ""; password = ""
@@ -642,6 +726,107 @@ fun UsersAdminScreen(
                 },
                 enabled = name.isNotBlank() && email.isNotBlank() && password.length >= 8
             )
+        }
+    }
+
+    editing?.let { target ->
+        PremiumBottomSheet(onDismissRequest = { editing = null }) {
+            SecurityHeroBanner(
+                icon = Icons.Default.AdminPanelSettings,
+                title = "Edit · ${target.name}",
+                subtitle = "Ubah data akun, peran, atau reset kata sandi jika lupa",
+                tone = HeroTone.EMERALD
+            )
+            OutlinedTextField(value = editName, onValueChange = { editName = it }, label = { Text("Nama Lengkap") }, shape = RoundedCornerShape(16.dp), singleLine = true, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(value = editEmail, onValueChange = { editEmail = it }, label = { Text("Email") }, shape = RoundedCornerShape(16.dp), singleLine = true, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(value = editPhone, onValueChange = { editPhone = it }, label = { Text("No. HP") }, shape = RoundedCornerShape(16.dp), singleLine = true, modifier = Modifier.fillMaxWidth())
+            if (isSuperadmin) {
+                OutlinedTextField(
+                    value = editPoints,
+                    onValueChange = { editPoints = it.filter { ch -> ch.isDigit() } },
+                    label = { Text("Saldo Poin") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    shape = RoundedCornerShape(16.dp),
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+            if (!(target.id == currentUserId && isSuperadmin)) {
+                Text("Peran Akun", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = InkSecondary)
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    items(allowedRoles) { r ->
+                        FilterChip(selected = editRole == r, onClick = { editRole = r }, label = { Text(r.uppercase(), fontSize = 11.5.sp) })
+                    }
+                }
+            }
+            ModernPasswordField(
+                label = "Reset Kata Sandi Baru (opsional)",
+                value = editPassword,
+                onValueChange = { editPassword = it }
+            )
+            Text(
+                "Kosongkan jika tidak ingin ganti sandi. Jika diisi, sesi lama langsung keluar & akun terbuka.",
+                fontSize = 11.5.sp,
+                color = InkMuted
+            )
+            if (isSuperadmin && target.twoFactor.enabled) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(StatusWarnBg)
+                        .clickable { editReset2Fa = !editReset2Fa }
+                        .padding(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Checkbox(checked = editReset2Fa, onCheckedChange = { editReset2Fa = it })
+                    Text("Nonaktifkan / Reset 2FA akun ini", fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = StatusWarn)
+                }
+            }
+            SpringPrimaryButton(
+                text = "Simpan Perubahan",
+                onClick = {
+                    val req = UpdateManagedUserRequest(
+                        name = editName.trim(),
+                        email = editEmail.trim().lowercase(),
+                        phone = editPhone.trim(),
+                        role = editRole,
+                        points = if (isSuperadmin) editPoints.toIntOrNull() else null,
+                        password = editPassword.trim().ifBlank { null },
+                        resetTwoFactor = if (isSuperadmin && editReset2Fa) true else null
+                    )
+                    onUpdateUser(target.id, req) { editing = null }
+                },
+                enabled = editName.isNotBlank() && editEmail.isNotBlank() && (editPassword.isBlank() || editPassword.length >= 8)
+            )
+        }
+    }
+
+    deletingTarget?.let { target ->
+        PremiumBottomSheet(onDismissRequest = { deletingTarget = null }) {
+            SecurityHeroBanner(
+                icon = Icons.Default.Warning,
+                title = "Hapus Akun ${target.name}?",
+                subtitle = "${target.email} (${target.role.uppercase()}) akan dihapus permanen dan tidak bisa dikembalikan.",
+                tone = HeroTone.DANGER
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                OutlinedButton(
+                    onClick = { deletingTarget = null },
+                    shape = RoundedCornerShape(99.dp),
+                    modifier = Modifier.weight(1f)
+                ) { Text("Batal") }
+                Button(
+                    onClick = {
+                        onDeleteUser(target.id)
+                        deletingTarget = null
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = StatusDanger),
+                    shape = RoundedCornerShape(99.dp),
+                    modifier = Modifier.weight(1f)
+                ) { Text("Ya, Hapus", fontWeight = FontWeight.Bold) }
+            }
         }
     }
 }

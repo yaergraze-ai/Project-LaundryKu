@@ -51,12 +51,34 @@ export const vouchersRouter = express.Router();
 
 vouchersRouter.get('/', optionalAuth, async (req, res, next) => {
   try {
+    const now = new Date();
     const showAll = req.query.all === 'true' && ['admin', 'superadmin'].includes(req.user?.role);
     const ownerScope = req.user
       ? { $or: [{ ownerId: null }, { ownerId: { $exists: false } }, { ownerId: req.user._id }] }
       : { $or: [{ ownerId: null }, { ownerId: { $exists: false } }] };
-    const filter = showAll ? {} : { isActive: true, expiresAt: { $gt: new Date() }, ...ownerScope };
-    const vouchers = await Voucher.find(filter).sort({ createdAt: -1 });
+    const filter = showAll
+      ? {}
+      : {
+          isActive: true,
+          expiresAt: { $gt: now },
+          $expr: { $lt: ['$usedCount', '$quota'] },
+          ...ownerScope,
+        };
+    const raw = await Voucher.find(filter)
+      .sort(showAll ? { createdAt: -1 } : { expiresAt: 1, createdAt: -1 })
+      .lean();
+    const vouchers = raw
+      .map((v) => ({
+        ...v,
+        remainingQuota: Math.max(0, Number(v.quota || 0) - Number(v.usedCount || 0)),
+        isPersonal: Boolean(v.ownerId),
+        isExpired: Boolean(v.expiresAt && new Date(v.expiresAt) <= now),
+      }))
+      .sort((a, b) => {
+        if (showAll) return 0;
+        if (a.isPersonal !== b.isPersonal) return a.isPersonal ? -1 : 1;
+        return new Date(a.expiresAt) - new Date(b.expiresAt);
+      });
     return res.json({
       sukses: true,
       jumlah: vouchers.length,

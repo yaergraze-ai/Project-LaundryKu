@@ -1,6 +1,6 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import { Link } from 'react-router-dom';
-import { Gift, Sparkles, Copy, Check, ArrowUpRight, ArrowDownLeft, Ticket } from 'lucide-react';
+import { Gift, Sparkles, Copy, Check, ArrowUpRight, ArrowDownLeft, Ticket, Clock } from 'lucide-react';
 import {
   PageTransition,
   AnimatedCard,
@@ -11,21 +11,23 @@ import {
 import { api } from '../../lib/api.js';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { useToast } from '../../context/ToastContext.jsx';
-import { formatDateTime, formatRupiah } from '../../lib/format.js';
+import { formatDateTime, formatRupiah, formatVoucherExpiry } from '../../lib/format.js';
 
 export function MemberPointsPage() {
   const { refreshUser } = useAuth();
   const { showToast } = useToast();
   const [data, setData] = useState(null);
+  const [vouchers, setVouchers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [redeemingId, setRedeemingId] = useState('');
   const [latestVoucher, setLatestVoucher] = useState(null);
-  const [copied, setCopied] = useState(false);
+  const [copiedCode, setCopiedCode] = useState('');
 
   const load = useCallback(async () => {
     try {
-      const res = await api.get('/api/points');
-      setData(res.data);
+      const [ptsRes, vchRes] = await Promise.all([api.get('/api/points'), api.get('/api/vouchers')]);
+      setData(ptsRes.data);
+      setVouchers(vchRes.data || []);
     } catch (err) {
       showToast(err.message, 'error');
     } finally {
@@ -54,9 +56,9 @@ export function MemberPointsPage() {
 
   const copyCode = (code) => {
     navigator.clipboard?.writeText(code).catch(() => {});
-    setCopied(true);
+    setCopiedCode(code);
     showToast(`Kode ${code} disalin.`);
-    setTimeout(() => setCopied(false), 1800);
+    setTimeout(() => setCopiedCode(''), 1800);
   };
 
   const points = data?.points || 0;
@@ -112,7 +114,7 @@ export function MemberPointsPage() {
               </div>
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                 <SpringButton className="btn btn-secondary btn-sm" onClick={() => copyCode(latestVoucher.code)}>
-                  {copied ? <Check size={14} /> : <Copy size={14} />} Salin Kode
+                  {copiedCode === latestVoucher.code ? <Check size={14} /> : <Copy size={14} />} Salin Kode
                 </SpringButton>
                 <Link to={`/member/pesan?voucher=${encodeURIComponent(latestVoucher.code)}`}>
                   <SpringButton className="btn btn-primary btn-sm">
@@ -123,6 +125,79 @@ export function MemberPointsPage() {
             </div>
           </AnimatedCard>
         )}
+
+        <div>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 12 }}>
+            <h2 style={{ margin: 0, fontSize: 17, fontWeight: 800 }}>Voucher Tersedia &amp; Milik Saya ({vouchers.length})</h2>
+            <span style={{ fontSize: 12, color: 'var(--ink-muted)' }}>Menampilkan sisa kuota &amp; masa berlaku aktif</span>
+          </div>
+          {loading ? (
+            <div className="grid-2">
+              <SkeletonBlock height={124} radius={18} />
+              <SkeletonBlock height={124} radius={18} />
+            </div>
+          ) : vouchers.length === 0 ? (
+            <EmptyState
+              icon={Ticket}
+              title="Belum ada voucher aktif tersedia"
+              description="Tukarkan poin Anda di bawah atau tunggu promo baru dari outlet LaundryKu."
+            />
+          ) : (
+            <div className="grid-2">
+              {vouchers.map((v) => {
+                const rem = v.remainingQuota ?? Math.max(0, (v.quota || 0) - (v.usedCount || 0));
+                const exp = formatVoucherExpiry(v.expiresAt);
+                const isPersonal = Boolean(v.isPersonal || v.ownerId);
+                const benefit =
+                  v.discountType === 'percent'
+                    ? `Diskon ${v.discountValue}%${v.maxDiscount ? ` (maks ${formatRupiah(v.maxDiscount)})` : ''}`
+                    : `Potongan ${formatRupiah(v.discountValue)}`;
+                return (
+                  <AnimatedCard
+                    key={v._id}
+                    hoverable
+                    className="surface-card-sm card-glow"
+                    style={{
+                      padding: 16,
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: 8,
+                      borderColor: isPersonal ? 'var(--brand-primary)' : undefined,
+                      background: isPersonal ? '#F5FBF9' : undefined,
+                    }}
+                  >
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                      <span className={`badge ${isPersonal ? 'badge-teal' : 'badge-neutral'}`}>
+                        {isPersonal ? 'Khusus Kamu' : 'Promo Umum'}
+                      </span>
+                      <span className={`badge ${rem <= 5 ? 'badge-terracotta' : 'badge-info'}`}>
+                        {isPersonal ? `Sisa ${rem}x pakai` : `Sisa ${rem}/${v.quota} kuota`}
+                      </span>
+                    </div>
+                    <div style={{ fontSize: 18, fontWeight: 800, color: 'var(--brand-primary)', letterSpacing: '0.02em' }}>{v.code}</div>
+                    <div style={{ fontWeight: 700, fontSize: 13.5 }}>{v.title}</div>
+                    <div style={{ fontSize: 12.5, color: 'var(--ink-secondary)' }}>
+                      {benefit} · Min. {formatRupiah(v.minOrder)}
+                    </div>
+                    <div style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 12, fontWeight: 700, color: exp.soon ? 'var(--status-danger)' : 'var(--ink-muted)' }}>
+                      <Clock size={13} /> {exp.label}
+                    </div>
+                    <div style={{ display: 'flex', gap: 8, marginTop: 4 }}>
+                      <button type="button" className="btn btn-secondary btn-sm" style={{ flex: 1 }} onClick={() => copyCode(v.code)}>
+                        {copiedCode === v.code ? <Check size={13} /> : <Copy size={13} />} Salin
+                      </button>
+                      <Link to={`/member/pesan?voucher=${encodeURIComponent(v.code)}`} style={{ flex: 1 }}>
+                        <SpringButton className="btn btn-primary btn-sm btn-block">
+                          <Ticket size={13} /> Pakai
+                        </SpringButton>
+                      </Link>
+                    </div>
+                  </AnimatedCard>
+                );
+              })}
+            </div>
+          )}
+        </div>
 
         <div>
           <h2 style={{ margin: '0 0 12px', fontSize: 17, fontWeight: 800 }}>Tukar Poin Jadi Voucher</h2>

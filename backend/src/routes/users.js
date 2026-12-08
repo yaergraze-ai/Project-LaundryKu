@@ -36,6 +36,12 @@ usersRouter.get('/', requireAuth, requireRole('admin'), async (req, res, next) =
   }
 });
 
+function canManageRole(actorRole, targetRole) {
+  if (actorRole === 'superadmin') return true;
+  if (actorRole === 'admin') return !['admin', 'superadmin'].includes(targetRole);
+  return false;
+}
+
 usersRouter.post('/', requireAuth, requireRole('admin'), async (req, res, next) => {
   try {
     const { name, email, phone, password, role = 'staf' } = req.body || {};
@@ -43,10 +49,10 @@ usersRouter.post('/', requireAuth, requireRole('admin'), async (req, res, next) 
     if (!allowedRoles.includes(role)) {
       return res.status(400).json({ sukses: false, pesan: 'Peran pengguna tidak valid.' });
     }
-    if (role === 'superadmin' && req.user.role !== 'superadmin') {
+    if (!canManageRole(req.user.role, role)) {
       return res.status(403).json({
         sukses: false,
-        pesan: 'Hanya Superadmin yang dapat membuat akun Superadmin.',
+        pesan: 'Hanya Superadmin yang dapat membuat akun Admin atau Superadmin.',
       });
     }
     const pwCheck = validateStrongPassword(password);
@@ -97,30 +103,80 @@ usersRouter.put('/:id', requireAuth, requireRole('admin'), async (req, res, next
       return res.status(404).json({ sukses: false, pesan: 'Pengguna tidak ditemukan.' });
     }
 
-    if (user.role === 'superadmin' && req.user.role !== 'superadmin') {
+    if (!canManageRole(req.user.role, user.role)) {
       return res.status(403).json({
         sukses: false,
-        pesan: 'Hanya Superadmin yang dapat mengubah akun Superadmin.',
+        pesan: 'Hanya Superadmin yang dapat mengubah akun Admin atau Superadmin.',
       });
     }
 
-    const { name, role, phone, isActive, password } = req.body || {};
-    if (role !== undefined) {
+    const { name, email, role, phone, isActive, password, points, resetTwoFactor } = req.body || {};
+    const isSelf = String(user._id) === String(req.user._id);
+    const changes = [];
+
+    if (role !== undefined && role !== user.role) {
       const allowedRoles = ['member', 'kurir', 'staf', 'admin', 'superadmin'];
       if (!allowedRoles.includes(role)) {
         return res.status(400).json({ sukses: false, pesan: 'Peran pengguna tidak valid.' });
       }
-      if (role === 'superadmin' && req.user.role !== 'superadmin') {
+      if (!canManageRole(req.user.role, role)) {
         return res.status(403).json({
           sukses: false,
-          pesan: 'Hanya Superadmin yang dapat menetapkan peran Superadmin.',
+          pesan: 'Hanya Superadmin yang dapat menetapkan peran Admin atau Superadmin.',
+        });
+      }
+      if (isSelf && req.user.role === 'superadmin' && role !== 'superadmin') {
+        return res.status(400).json({
+          sukses: false,
+          pesan: 'Superadmin tidak dapat menurunkan peran akun sendiri.',
         });
       }
       user.role = role;
+      changes.push(`peran→${role}`);
     }
-    if (name !== undefined) user.name = String(name).trim();
+
+    if (email !== undefined) {
+      const normalizedEmail = String(email).trim().toLowerCase();
+      if (!normalizedEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
+        return res.status(400).json({ sukses: false, pesan: 'Format email tidak valid.' });
+      }
+      if (normalizedEmail !== user.email) {
+        const conflict = await User.findOne({ email: normalizedEmail, _id: { $ne: user._id } }).lean();
+        if (conflict) {
+          return res.status(409).json({ sukses: false, pesan: 'Email tersebut sudah digunakan oleh akun lain.' });
+        }
+        user.email = normalizedEmail;
+        user.emailVerifiedAt = user.emailVerifiedAt || new Date();
+        changes.push('email');
+      }
+    }
+
+    if (name !== undefined && String(name).trim()) {
+      user.name = String(name).trim();
+    }
     if (phone !== undefined) user.phone = normalizePhone(phone) || undefined;
-    if (isActive !== undefined) user.isActive = Boolean(isActive);
+    if (isActive !== undefined) {
+      if (isSelf && !Boolean(isActive)) {
+        return res.status(400).json({ sukses: false, pesan: 'Anda tidak dapat menonaktifkan akun sendiri.' });
+      }
+      user.isActive = Boolean(isActive);
+      changes.push(user.isActive ? 'aktif' : 'nonaktif');
+    }
+    if (points !== undefined && req.user.role === 'superadmin') {
+      const parsedPoints = Math.max(0, Math.round(Number(points)));
+      if (Number.isFinite(parsedPoints)) {
+        user.points = parsedPoints;
+        changes.push(`poin→${parsedPoints}`);
+      }
+    }
+    if (resetTwoFactor === true && req.user.role === 'superadmin') {
+      user.twoFactorEnabled = false;
+      user.twoFactorMethod = 'none';
+      user.totpSecret = null;
+      user.twoFactorFailedAttempts = 0;
+      user.twoFactorLockUntil = null;
+      changes.push('reset 2FA');
+    }
     if (password) {
       const pwCheck = validateStrongPassword(password);
       if (!pwCheck.valid) {
@@ -128,6 +184,11 @@ usersRouter.put('/:id', requireAuth, requireRole('admin'), async (req, res, next
       }
       user.passwordHash = await bcrypt.hash(String(password), 10);
       user.tokenVersion = (user.tokenVersion || 0) + 1;
+      user.failedLoginAttempts = 0;
+      user.lockUntil = null;
+      user.twoFactorFailedAttempts = 0;
+      user.twoFactorLockUntil = null;
+      changes.push('reset sandi');
     }
 
     await user.save();
@@ -139,13 +200,15 @@ usersRouter.put('/:id', requireAuth, requireRole('admin'), async (req, res, next
       action: 'user.update',
       targetType: 'User',
       targetId: String(user._id),
-      summary: `Memperbarui akun ${user.name} (${user.role})`,
+      summary: `Memperbarui akun ${user.name} (${user.role})${changes.length ? ` [${changes.join(', ')}]` : ''}`,
     });
 
     return res.json({
       sukses: true,
       data: user.toSafeJSON(),
-      pesan: 'Data pengguna berhasil diperbarui.',
+      pesan: password
+        ? `Akun ${user.name} diperbarui dan kata sandi berhasil direset.`
+        : 'Data pengguna berhasil diperbarui.',
     });
   } catch (err) {
     next(err);
@@ -159,10 +222,10 @@ usersRouter.put('/:id/unlock', requireAuth, requireRole('admin'), async (req, re
     }
     const target = await User.findById(req.params.id);
     if (!target) return res.status(404).json({ sukses: false, pesan: 'Pengguna tidak ditemukan.' });
-    if (target.role === 'superadmin' && req.user.role !== 'superadmin') {
+    if (!canManageRole(req.user.role, target.role)) {
       return res.status(403).json({
         sukses: false,
-        pesan: 'Hanya Superadmin yang dapat membuka kunci akun Superadmin.',
+        pesan: 'Hanya Superadmin yang dapat membuka kunci akun Admin atau Superadmin.',
       });
     }
     const user = await User.findByIdAndUpdate(
@@ -170,6 +233,15 @@ usersRouter.put('/:id/unlock', requireAuth, requireRole('admin'), async (req, re
       { $set: { failedLoginAttempts: 0, lockUntil: null, twoFactorFailedAttempts: 0, twoFactorLockUntil: null, isActive: true } },
       { new: true }
     );
+    await ActivityLog.create({
+      actorId: req.user._id,
+      actorName: req.user.name,
+      actorRole: req.user.role,
+      action: 'user.unlock',
+      targetType: 'User',
+      targetId: String(user._id),
+      summary: `Membuka kunci akun ${user.name} (${user.role})`,
+    });
     return res.json({
       sukses: true,
       data: user.toSafeJSON(),
@@ -192,13 +264,22 @@ usersRouter.delete('/:id', requireAuth, requireRole('admin'), async (req, res, n
     if (!target) {
       return res.status(404).json({ sukses: false, pesan: 'Pengguna tidak ditemukan.' });
     }
-    if (target.role === 'superadmin' && req.user.role !== 'superadmin') {
+    if (!canManageRole(req.user.role, target.role)) {
       return res.status(403).json({
         sukses: false,
-        pesan: 'Hanya Superadmin yang dapat menghapus akun Superadmin.',
+        pesan: 'Hanya Superadmin yang dapat menghapus akun Admin atau Superadmin.',
       });
     }
     await target.deleteOne();
+    await ActivityLog.create({
+      actorId: req.user._id,
+      actorName: req.user.name,
+      actorRole: req.user.role,
+      action: 'user.delete',
+      targetType: 'User',
+      targetId: String(target._id),
+      summary: `Menghapus akun ${target.name} (${target.role})`,
+    });
 
     return res.json({
       sukses: true,

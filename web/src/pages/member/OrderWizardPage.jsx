@@ -12,6 +12,7 @@ import {
   ArrowRight,
   Sparkles,
   MapPin,
+  Clock,
 } from 'lucide-react';
 import {
   PageTransition,
@@ -29,6 +30,7 @@ import {
   CATEGORY_LABELS,
   computeFeeFromChannel,
   formatRupiah,
+  formatVoucherExpiry,
 } from '../../lib/format.js';
 
 const PICKUP_SLOTS = [
@@ -571,19 +573,51 @@ export function OrderWizardPage() {
               <div className="grid-3">
                 {vouchers.map((v) => {
                   const eligible = subtotal >= v.minOrder;
+                  const rem = v.remainingQuota ?? Math.max(0, (v.quota || 0) - (v.usedCount || 0));
+                  const exp = formatVoucherExpiry(v.expiresAt);
+                  const isPersonal = Boolean(v.isPersonal || v.ownerId);
+                  const benefit =
+                    v.discountType === 'percent'
+                      ? `Diskon ${v.discountValue}%${v.maxDiscount ? ` (maks ${formatRupiah(v.maxDiscount)})` : ''}`
+                      : `Potongan ${formatRupiah(v.discountValue)}`;
                   return (
-                    <div key={v._id} className="surface-card-sm" style={{ padding: 15, opacity: eligible ? 1 : 0.6 }}>
-                      <div style={{ fontWeight: 800, color: 'var(--brand-primary)', fontSize: 15 }}>{v.code}</div>
-                      <div style={{ fontSize: 13, fontWeight: 600, marginTop: 3 }}>{v.title}</div>
-                      <div style={{ fontSize: 12, color: 'var(--ink-muted)', marginTop: 3 }}>Min. {formatRupiah(v.minOrder)}</div>
+                    <div
+                      key={v._id}
+                      className="surface-card-sm"
+                      style={{
+                        padding: 15,
+                        opacity: eligible ? 1 : 0.65,
+                        borderColor: isPersonal ? 'var(--brand-primary)' : undefined,
+                        background: isPersonal ? '#F5FBF9' : undefined,
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: 5,
+                      }}
+                    >
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                        <span className={`badge ${isPersonal ? 'badge-teal' : 'badge-neutral'}`} style={{ fontSize: 10.5 }}>
+                          {isPersonal ? 'Khusus Kamu' : 'Promo Umum'}
+                        </span>
+                        <span className={`badge ${rem <= 5 ? 'badge-terracotta' : 'badge-info'}`} style={{ fontSize: 10.5 }}>
+                          {isPersonal ? `Sisa ${rem}x` : `Sisa ${rem}/${v.quota}`}
+                        </span>
+                      </div>
+                      <div style={{ fontWeight: 800, color: 'var(--brand-primary)', fontSize: 15, marginTop: 2 }}>{v.code}</div>
+                      <div style={{ fontSize: 13, fontWeight: 600 }}>{v.title}</div>
+                      <div style={{ fontSize: 12, color: 'var(--ink-secondary)' }}>
+                        {benefit} · Min. {formatRupiah(v.minOrder)}
+                      </div>
+                      <div style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 11.5, fontWeight: 700, color: exp.soon ? 'var(--status-danger)' : 'var(--ink-muted)' }}>
+                        <Clock size={12} /> {exp.label}
+                      </div>
                       <button
                         type="button"
                         className="btn btn-soft btn-sm btn-block"
-                        style={{ marginTop: 10 }}
+                        style={{ marginTop: 'auto', paddingTop: 8 }}
                         disabled={!eligible}
                         onClick={() => validateVoucher(v.code)}
                       >
-                        {eligible ? 'Gunakan' : 'Subtotal Kurang'}
+                        {eligible ? 'Gunakan' : `Kurang ${formatRupiah(v.minOrder - subtotal)}`}
                       </button>
                     </div>
                   );
@@ -653,6 +687,10 @@ export function OrderWizardPage() {
                             </div>
                             <div className="tabular" style={{ fontSize: 11.5, fontWeight: 700, color: fee === 0 ? 'var(--brand-primary)' : 'var(--ink-muted)' }}>
                               {fee === 0 ? 'Gratis' : `+${formatRupiah(fee)}`}
+                              {' · '}
+                              <span style={{ fontWeight: 600, color: 'var(--ink-muted)' }}>
+                                {ch.expiryLabel || (ch.id === 'cod' ? 'Bayar saat antar' : ch.id === 'qris' || ch.id === 'gopay' || ch.id === 'shopeepay' ? '15 menit' : '24 jam')}
+                              </span>
                             </div>
                           </div>
                         </div>

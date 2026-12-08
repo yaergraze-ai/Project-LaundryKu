@@ -67,7 +67,8 @@ import kotlinx.coroutines.delay
 fun MemberPointsScreen(
     state: UiState,
     onBack: () -> Unit,
-    onRedeem: (String, (VoucherDto?) -> Unit) -> Unit
+    onRedeem: (String, (VoucherDto?) -> Unit) -> Unit,
+    onUseVoucher: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val summary = state.pointsSummary
@@ -127,6 +128,90 @@ fun MemberPointsScreen(
                                     Icon(Icons.Default.ContentCopy, null, modifier = Modifier.size(16.dp))
                                     Spacer(Modifier.width(6.dp))
                                     Text("Salin Kode Voucher", fontWeight = FontWeight.Bold)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            item { Text("VOUCHER TERSEDIA & MILIK SAYA (${state.vouchers.size})", fontSize = 11.5.sp, fontWeight = FontWeight.ExtraBold, color = InkMuted) }
+
+            if (state.vouchers.isEmpty()) {
+                item {
+                    BouncyGlowCard(cornerRadius = 18.dp) {
+                        Text(
+                            "Belum ada voucher aktif saat ini. Tukarkan poin di bawah untuk mendapatkan potongan langsung.",
+                            modifier = Modifier.padding(16.dp),
+                            color = InkMuted,
+                            fontSize = 13.sp
+                        )
+                    }
+                }
+            } else {
+                itemsIndexed(state.vouchers, key = { _, v -> v.id }) { idx, v ->
+                    val rem = v.remainingQuota ?: (v.quota - v.usedCount).coerceAtLeast(0)
+                    val exp = formatVoucherExpiryLabel(v.expiresAt)
+                    val personal = v.isPersonal || !v.ownerId.isNullOrBlank()
+                    val benefit = if (v.discountType == "percent") {
+                        "Diskon ${v.discountValue}%${if (v.maxDiscount > 0) " (maks ${formatRupiah(v.maxDiscount)})" else ""}"
+                    } else {
+                        "Potongan ${formatRupiah(v.discountValue)}"
+                    }
+                    MotionReveal(index = idx.coerceAtMost(5), delayStepMs = 30) {
+                        BouncyGlowCard(
+                            cornerRadius = 20.dp,
+                            containerColor = if (personal) Color(0xFFF5FBF9) else PureWhite,
+                            borderColor = if (personal) ForestTeal else HairlineBorder
+                        ) {
+                            Column(Modifier.fillMaxWidth().padding(15.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                    StatusPill(
+                                        if (personal) "Khusus Kamu" else "Promo Umum",
+                                        if (personal) ForestTealTint else SoftTray,
+                                        if (personal) ForestTeal else InkSecondary
+                                    )
+                                    StatusPill(
+                                        if (personal) "Sisa ${rem}x pakai" else "Sisa $rem/${v.quota} kuota",
+                                        if (rem <= 5) TerracottaTint else SapphireTint,
+                                        if (rem <= 5) Terracotta else SapphireBlue
+                                    )
+                                }
+                                Text(v.code, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = ForestTeal)
+                                Text(v.title, fontSize = 13.5.sp, fontWeight = FontWeight.Bold, color = InkPrimary)
+                                Text("$benefit · Min. ${formatRupiah(v.minOrder)}", fontSize = 12.sp, color = InkSecondary)
+                                Text(
+                                    exp.label,
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (exp.soon) StatusDanger else InkMuted
+                                )
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                                    OutlinedButton(
+                                        onClick = {
+                                            val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                            cm.setPrimaryClip(ClipData.newPlainText("voucher", v.code))
+                                            Toast.makeText(context, "Kode ${v.code} disalin!", Toast.LENGTH_SHORT).show()
+                                        },
+                                        shape = RoundedCornerShape(99.dp),
+                                        modifier = Modifier.weight(1f)
+                                    ) {
+                                        Icon(Icons.Default.ContentCopy, null, modifier = Modifier.size(14.dp))
+                                        Spacer(Modifier.width(5.dp))
+                                        Text("Salin", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                    }
+                                    Button(
+                                        onClick = {
+                                            val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                            cm.setPrimaryClip(ClipData.newPlainText("voucher", v.code))
+                                            Toast.makeText(context, "Kode ${v.code} disalin — siap tempel di Langkah 3!", Toast.LENGTH_SHORT).show()
+                                            onUseVoucher()
+                                        },
+                                        shape = RoundedCornerShape(99.dp),
+                                        modifier = Modifier.weight(1f)
+                                    ) {
+                                        Text("Pakai", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                    }
                                 }
                             }
                         }

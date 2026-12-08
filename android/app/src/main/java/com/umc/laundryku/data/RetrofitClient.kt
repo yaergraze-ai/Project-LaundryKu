@@ -228,8 +228,14 @@ interface ApiService {
     @PUT("api/users/{id}")
     suspend fun updateUser(@Path("id") id: String, @Body req: UpdateUserActiveRequest): Response<ApiEnvelope<UserDto>>
 
+    @PUT("api/users/{id}")
+    suspend fun editUser(@Path("id") id: String, @Body req: UpdateManagedUserRequest): Response<ApiEnvelope<UserDto>>
+
     @PUT("api/users/{id}/unlock")
     suspend fun unlockUser(@Path("id") id: String): Response<ApiEnvelope<UserDto>>
+
+    @DELETE("api/users/{id}")
+    suspend fun deleteUser(@Path("id") id: String): Response<ApiEnvelope<Any>>
 
     @GET("api/inventory")
     suspend fun getInventory(): Response<ApiEnvelope<List<InventoryItemDto>>>

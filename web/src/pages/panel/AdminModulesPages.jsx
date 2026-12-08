@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState, useCallback } from 'react';
-import { Plus, Trash2, Send, Star, MessageCircle } from 'lucide-react';
+import { Plus, Trash2, Send, Star, MessageCircle, Pencil, KeyRound, ShieldOff, Search } from 'lucide-react';
 import { PageTransition, SpringButton, BottomSheetModal, EmptyState, SkeletonBlock } from '../../components/MotionPrimitives.jsx';
 import { api } from '../../lib/api.js';
 import { useAuth } from '../../context/AuthContext.jsx';
@@ -172,9 +172,16 @@ export function UsersPage() {
   const { user: currentUser } = useAuth();
   const { showToast } = useToast();
   const [users, setUsers] = useState([]);
+  const [roleFilter, setRoleFilter] = useState('all');
+  const [search, setSearch] = useState('');
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState({ name: '', email: '', phone: '', password: '', role: 'staf' });
+  const [editUser, setEditUser] = useState(null);
+  const [editForm, setEditForm] = useState({ name: '', email: '', phone: '', role: 'staf', points: 0, password: '', resetTwoFactor: false });
+  const [savingEdit, setSavingEdit] = useState(false);
   const isSuperadmin = currentUser?.role === 'superadmin';
+
+  const canManage = (target) => isSuperadmin || !['admin', 'superadmin'].includes(target.role);
 
   const load = useCallback(() => {
     api
@@ -194,6 +201,59 @@ export function UsersPage() {
       showToast('Akun petugas/pengguna berhasil ditambahkan.');
       setOpen(false);
       setForm({ name: '', email: '', phone: '', password: '', role: 'staf' });
+      load();
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+  };
+
+  const openEditModal = (u) => {
+    setEditUser(u);
+    setEditForm({
+      name: u.name || '',
+      email: u.email || '',
+      phone: u.phone || '',
+      role: u.role || 'member',
+      points: Number(u.points || 0),
+      password: '',
+      resetTwoFactor: false,
+    });
+  };
+
+  const saveEditUser = async (e) => {
+    e.preventDefault();
+    if (!editUser) return;
+    setSavingEdit(true);
+    try {
+      const payload = {
+        name: editForm.name.trim(),
+        email: editForm.email.trim().toLowerCase(),
+        phone: editForm.phone.trim(),
+        role: editForm.role,
+      };
+      if (isSuperadmin) {
+        payload.points = Number(editForm.points || 0);
+        if (editForm.resetTwoFactor) payload.resetTwoFactor = true;
+      }
+      if (editForm.password.trim()) {
+        payload.password = editForm.password.trim();
+      }
+      const res = await api.put(`/api/users/${editUser._id}`, payload);
+      showToast(res.pesan || `Akun ${editUser.name} diperbarui.`);
+      setEditUser(null);
+      load();
+    } catch (err) {
+      showToast(err.message, 'error');
+    } finally {
+      setSavingEdit(false);
+    }
+  };
+
+  const deleteUser = async (u) => {
+    if (!window.confirm(`Hapus permanen akun ${u.name} (${u.email})? Tindakan ini tidak bisa dibatalkan.`)) return;
+    try {
+      const res = await api.del(`/api/users/${u._id}`);
+      showToast(res.pesan || 'Akun berhasil dihapus.');
       load();
     } catch (err) {
       showToast(err.message, 'error');
@@ -220,43 +280,123 @@ export function UsersPage() {
     }
   };
 
+  const filteredUsers = users.filter((u) => {
+    if (roleFilter !== 'all' && u.role !== roleFilter) return false;
+    if (search.trim()) {
+      const q = search.trim().toLowerCase();
+      return (
+        String(u.name || '').toLowerCase().includes(q) ||
+        String(u.email || '').toLowerCase().includes(q) ||
+        String(u.phone || '').toLowerCase().includes(q)
+      );
+    }
+    return true;
+  });
+
   return (
     <PageTransition>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 }}>
-          <h1 style={{ margin: 0, fontSize: 24, fontWeight: 800 }}>Pengguna & Tim Operasional</h1>
+          <div>
+            <h1 style={{ margin: 0, fontSize: 24, fontWeight: 800 }}>Pengguna & Tim Operasional</h1>
+            <p style={{ margin: '4px 0 0', fontSize: 13, color: 'var(--ink-secondary)' }}>
+              {isSuperadmin
+                ? 'Hak istimewa Superadmin: kelola seluruh akun, ubah peran, reset sandi atau 2FA yang lupa, buka kunci, dan hapus akun.'
+                : 'Kelola akun Member, Kurir, dan Staf Outlet. Akun Admin & Superadmin dilindungi khusus untuk Superadmin.'}
+            </p>
+          </div>
           <SpringButton className="btn btn-primary" onClick={() => setOpen(true)}>
             <Plus size={16} /> Tambah Akun
           </SpringButton>
         </div>
 
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center', justifyContent: 'space-between' }}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+            {[
+              ['all', 'Semua'],
+              ['superadmin', 'Superadmin'],
+              ['admin', 'Admin'],
+              ['staf', 'Staf'],
+              ['kurir', 'Kurir'],
+              ['member', 'Member'],
+            ].map(([val, label]) => (
+              <button
+                key={val}
+                type="button"
+                onClick={() => setRoleFilter(val)}
+                className={`btn btn-sm ${roleFilter === val ? 'btn-primary' : 'btn-soft'}`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          <div style={{ position: 'relative', flex: '1 1 220px', maxWidth: 320 }}>
+            <Search size={15} style={{ position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)', color: 'var(--ink-muted)' }} />
+            <input
+              className="field-input"
+              style={{ paddingLeft: 36, paddingTop: 9, paddingBottom: 9 }}
+              placeholder="Cari nama, email, atau HP..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+          </div>
+        </div>
+
         <div className="grid-2">
-          {users.map((u) => (
-            <div key={u._id} className="surface-card-sm" style={{ padding: 16, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
-              <div style={{ minWidth: 0 }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                  <strong>{u.name}</strong>
-                  <span className="badge badge-teal">{u.role}</span>
-                  <span className={`badge ${u.isActive ? 'badge-success' : 'badge-danger'}`}>{u.isActive ? 'Aktif' : 'Nonaktif'}</span>
-                  {u.isLocked && <span className="badge badge-warn">Terkunci</span>}
+          {filteredUsers.map((u) => {
+            const manageable = canManage(u);
+            const isSelf = u._id === currentUser?._id;
+            return (
+              <div key={u._id} className="surface-card-sm" style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 12 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 10 }}>
+                  <div style={{ minWidth: 0 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                      <strong>{u.name}</strong>
+                      <span className="badge badge-teal">{u.role}</span>
+                      <span className={`badge ${u.isActive ? 'badge-success' : 'badge-danger'}`}>{u.isActive ? 'Aktif' : 'Nonaktif'}</span>
+                      {u.isLocked && <span className="badge badge-warn">Terkunci</span>}
+                      {u.twoFactor?.enabled && <span className="badge badge-info">2FA</span>}
+                    </div>
+                    <div style={{ fontSize: 13, color: 'var(--ink-secondary)', marginTop: 4, wordBreak: 'break-word' }}>{u.email}</div>
+                    <div style={{ fontSize: 12, color: 'var(--ink-muted)' }}>{u.phone || '-'} · {u.points || 0} poin</div>
+                  </div>
                 </div>
-                <div style={{ fontSize: 13, color: 'var(--ink-secondary)', marginTop: 4 }}>{u.email}</div>
-                <div style={{ fontSize: 12, color: 'var(--ink-muted)' }}>{u.phone || '-'} · {u.points || 0} poin</div>
+
+                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', paddingTop: 6, borderTop: '1px solid var(--border-hairline)' }}>
+                  {manageable && (
+                    <button type="button" className="btn btn-soft btn-sm" onClick={() => openEditModal(u)}>
+                      <Pencil size={13} /> Edit / Reset Sandi
+                    </button>
+                  )}
+                  {u.isLocked && manageable && (
+                    <button type="button" className="btn btn-primary btn-sm" onClick={() => unlockAccount(u)}>
+                      Buka Kunci
+                    </button>
+                  )}
+                  {!isSelf && manageable && (
+                    <button type="button" className="btn btn-secondary btn-sm" onClick={() => toggleActive(u)}>
+                      {u.isActive ? 'Nonaktifkan' : 'Aktifkan'}
+                    </button>
+                  )}
+                  {!isSelf && manageable && (
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-sm"
+                      style={{ color: 'var(--status-danger)' }}
+                      onClick={() => deleteUser(u)}
+                    >
+                      <Trash2 size={13} /> Hapus
+                    </button>
+                  )}
+                  {!manageable && (
+                    <span style={{ fontSize: 11.5, color: 'var(--ink-muted)', fontStyle: 'italic' }}>
+                      Dilindungi khusus Superadmin
+                    </span>
+                  )}
+                </div>
               </div>
-              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                {u.isLocked && (
-                  <button type="button" className="btn btn-primary btn-sm" onClick={() => unlockAccount(u)}>
-                    Buka Kunci
-                  </button>
-                )}
-                {u._id !== currentUser?._id && (isSuperadmin || u.role !== 'superadmin') && (
-                  <button type="button" className="btn btn-secondary btn-sm" onClick={() => toggleActive(u)}>
-                    {u.isActive ? 'Nonaktifkan' : 'Aktifkan'}
-                  </button>
-                )}
-              </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
 
         <BottomSheetModal open={open} onClose={() => setOpen(false)} title="Tambah Akun Baru">
@@ -275,9 +415,9 @@ export function UsersPage() {
                 <select className="field-select" value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value })}>
                   <option value="staf">Staf Outlet</option>
                   <option value="kurir">Kurir</option>
-                  <option value="admin">Admin</option>
-                  {isSuperadmin && <option value="superadmin">Superadmin</option>}
                   <option value="member">Member</option>
+                  {isSuperadmin && <option value="admin">Admin Outlet</option>}
+                  {isSuperadmin && <option value="superadmin">Superadmin</option>}
                 </select>
               </div>
             </div>
@@ -288,11 +428,98 @@ export function UsersPage() {
               </div>
               <div className="field-group">
                 <label className="field-label">Kata Sandi</label>
-                <input type="password" required minLength={8} className="field-input" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} />
+                <input type="password" required minLength={8} className="field-input" placeholder="Min. 8 (A-Z, a-z, 0-9)" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} />
               </div>
             </div>
             <SpringButton type="submit" className="btn btn-primary btn-block" style={{ marginTop: 6 }}>Buat Akun</SpringButton>
           </form>
+        </BottomSheetModal>
+
+        <BottomSheetModal
+          open={Boolean(editUser)}
+          onClose={() => setEditUser(null)}
+          title={editUser ? `Edit Akun · ${editUser.name}` : 'Edit Akun'}
+          subtitle="Ubah data akun, peran, atau isi Kata Sandi Baru jika pengguna lupa sandi."
+        >
+          {editUser && (
+            <form onSubmit={saveEditUser} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+              <div className="field-group">
+                <label className="field-label">Nama Lengkap</label>
+                <input className="field-input" required value={editForm.name} onChange={(e) => setEditForm({ ...editForm, name: e.target.value })} />
+              </div>
+              <div className="grid-2">
+                <div className="field-group">
+                  <label className="field-label">Email</label>
+                  <input type="email" className="field-input" required value={editForm.email} onChange={(e) => setEditForm({ ...editForm, email: e.target.value })} />
+                </div>
+                <div className="field-group">
+                  <label className="field-label">No. HP</label>
+                  <input className="field-input" value={editForm.phone} onChange={(e) => setEditForm({ ...editForm, phone: e.target.value })} />
+                </div>
+              </div>
+              <div className="grid-2">
+                <div className="field-group">
+                  <label className="field-label">Peran</label>
+                  <select
+                    className="field-select"
+                    value={editForm.role}
+                    disabled={editUser._id === currentUser?._id && isSuperadmin}
+                    onChange={(e) => setEditForm({ ...editForm, role: e.target.value })}
+                  >
+                    <option value="member">Member</option>
+                    <option value="kurir">Kurir</option>
+                    <option value="staf">Staf Outlet</option>
+                    {isSuperadmin && <option value="admin">Admin Outlet</option>}
+                    {isSuperadmin && <option value="superadmin">Superadmin</option>}
+                  </select>
+                </div>
+                {isSuperadmin && (
+                  <div className="field-group">
+                    <label className="field-label">Saldo Poin</label>
+                    <input
+                      type="number"
+                      min="0"
+                      className="field-input"
+                      value={editForm.points}
+                      onChange={(e) => setEditForm({ ...editForm, points: e.target.value })}
+                    />
+                  </div>
+                )}
+              </div>
+
+              <div style={{ padding: 14, borderRadius: 16, background: 'var(--bg-subtle)', border: '1px solid var(--border-hairline)', display: 'flex', flexDirection: 'column', gap: 8 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontWeight: 800, fontSize: 13, color: 'var(--brand-primary)' }}>
+                  <KeyRound size={15} /> Reset Kata Sandi (Opsional)
+                </div>
+                <input
+                  type="password"
+                  className="field-input"
+                  style={{ background: '#fff' }}
+                  placeholder="Kosongkan jika tidak ingin mengganti sandi"
+                  value={editForm.password}
+                  onChange={(e) => setEditForm({ ...editForm, password: e.target.value })}
+                />
+                <div style={{ fontSize: 11.5, color: 'var(--ink-muted)' }}>
+                  Minimal 8 karakter dengan huruf besar, huruf kecil, dan angka. Sesi lama otomatis keluar & kunci gagal login langsung dibuka.
+                </div>
+              </div>
+
+              {isSuperadmin && editUser.twoFactor?.enabled && (
+                <label style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 12px', borderRadius: 14, background: '#FFF4E5', cursor: 'pointer', fontSize: 13, fontWeight: 600, color: '#9A5B13' }}>
+                  <input
+                    type="checkbox"
+                    checked={editForm.resetTwoFactor}
+                    onChange={(e) => setEditForm({ ...editForm, resetTwoFactor: e.target.checked })}
+                  />
+                  <ShieldOff size={15} /> Nonaktifkan / Reset 2FA akun ini (jika perangkat Authenticator hilang)
+                </label>
+              )}
+
+              <SpringButton type="submit" disabled={savingEdit} className="btn btn-primary btn-block" style={{ marginTop: 4 }}>
+                {savingEdit ? 'Menyimpan...' : 'Simpan Perubahan Akun'}
+              </SpringButton>
+            </form>
+          )}
         </BottomSheetModal>
       </div>
     </PageTransition>

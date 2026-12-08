@@ -48,6 +48,7 @@ import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.umc.laundryku.data.*
 import com.umc.laundryku.ui.theme.*
+import kotlinx.coroutines.delay
 import kotlin.math.absoluteValue
 
 
@@ -62,6 +63,7 @@ fun OrderDetailScreen(
     isLoading: Boolean,
     onBack: () -> Unit,
     onSync: (String) -> Unit,
+    onReload: (String) -> Unit = {},
     onSwitchChannel: (String, String) -> Unit,
     onCancel: (String) -> Unit = {},
     onDelete: (String) -> Unit,
@@ -77,6 +79,24 @@ fun OrderDetailScreen(
     }
 
     val pay = order.payment
+    var nowMs by remember { mutableStateOf(System.currentTimeMillis()) }
+    var autoExpiredReloaded by remember(order.id, pay?.expiredAt) { mutableStateOf(false) }
+    LaunchedEffect(order.id, order.paymentStatus, pay?.expiredAt) {
+        if (order.paymentStatus == "menunggu_pembayaran" && !pay?.expiredAt.isNullOrBlank()) {
+            while (true) {
+                nowMs = System.currentTimeMillis()
+                val info = formatCountdownLabel(pay?.expiredAt, nowMs)
+                if (info.expired) {
+                    if (!autoExpiredReloaded) {
+                        autoExpiredReloaded = true
+                        onReload(order.id)
+                    }
+                    break
+                }
+                delay(1000L)
+            }
+        }
+    }
     var reviewStars by remember { mutableStateOf(5) }
     var reviewComment by remember { mutableStateOf("") }
     var switchDialogOpen by remember { mutableStateOf(false) }
@@ -112,11 +132,17 @@ fun OrderDetailScreen(
                         Text(order.ticketCode, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold)
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             StatusPill(statusLabel(order.status), ForestTealTint, ForestTeal)
-                            StatusPill(
-                                paymentStatusLabel(order.paymentStatus),
-                                if (order.paymentStatus == "lunas") StatusSuccessBg else StatusWarnBg,
-                                if (order.paymentStatus == "lunas") StatusSuccess else StatusWarn
-                            )
+                            val payBg = when (order.paymentStatus) {
+                                "lunas" -> StatusSuccessBg
+                                "kadaluarsa", "gagal" -> StatusDangerBg
+                                else -> StatusWarnBg
+                            }
+                            val payFg = when (order.paymentStatus) {
+                                "lunas" -> StatusSuccess
+                                "kadaluarsa", "gagal" -> StatusDanger
+                                else -> StatusWarn
+                            }
+                            StatusPill(paymentStatusLabel(order.paymentStatus), payBg, payFg)
                         }
                     }
                     FilledTonalIconButton(onClick = { onReorder(order.id) }) {
@@ -157,6 +183,8 @@ fun OrderDetailScreen(
                     MotionReveal(index = 0) {
                     val chId = pay?.channel.orEmpty()
                     val isCod = chId == "cod" || chId == "cash"
+                    val countdown = formatCountdownLabel(pay?.expiredAt, nowMs)
+                    val isExpired = !isCod && (order.paymentStatus == "kadaluarsa" || (order.paymentStatus == "menunggu_pembayaran" && !pay?.expiredAt.isNullOrBlank() && countdown.expired))
                     val hasActiveDigital = !pay?.midtransOrderId.isNullOrBlank() ||
                         !pay?.qrUrl.isNullOrBlank() ||
                         !pay?.vaNumber.isNullOrBlank() ||
@@ -164,6 +192,7 @@ fun OrderDetailScreen(
                         !pay?.paymentCode.isNullOrBlank() ||
                         !pay?.redirectUrl.isNullOrBlank()
                     val variant = when {
+                        isExpired -> PassVariant.RETAIL
                         chId.isBlank() || chId == "qris" || chId == "gopay" || isCod -> PassVariant.EMERALD
                         chId == "alfamart" || chId == "indomaret" -> PassVariant.RETAIL
                         else -> PassVariant.SAPPHIRE
@@ -176,6 +205,7 @@ fun OrderDetailScreen(
                                 Column {
                                     Text(
                                         when {
+                                            isExpired -> "Tagihan Kedaluwarsa"
                                             !hasActiveDigital && !isCod -> "Belum Ada Tagihan Aktif"
                                             isCod -> "Bayar di Tempat (COD)"
                                             else -> pay?.channelLabel ?: "Tagihan Pembayaran"
@@ -194,9 +224,61 @@ fun OrderDetailScreen(
 
                         Spacer(Modifier.height(10.dp))
                         Text(formatRupiah(if (order.grandTotal > 0) order.grandTotal else order.totalAmount), fontSize = 30.sp, fontWeight = FontWeight.ExtraBold, color = PureWhite)
+
+                        if (!isCod && hasActiveDigital && !isExpired && !pay?.expiredAt.isNullOrBlank()) {
+                            Spacer(Modifier.height(8.dp))
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(if (countdown.urgent) Color(0x45DC2626) else Color(0x28FFFFFF))
+                                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(Modifier.weight(1f)) {
+                                    Text("BATAS WAKTU BAYAR", fontSize = 9.5.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xCCFFFFFF))
+                                    Text(formatWibDateTime(pay?.expiredAt), fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = PureWhite)
+                                }
+                                StatusPill(
+                                    "Sisa ${countdown.text}",
+                                    if (countdown.urgent) StatusDanger else Color(0x38FFFFFF),
+                                    PureWhite
+                                )
+                            }
+                        }
+
                         Spacer(Modifier.height(10.dp))
 
-                        if (!hasActiveDigital && !isCod) {
+                        if (isExpired) {
+                            Column(
+                                Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color(0x35DC2626)).padding(14.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Text("BATAS WAKTU PEMBAYARAN HABIS", fontSize = 10.5.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFFFFD6D6))
+                                Text(
+                                    "Kode pembayaran lama berakhir${if (!pay?.expiredAt.isNullOrBlank()) " pada ${formatWibDateTime(pay?.expiredAt)}" else ""}. Jangan transfer ke kode lama — buat tagihan baru atau pindah ke COD.",
+                                    fontSize = 12.5.sp,
+                                    color = PureWhite
+                                )
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Button(
+                                        onClick = { onSwitchChannel(order.id, chId.ifBlank { "qris" }) },
+                                        enabled = !isLoading,
+                                        colors = ButtonDefaults.buttonColors(containerColor = PureWhite, contentColor = StatusDanger),
+                                        shape = RoundedCornerShape(99.dp),
+                                        modifier = Modifier.weight(1f)
+                                    ) { Text("Buat Tagihan Baru", fontWeight = FontWeight.ExtraBold, fontSize = 12.sp) }
+                                    OutlinedButton(
+                                        onClick = { switchDialogOpen = true },
+                                        enabled = !isLoading,
+                                        colors = ButtonDefaults.outlinedButtonColors(contentColor = PureWhite),
+                                        shape = RoundedCornerShape(99.dp),
+                                        modifier = Modifier.weight(1f)
+                                    ) { Text("Metode Lain", fontWeight = FontWeight.Bold, fontSize = 12.sp) }
+                                }
+                            }
+                        } else if (!hasActiveDigital && !isCod) {
                             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Text(
                                     "Pilih metode pembayaran untuk membuat kode QRIS / Virtual Account atau pilih Bayar di Tempat (COD).",
@@ -239,6 +321,7 @@ fun OrderDetailScreen(
                             }
                         }
 
+                        if (!isExpired) {
                         pay?.vaNumber?.let { va ->
                             Column(
                                 Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color(0x24FFFFFF)).padding(14.dp),
@@ -339,24 +422,27 @@ fun OrderDetailScreen(
                             }
                         }
 
-                        Spacer(Modifier.height(10.dp))
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            if (pay?.midtransOrderId != null) {
-                                Button(
-                                    onClick = { onSync(order.id) },
-                                    enabled = !isLoading,
-                                    colors = ButtonDefaults.buttonColors(containerColor = PureWhite, contentColor = ForestTeal),
-                                    shape = RoundedCornerShape(99.dp),
-                                    modifier = Modifier.weight(1f)
-                                ) { Text("Cek Status", fontWeight = FontWeight.ExtraBold) }
-                            }
-                            pay?.simulatorUrl?.let { sim ->
-                                OutlinedButton(
-                                    onClick = { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(sim))) } },
-                                    colors = ButtonDefaults.outlinedButtonColors(contentColor = PureWhite),
-                                    shape = RoundedCornerShape(99.dp),
-                                    modifier = Modifier.weight(1f)
-                                ) { Text("Simulator", fontWeight = FontWeight.Bold) }
+                        }
+                        if (!isExpired) {
+                            Spacer(Modifier.height(10.dp))
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                if (pay?.midtransOrderId != null) {
+                                    Button(
+                                        onClick = { onSync(order.id) },
+                                        enabled = !isLoading,
+                                        colors = ButtonDefaults.buttonColors(containerColor = PureWhite, contentColor = ForestTeal),
+                                        shape = RoundedCornerShape(99.dp),
+                                        modifier = Modifier.weight(1f)
+                                    ) { Text("Cek Status", fontWeight = FontWeight.ExtraBold) }
+                                }
+                                pay?.simulatorUrl?.let { sim ->
+                                    OutlinedButton(
+                                        onClick = { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(sim))) } },
+                                        colors = ButtonDefaults.outlinedButtonColors(contentColor = PureWhite),
+                                        shape = RoundedCornerShape(99.dp),
+                                        modifier = Modifier.weight(1f)
+                                    ) { Text("Simulator", fontWeight = FontWeight.Bold) }
+                                }
                             }
                         }
                     }

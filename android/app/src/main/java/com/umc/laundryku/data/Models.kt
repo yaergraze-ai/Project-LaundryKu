@@ -179,7 +179,11 @@ data class VoucherDto(
     val minOrder: Int = 0,
     val maxDiscount: Int = 0,
     val quota: Int = 100,
-    val usedCount: Int = 0
+    val usedCount: Int = 0,
+    val remainingQuota: Int? = null,
+    val ownerId: String? = null,
+    val isPersonal: Boolean = false,
+    val expiresAt: String? = null
 )
 
 data class VoucherPayload(
@@ -275,7 +279,9 @@ data class PaymentInfoDto(
     val paymentCode: String? = null,
     val redirectUrl: String? = null,
     val simulatorUrl: String? = null,
-    val grossAmount: Int = 0
+    val grossAmount: Int = 0,
+    val paidAt: String? = null,
+    val expiredAt: String? = null
 )
 
 data class ReviewDto(
@@ -393,7 +399,9 @@ data class ChannelMetaDto(
     val feeMin: Int = 0,
     val feeFlat: Int = 0,
     val feeNote: String = "",
-    val badge: String = ""
+    val badge: String = "",
+    val expiryMinutes: Int = 0,
+    val expiryLabel: String = ""
 )
 
 data class ChannelsResponseData(
@@ -553,6 +561,17 @@ data class CreateUserRequest(
 )
 
 data class UpdateUserActiveRequest(val isActive: Boolean)
+
+data class UpdateManagedUserRequest(
+    val name: String? = null,
+    val email: String? = null,
+    val phone: String? = null,
+    val role: String? = null,
+    val isActive: Boolean? = null,
+    val points: Int? = null,
+    val password: String? = null,
+    val resetTwoFactor: Boolean? = null
+)
 
 data class ActivityLogDto(
     @SerializedName("_id") val id: String = "",

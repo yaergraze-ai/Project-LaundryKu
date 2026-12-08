@@ -220,12 +220,20 @@ export const COD_OPTION = {
   feeType: 'flat',
   feeFlat: 0,
   feeNote: 'Gratis',
+  expiryMinutes: 0,
+  expiryLabel: 'Bayar saat antar / ambil',
   badge: 'Tanpa Biaya Admin',
   instructions: [
     'Bayar tunai langsung ke kurir LaundryKu saat pengantaran atau di kasir outlet.',
     'Kurir atau staf akan mengonfirmasi status Lunas secara langsung di aplikasi.',
   ],
 };
+
+for (const ch of PAYMENT_CHANNELS) {
+  const fast = ch.id === 'qris' || ch.id === 'gopay' || ch.id === 'shopeepay';
+  ch.expiryMinutes = fast ? 15 : 24 * 60;
+  ch.expiryLabel = fast ? 'Batas bayar 15 menit' : 'Batas bayar 24 jam';
+}
 
 export function getChannelMeta(channelId) {
   if (channelId === 'cod' || channelId === 'cash') return COD_OPTION;
@@ -272,11 +280,25 @@ function getMidtransConfig() {
   return { serverKey, isProd, baseUrl };
 }
 
+function parseMidtransExpiry(expiryTimeStr, fallbackMs) {
+  if (expiryTimeStr) {
+    const normalized = String(expiryTimeStr).trim().replace(' ', 'T');
+    const parsed = new Date(normalized);
+    if (!Number.isNaN(parsed.getTime())) return parsed;
+  }
+  return new Date(Date.now() + fallbackMs);
+}
+
 function buildMidtransPayload(order, channelId, midtransOrderId, grossAmount) {
+  const isFast = channelId === 'qris' || channelId === 'gopay' || channelId === 'shopeepay';
   const basePayload = {
     transaction_details: {
       order_id: midtransOrderId,
       gross_amount: grossAmount,
+    },
+    custom_expiry: {
+      expiry_duration: isFast ? 15 : 24,
+      unit: isFast ? 'minute' : 'hour',
     },
     customer_details: {
       first_name: order.customerName,
@@ -398,11 +420,31 @@ export async function applyMidtransTransactionStatus(orderId, txStatus, extra = 
   }
 
   if (normalized === 'expire') {
-    return Order.findOneAndUpdate(
-      { _id: orderId, paymentStatus: { $ne: 'lunas' } },
-      { $set: { paymentStatus: 'kadaluarsa' } },
+    const expired = await Order.findOneAndUpdate(
+      { _id: orderId, paymentStatus: { $nin: ['lunas', 'kadaluarsa'] } },
+      {
+        $set: { paymentStatus: 'kadaluarsa' },
+        $push: {
+          statusHistory: {
+            status: extra.currentStatus || 'menunggu_jemput',
+            label: 'Pembayaran Kedaluwarsa',
+            actorName: 'Sistem LaundryKu',
+            actorRole: 'system',
+            note: 'Batas waktu pembayaran digital telah habis. Silakan buat tagihan baru atau pilih metode bayar lain.',
+            at: new Date(),
+          },
+        },
+      },
       { new: true }
     );
+    if (expired) {
+      await safeNotifyMember({
+        order: expired,
+        title: `Tagihan ${expired.ticketCode} Kedaluwarsa`,
+        message: 'Batas waktu pembayaran telah lewat. Buka detail pesanan untuk membuat kode pembayaran baru atau pindah ke COD.',
+      });
+    }
+    return Order.findById(orderId);
   }
 
   if (normalized === 'cancel' || normalized === 'deny' || normalized === 'failure') {
@@ -558,7 +600,7 @@ export async function chargeOrder({ order, channel, actor, httpClient = fetch })
           simulatorUrl: isProd ? null : getSimulatorUrl(channel),
           grossAmount: grandTotal,
           paidAt: null,
-          expiredAt: new Date(Date.now() + ttlMs),
+          expiredAt: parseMidtransExpiry(data.expiry_time, ttlMs),
         },
       },
       $addToSet: {
@@ -611,6 +653,10 @@ export async function syncPaymentStatus({ order, httpClient = fetch }) {
 
   const data = await response.json();
   if (data.transaction_status) {
+    const tx = String(data.transaction_status).toLowerCase();
+    if (tx === 'pending' && order.payment?.expiredAt && new Date(order.payment.expiredAt) <= new Date()) {
+      return applyMidtransTransactionStatus(order._id, 'expire', { currentStatus: order.status });
+    }
     return applyMidtransTransactionStatus(order._id, data.transaction_status, {
       settlement_time: data.settlement_time,
       currentStatus: order.status,
@@ -618,4 +664,26 @@ export async function syncPaymentStatus({ order, httpClient = fetch }) {
   }
 
   return order;
+}
+
+export async function expireOverdueOrders(scopeFilter = {}) {
+  const now = new Date();
+  const overdue = await Order.find({
+    ...scopeFilter,
+    paymentStatus: 'menunggu_pembayaran',
+    status: { $ne: 'dibatalkan' },
+    'payment.expiredAt': { $ne: null, $lte: now },
+  })
+    .select('_id status')
+    .limit(50)
+    .lean();
+
+  if (overdue.length === 0) return 0;
+
+  await Promise.all(
+    overdue.map((item) =>
+      applyMidtransTransactionStatus(item._id, 'expire', { currentStatus: item.status }).catch(() => null)
+    )
+  );
+  return overdue.length;
 }

@@ -336,6 +336,7 @@ private fun AuthenticatedShell(state: UiState, vm: LaundryViewModel) {
                             isLoading = state.isLoading,
                             onBack = { detailOrderId = null },
                             onSync = { vm.syncOrderPayment(it) },
+                            onReload = { vm.loadOrderDetail(it) },
                             onSwitchChannel = { id, ch -> vm.chargeExistingOrder(id, ch) },
                             onCancel = { id -> vm.cancelOrder(id) },
                             onDelete = { id -> vm.deleteOrder(id) { detailOrderId = null } },
@@ -364,7 +365,11 @@ private fun AuthenticatedShell(state: UiState, vm: LaundryViewModel) {
                             "points" -> MemberPointsScreen(
                                 state = state,
                                 onBack = { closeSubPage() },
-                                onRedeem = { id, cb -> vm.redeemPoints(id, cb) }
+                                onRedeem = { id, cb -> vm.redeemPoints(id, cb) },
+                                onUseVoucher = {
+                                    closeSubPage()
+                                    currentTab = "create"
+                                }
                             )
                             "security" -> SecurityCenterScreen(
                                 state = state,
@@ -427,6 +432,8 @@ private fun AuthenticatedShell(state: UiState, vm: LaundryViewModel) {
                                 state = state,
                                 onBack = { closeSubPage() },
                                 onCreateUser = { req, cb -> vm.createManagedUser(req, cb) },
+                                onUpdateUser = { id, req, cb -> vm.updateManagedUser(id, req, cb) },
+                                onDeleteUser = { vm.deleteManagedUser(it) },
                                 onToggleActive = { vm.toggleUserActive(it) },
                                 onUnlockUser = { vm.unlockUser(it) }
                             )

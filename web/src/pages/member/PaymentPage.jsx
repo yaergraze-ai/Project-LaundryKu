@@ -8,6 +8,8 @@ import {
   ChevronRight,
   ArrowLeft,
   Repeat,
+  Clock,
+  AlertTriangle,
 } from 'lucide-react';
 import {
   PageTransition,
@@ -19,7 +21,7 @@ import {
 import { PaymentLogo, QrisEwalletStrip } from '../../components/PaymentLogo.jsx';
 import { api } from '../../lib/api.js';
 import { useToast } from '../../context/ToastContext.jsx';
-import { computeFeeFromChannel, formatDateTime, formatRupiah } from '../../lib/format.js';
+import { computeFeeFromChannel, formatCountdown, formatDateTime, formatRupiah } from '../../lib/format.js';
 
 function formatVaSpaced(va = '') {
   return String(va).replace(/(.{4,5})(?=.)/g, '$1 ').trim();
@@ -36,6 +38,8 @@ export function PaymentPage() {
   const [switching, setSwitching] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
   const [guideOpen, setGuideOpen] = useState(false);
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  const [autoExpiredSynced, setAutoExpiredSynced] = useState(false);
 
   const loadData = useCallback(async () => {
     try {
@@ -55,6 +59,24 @@ export function PaymentPage() {
   useEffect(() => {
     loadData();
   }, [loadData]);
+
+  const paymentExpiredAt = order?.payment?.expiredAt || null;
+  const isWaitingDigital = order?.paymentStatus === 'menunggu_pembayaran' && Boolean(paymentExpiredAt);
+
+  useEffect(() => {
+    if (!isWaitingDigital) return undefined;
+    setAutoExpiredSynced(false);
+    const timer = setInterval(() => setNowMs(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, [isWaitingDigital, paymentExpiredAt]);
+
+  useEffect(() => {
+    if (!isWaitingDigital || autoExpiredSynced) return;
+    if (new Date(paymentExpiredAt).getTime() <= nowMs) {
+      setAutoExpiredSynced(true);
+      loadData();
+    }
+  }, [isWaitingDigital, paymentExpiredAt, nowMs, autoExpiredSynced, loadData]);
 
   const copyText = async (val, label) => {
     try {
@@ -101,6 +123,12 @@ export function PaymentPage() {
   const chMeta = allChannels.find((c) => c.id === (chId || 'qris'));
   const isPaid = order.paymentStatus === 'lunas';
   const isCod = chId === 'cod' || chId === 'cash';
+  const countdown = formatCountdown(pay.expiredAt, nowMs);
+  const isExpired =
+    !isPaid &&
+    !isCod &&
+    (order.paymentStatus === 'kadaluarsa' ||
+      (order.paymentStatus === 'menunggu_pembayaran' && Boolean(pay.expiredAt) && countdown.expired));
   const hasActiveDigital = Boolean(
     pay.midtransOrderId || pay.qrUrl || pay.vaNumber || pay.billKey || pay.paymentCode || pay.redirectUrl
   );
@@ -182,8 +210,93 @@ export function PaymentPage() {
               />
             </div>
 
-            {/* Uncharged order (after Reorder or Weight Adjustment) OR COD OR QRIS OR VA/Retail Pass */}
-            {!hasActiveDigital && !isCod ? (
+            {/* Live Payment Expiry Countdown Bar */}
+            {!isCod && hasActiveDigital && pay.expiredAt && !isExpired && (
+              <div
+                className="surface-card-sm"
+                style={{
+                  padding: '12px 16px',
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  flexWrap: 'wrap',
+                  gap: 10,
+                  background: countdown.urgent ? '#FFF2F0' : '#F4FAF8',
+                  borderColor: countdown.urgent ? 'var(--status-danger)' : 'var(--brand-primary)',
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
+                  <Clock size={17} color={countdown.urgent ? 'var(--status-danger)' : 'var(--brand-primary)'} />
+                  <div>
+                    <div style={{ fontSize: 11.5, fontWeight: 800, color: countdown.urgent ? 'var(--status-danger)' : 'var(--brand-primary)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                      Selesaikan Pembayaran Sebelum
+                    </div>
+                    <div style={{ fontSize: 12.5, color: 'var(--ink-secondary)', fontWeight: 600 }}>
+                      {formatDateTime(pay.expiredAt)} WIB
+                    </div>
+                  </div>
+                </div>
+                <span
+                  className="tabular badge"
+                  style={{
+                    background: countdown.urgent ? 'var(--status-danger)' : 'var(--brand-primary)',
+                    color: '#fff',
+                    fontSize: 13,
+                    padding: '6px 12px',
+                  }}
+                >
+                  Sisa {countdown.text}
+                </span>
+              </div>
+            )}
+
+            {/* Expired Payment OR Uncharged order OR COD OR QRIS OR VA/Retail Pass */}
+            {isExpired ? (
+              <div
+                className="surface-card"
+                style={{
+                  padding: 24,
+                  borderColor: 'var(--status-danger)',
+                  borderWidth: 1.8,
+                  background: '#FFF7F6',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 14,
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                  <div style={{ width: 42, height: 42, borderRadius: 14, background: '#FFE2DE', color: 'var(--status-danger)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                    <AlertTriangle size={22} />
+                  </div>
+                  <div>
+                    <div style={{ fontSize: 11, fontWeight: 800, color: 'var(--status-danger)', letterSpacing: '0.06em', textTransform: 'uppercase' }}>
+                      TAGIHAN KEDALUWARSA
+                    </div>
+                    <h2 style={{ margin: '2px 0 0', fontSize: 19, fontWeight: 800 }}>Batas Waktu Pembayaran Habis</h2>
+                  </div>
+                </div>
+                <p style={{ margin: 0, fontSize: 13.5, color: 'var(--ink-secondary)', lineHeight: 1.6 }}>
+                  Kode pembayaran <strong>{pay.channelLabel || chMeta?.shortLabel || 'digital'}</strong> telah berakhir
+                  {pay.expiredAt ? ` pada ${formatDateTime(pay.expiredAt)} WIB` : ''}. Jangan transfer ke kode lama — buat tagihan baru atau pindah ke metode lain / COD.
+                </p>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 10 }}>
+                  <SpringButton
+                    className="btn btn-primary"
+                    disabled={switching}
+                    onClick={() => handleSwitchChannel(chId || 'qris')}
+                  >
+                    <RefreshCw size={15} /> {switching ? 'Membuat...' : `Buat Tagihan ${chMeta?.shortLabel || 'Baru'}`}
+                  </SpringButton>
+                  <SpringButton
+                    className="btn btn-secondary"
+                    disabled={switching}
+                    onClick={() => setModalOpen(true)}
+                  >
+                    <Repeat size={15} /> Pilih Metode Lain / COD
+                  </SpringButton>
+                </div>
+              </div>
+            ) : !hasActiveDigital && !isCod ? (
               <div className="surface-card" style={{ padding: 24, display: 'flex', flexDirection: 'column', gap: 14 }}>
                 <div>
                   <div style={{ fontSize: 11, fontWeight: 800, color: 'var(--brand-primary)', letterSpacing: '0.07em' }}>
@@ -369,7 +482,7 @@ export function PaymentPage() {
             )}
 
             {/* Primary Bottom Check Status CTA (FigCraft Page 03 & 08) */}
-            {pay.midtransOrderId && (
+            {pay.midtransOrderId && !isExpired && (
               <SpringButton className="btn btn-primary btn-block btn-lg" disabled={syncing} onClick={handleSync}>
                 <RefreshCw size={16} />
                 {syncing ? 'Memeriksa Status Midtrans...' : 'Cek Status Pembayaran'}

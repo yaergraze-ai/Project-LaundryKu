@@ -917,17 +917,51 @@ fun CreateOrderScreen(
                             }
                             items(state.vouchers) { v ->
                                 val eligible = subtotal >= v.minOrder
-                                BouncyGlowCard(cornerRadius = 18.dp, onClick = if (eligible) ({
-                                    voucherCode = v.code
-                                    onValidateVoucher(v.code, subtotal) { appliedVoucher = it }
-                                }) else null) {
-                                    Row(Modifier.fillMaxWidth().padding(15.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                                        Column(Modifier.weight(1f)) {
-                                            Text(v.code, fontWeight = FontWeight.ExtraBold, color = ForestTeal, fontSize = 15.5.sp)
-                                            Text(v.title, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-                                            Text("Min. order ${formatRupiah(v.minOrder)}", fontSize = 11.5.sp, color = InkMuted)
+                                val rem = v.remainingQuota ?: (v.quota - v.usedCount).coerceAtLeast(0)
+                                val exp = formatVoucherExpiryLabel(v.expiresAt)
+                                val personal = v.isPersonal || !v.ownerId.isNullOrBlank()
+                                val benefit = if (v.discountType == "percent") {
+                                    "Diskon ${v.discountValue}%${if (v.maxDiscount > 0) " (maks ${formatRupiah(v.maxDiscount)})" else ""}"
+                                } else {
+                                    "Potongan ${formatRupiah(v.discountValue)}"
+                                }
+                                BouncyGlowCard(
+                                    cornerRadius = 18.dp,
+                                    containerColor = if (personal) Color(0xFFF5FBF9) else PureWhite,
+                                    borderColor = if (personal) ForestTeal else HairlineBorder,
+                                    onClick = if (eligible) ({
+                                        voucherCode = v.code
+                                        onValidateVoucher(v.code, subtotal) { appliedVoucher = it }
+                                    }) else null
+                                ) {
+                                    Column(Modifier.fillMaxWidth().padding(15.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                                StatusPill(
+                                                    if (personal) "Khusus Kamu" else "Promo",
+                                                    if (personal) ForestTealTint else SoftTray,
+                                                    if (personal) ForestTeal else InkSecondary
+                                                )
+                                                StatusPill(
+                                                    if (personal) "Sisa ${rem}x" else "Sisa $rem/${v.quota}",
+                                                    if (rem <= 5) TerracottaTint else SapphireTint,
+                                                    if (rem <= 5) Terracotta else SapphireBlue
+                                                )
+                                            }
+                                            StatusPill(
+                                                if (eligible) "Gunakan" else "Kurang",
+                                                if (eligible) ForestTealTint else SoftTray,
+                                                if (eligible) ForestTeal else InkMuted
+                                            )
                                         }
-                                        StatusPill(if (eligible) "Gunakan" else "Kurang", if (eligible) ForestTealTint else SoftTray, if (eligible) ForestTeal else InkMuted)
+                                        Text(v.code, fontWeight = FontWeight.ExtraBold, color = ForestTeal, fontSize = 15.5.sp)
+                                        Text("${v.title} · $benefit", fontWeight = FontWeight.SemiBold, fontSize = 12.5.sp, color = InkPrimary)
+                                        Text(
+                                            "Min. ${formatRupiah(v.minOrder)} · ${exp.label}",
+                                            fontSize = 11.5.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = if (exp.soon) StatusDanger else InkMuted
+                                        )
                                     }
                                 }
                             }
@@ -984,8 +1018,15 @@ fun CreateOrderScreen(
                                         PaymentLogoPill(channel = ch.id, width = 66.dp, height = 32.dp)
                                         Column(Modifier.weight(1f)) {
                                             Text(ch.shortLabel.ifBlank { ch.label }, fontWeight = FontWeight.Bold, fontSize = 13.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                            val expiryHint = ch.expiryLabel.ifBlank {
+                                                when {
+                                                    ch.id == "cod" -> "Bayar saat antar"
+                                                    ch.id == "qris" || ch.id == "gopay" || ch.id == "shopeepay" -> "Batas 15 menit"
+                                                    else -> "Batas 24 jam"
+                                                }
+                                            }
                                             Text(
-                                                if (fee == 0) "Biaya Admin Gratis" else "Admin +${formatRupiah(fee)}",
+                                                "${if (fee == 0) "Gratis Admin" else "Admin +${formatRupiah(fee)}"} · $expiryHint",
                                                 fontSize = 11.5.sp,
                                                 fontWeight = FontWeight.SemiBold,
                                                 color = if (fee == 0) ForestTeal else InkMuted

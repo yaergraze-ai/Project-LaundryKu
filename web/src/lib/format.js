@@ -31,6 +31,34 @@ export function formatShortDate(iso) {
   }
 }
 
+export function formatCountdown(expiredAt, nowMs = Date.now()) {
+  if (!expiredAt) return { expired: false, ms: 0, text: '', urgent: false };
+  const target = new Date(expiredAt).getTime();
+  if (Number.isNaN(target)) return { expired: false, ms: 0, text: '', urgent: false };
+  const diff = target - nowMs;
+  if (diff <= 0) return { expired: true, ms: 0, text: 'Waktu habis', urgent: true };
+  const totalSec = Math.floor(diff / 1000);
+  const hours = Math.floor(totalSec / 3600);
+  const mins = Math.floor((totalSec % 3600) / 60);
+  const secs = totalSec % 60;
+  const pad = (n) => String(n).padStart(2, '0');
+  const text = hours > 0 ? `${hours} jam ${pad(mins)} mnt ${pad(secs)} dtk` : `${pad(mins)} mnt ${pad(secs)} dtk`;
+  return { expired: false, ms: diff, text, urgent: diff <= 5 * 60000 };
+}
+
+export function formatVoucherExpiry(expiresAt) {
+  if (!expiresAt) return { label: '-', daysLeft: 999, soon: false };
+  const target = new Date(expiresAt).getTime();
+  if (Number.isNaN(target)) return { label: '-', daysLeft: 999, soon: false };
+  const diffMs = target - Date.now();
+  if (diffMs <= 0) return { label: 'Sudah berakhir', daysLeft: 0, soon: true };
+  const daysLeft = Math.ceil(diffMs / 86400000);
+  const dateStr = formatShortDate(expiresAt);
+  if (daysLeft <= 1) return { label: `Berakhir hari ini (${dateStr})`, daysLeft, soon: true };
+  if (daysLeft <= 3) return { label: `Sisa ${daysLeft} hari · s/d ${dateStr}`, daysLeft, soon: true };
+  return { label: `Berlaku s/d ${dateStr}`, daysLeft, soon: false };
+}
+
 export const ORDER_STATUS_META = {
   menunggu_jemput: { label: 'Menunggu Jemput', badge: 'badge-warn', step: 1 },
   dijemput_kurir: { label: 'Dijemput Kurir', badge: 'badge-info', step: 2 },

@@ -1170,6 +1170,33 @@ class LaundryViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
+    fun updateManagedUser(id: String, req: UpdateManagedUserRequest, onDone: () -> Unit) {
+        viewModelScope.launch {
+            runCatching { api.editUser(id, req) }
+                .onSuccess { resp ->
+                    if (resp.isSuccessful) {
+                        showNotice(resp.body()?.pesan ?: "Data akun berhasil diperbarui.")
+                        loadManagedUsers()
+                        onDone()
+                    } else showNotice(parseError(resp)?.pesan ?: "Gagal memperbarui akun.", true)
+                }
+                .onFailure { showNotice("Koneksi gagal.", true) }
+        }
+    }
+
+    fun deleteManagedUser(id: String) {
+        viewModelScope.launch {
+            runCatching { api.deleteUser(id) }
+                .onSuccess { resp ->
+                    if (resp.isSuccessful) {
+                        showNotice(resp.body()?.pesan ?: "Akun berhasil dihapus.")
+                        loadManagedUsers()
+                    } else showNotice(parseError(resp)?.pesan ?: "Gagal menghapus akun.", true)
+                }
+                .onFailure { showNotice("Koneksi gagal.", true) }
+        }
+    }
+
     fun loadActivityLogs() {
         viewModelScope.launch {
             runCatching { api.getActivityLogs() }
@@ -1248,6 +1275,8 @@ class LaundryViewModel(application: Application) : AndroidViewModel(application)
         viewModelScope.launch {
             runCatching { api.getPoints() }
                 .onSuccess { r -> r.body()?.data?.let { p -> _state.update { it.copy(pointsSummary = p) } } }
+            runCatching { api.getVouchers(null) }
+                .onSuccess { r -> r.body()?.data?.let { list -> _state.update { it.copy(vouchers = list) } } }
         }
     }
 

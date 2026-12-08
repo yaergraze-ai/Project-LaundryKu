@@ -5,7 +5,10 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import java.text.NumberFormat
+import java.text.SimpleDateFormat
+import java.util.Date
 import java.util.Locale
+import java.util.TimeZone
 
 val WarmAlabaster = Color(0xFFF4F2EE)
 val PureWhite = Color(0xFFFFFFFF)
@@ -19,6 +22,7 @@ val MintGlow = Color(0xFF8CF0DA)
 val Terracotta = Color(0xFFC86438)
 val TerracottaTint = Color(0xFFFAEDE7)
 val SapphireBlue = Color(0xFF1266D4)
+val SapphireTint = Color(0xFFE7F0FD)
 val SapphireMid = Color(0xFF0B469B)
 val SapphireDark = Color(0xFF072C66)
 val ObsidianLight = Color(0xFF273236)
@@ -99,4 +103,72 @@ fun paymentStatusLabel(status: String): String = when (status) {
     "kadaluarsa" -> "Kedaluwarsa"
     "gagal" -> "Gagal"
     else -> status
+}
+
+fun parseIsoTimeMillis(iso: String?): Long? {
+    if (iso.isNullOrBlank()) return null
+    val patterns = listOf(
+        "yyyy-MM-dd'T'HH:mm:ss.SSS'Z'",
+        "yyyy-MM-dd'T'HH:mm:ss'Z'",
+        "yyyy-MM-dd'T'HH:mm:ss.SSSXXX",
+        "yyyy-MM-dd'T'HH:mm:ssXXX",
+        "yyyy-MM-dd HH:mm:ss Z"
+    )
+    for (p in patterns) {
+        try {
+            val sdf = SimpleDateFormat(p, Locale.US)
+            if (p.endsWith("'Z'")) sdf.timeZone = TimeZone.getTimeZone("UTC")
+            val parsed = sdf.parse(iso.trim())
+            if (parsed != null) return parsed.time
+        } catch (_: Exception) {
+        }
+    }
+    return null
+}
+
+fun formatWibDateTime(iso: String?): String {
+    val ms = parseIsoTimeMillis(iso) ?: return "-"
+    val sdf = SimpleDateFormat("dd MMM yyyy, HH:mm", Locale("id", "ID"))
+    sdf.timeZone = TimeZone.getTimeZone("Asia/Jakarta")
+    return "${sdf.format(Date(ms))} WIB"
+}
+
+fun formatWibShortDate(iso: String?): String {
+    val ms = parseIsoTimeMillis(iso) ?: return "-"
+    val sdf = SimpleDateFormat("dd MMM yyyy", Locale("id", "ID"))
+    sdf.timeZone = TimeZone.getTimeZone("Asia/Jakarta")
+    return sdf.format(Date(ms))
+}
+
+data class CountdownInfo(val expired: Boolean, val text: String, val urgent: Boolean)
+
+fun formatCountdownLabel(iso: String?, nowMs: Long = System.currentTimeMillis()): CountdownInfo {
+    val target = parseIsoTimeMillis(iso) ?: return CountdownInfo(false, "", false)
+    val diff = target - nowMs
+    if (diff <= 0L) return CountdownInfo(true, "Waktu habis", true)
+    val totalSec = diff / 1000L
+    val hours = totalSec / 3600L
+    val mins = (totalSec % 3600L) / 60L
+    val secs = totalSec % 60L
+    val text = if (hours > 0) {
+        "%d jam %02d mnt %02d dtk".format(hours, mins, secs)
+    } else {
+        "%02d mnt %02d dtk".format(mins, secs)
+    }
+    return CountdownInfo(false, text, diff <= 5 * 60_000L)
+}
+
+data class VoucherExpiryInfo(val label: String, val soon: Boolean)
+
+fun formatVoucherExpiryLabel(iso: String?): VoucherExpiryInfo {
+    val target = parseIsoTimeMillis(iso) ?: return VoucherExpiryInfo("-", false)
+    val diff = target - System.currentTimeMillis()
+    if (diff <= 0L) return VoucherExpiryInfo("Sudah berakhir", true)
+    val days = ((diff + 86_399_999L) / 86_400_000L).toInt()
+    val dateStr = formatWibShortDate(iso)
+    return when {
+        days <= 1 -> VoucherExpiryInfo("Berakhir hari ini ($dateStr)", true)
+        days <= 3 -> VoucherExpiryInfo("Sisa $days hari · s/d $dateStr", true)
+        else -> VoucherExpiryInfo("Berlaku s/d $dateStr", false)
+    }
 }
