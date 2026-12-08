@@ -82,6 +82,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -1117,38 +1118,29 @@ fun MetallicWalletPass(
         Modifier
     }
 
-    var cardWidthPx by remember { mutableStateOf(900f) }
     val sheenTransition = rememberInfiniteTransition(label = "pass-sheen")
     val sheenPhase by sheenTransition.animateFloat(
-        initialValue = -0.45f,
-        targetValue = 1.45f,
+        initialValue = -0.65f,
+        targetValue = 1.65f,
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 3200, delayMillis = 800, easing = FastOutSlowInEasing),
+            animation = tween(durationMillis = 3600, delayMillis = 1200, easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Restart
         ),
         label = "sheen-phase"
     )
     val orbFloat by sheenTransition.animateFloat(
-        initialValue = -18f,
-        targetValue = 22f,
+        initialValue = -14f,
+        targetValue = 16f,
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 4000, easing = FastOutSlowInEasing),
+            animation = tween(durationMillis = 4400, easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Reverse
         ),
         label = "orb-float"
     )
-    val sheenBrush = remember {
-        Brush.linearGradient(
-            colors = listOf(Color.Transparent, Color(0x33FFFFFF), Color(0x58FFFFFF), Color(0x26FFFFFF), Color.Transparent),
-            start = Offset(0f, 0f),
-            end = Offset(280f, 360f)
-        )
-    }
 
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .onSizeChanged { if (it.width > 0) cardWidthPx = it.width.toFloat() }
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
@@ -1163,28 +1155,47 @@ fun MetallicWalletPass(
             .background(Brush.linearGradient(colors))
             .then(clickMod)
     ) {
-        // Background sheen & subtle specular highlight strictly bound to content size (never inflates card height!)
-        Box(modifier = Modifier.matchParentSize()) {
-            Box(
-                modifier = Modifier
-                    .width(220.dp)
-                    .fillMaxHeight()
-                    .graphicsLayer { translationX = sheenPhase * cardWidthPx }
-                    .background(sheenBrush)
-            )
-            Box(
-                modifier = Modifier
-                    .size(150.dp)
-                    .align(Alignment.TopEnd)
-                    .offset(x = 46.dp, y = (-46).dp)
-                    .graphicsLayer {
-                        translationX = orbFloat
-                        translationY = orbFloat * 0.6f
-                    }
-                    .clip(CircleShape)
-                    .background(Brush.radialGradient(listOf(Color(0x1EFFFFFF), Color.Transparent)))
-            )
-        }
+        // Seamless full-canvas diagonal pearlescent sheen + subtle top-right highlight (ZERO hard vertical box edges!)
+        Box(
+            modifier = Modifier
+                .matchParentSize()
+                .drawBehind {
+                    val w = size.width
+                    val h = size.height
+                    if (w <= 0f || h <= 0f) return@drawBehind
+
+                    // Full-card soft diagonal ribbon (gradient spans entire card so edges fade smoothly to transparent)
+                    val cx = sheenPhase * w
+                    val dx = w * 0.34f
+                    val dy = dx * 0.44f
+                    drawRect(
+                        brush = Brush.linearGradient(
+                            colorStops = arrayOf(
+                                0.00f to Color.Transparent,
+                                0.32f to Color(0x0CFFFFFF),
+                                0.50f to Color(0x22FFFFFF),
+                                0.68f to Color(0x0CFFFFFF),
+                                1.00f to Color.Transparent
+                            ),
+                            start = Offset(cx - dx, h * 0.5f - dy),
+                            end = Offset(cx + dx, h * 0.5f + dy)
+                        )
+                    )
+
+                    // Subtle top-right ambient specular glow
+                    val orbCenter = Offset(w * 0.92f + orbFloat, h * 0.08f + orbFloat * 0.5f)
+                    val orbRadius = maxOf(w, h) * 0.48f
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colors = listOf(Color(0x19FFFFFF), Color.Transparent),
+                            center = orbCenter,
+                            radius = orbRadius
+                        ),
+                        radius = orbRadius,
+                        center = orbCenter
+                    )
+                }
+        )
         Column(
             modifier = Modifier.fillMaxWidth().padding(20.dp),
             content = content

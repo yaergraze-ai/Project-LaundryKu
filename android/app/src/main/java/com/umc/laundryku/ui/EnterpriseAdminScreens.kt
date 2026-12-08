@@ -4,6 +4,8 @@ import android.content.Intent
 import androidx.activity.compose.BackHandler
 import androidx.core.content.FileProvider
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.ContentTransform
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -647,15 +649,25 @@ fun ChatInboxAdminScreen(
             targetState = openedThreadKey,
             transitionSpec = {
                 val enteringRoom = targetState != null
-                val dir = if (enteringRoom) 1 else -1
-                (slideInHorizontally(spring(dampingRatio = 0.84f, stiffness = 290f)) { dir * it } + fadeIn(tween(220))) togetherWith
-                    (slideOutHorizontally(spring(dampingRatio = 0.88f, stiffness = 310f)) { -dir * it / 3 } + fadeOut(tween(180)))
+                if (enteringRoom) {
+                    ContentTransform(
+                        targetContentEnter = slideInHorizontally(tween(240, easing = FastOutSlowInEasing)) { it },
+                        initialContentExit = slideOutHorizontally(tween(240, easing = FastOutSlowInEasing)) { -(it * 0.25f).toInt() } + fadeOut(tween(220)),
+                        targetContentZIndex = 1f
+                    )
+                } else {
+                    ContentTransform(
+                        targetContentEnter = slideInHorizontally(tween(240, easing = FastOutSlowInEasing)) { -(it * 0.25f).toInt() } + fadeIn(tween(200)),
+                        initialContentExit = slideOutHorizontally(tween(240, easing = FastOutSlowInEasing)) { it },
+                        targetContentZIndex = 0f
+                    )
+                }
             },
             label = "shopee-chat-nav"
         ) { roomKey ->
             if (roomKey == null) {
                 // SCREEN 1: SHOPEE-STYLE SEARCHABLE CUSTOMER CHAT LIST
-                Column(Modifier.fillMaxSize()) {
+                Column(Modifier.fillMaxSize().background(WarmAlabaster)) {
                     Column(Modifier.fillMaxWidth().background(Color(0xF5FFFFFF))) {
                         Column(
                             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
@@ -817,7 +829,7 @@ fun ChatInboxAdminScreen(
                 // SCREEN 2: SHOPEE-STYLE CUSTOMER CHAT ROOM
                 val custName = activeThread?.memberName ?: "Pelanggan"
                 val (avBg, avFg) = chatAvatarColors(custName)
-                Column(Modifier.fillMaxSize().imePadding()) {
+                Column(Modifier.fillMaxSize().background(WarmAlabaster).imePadding()) {
                     Column(Modifier.fillMaxWidth().background(Color(0xF5FFFFFF))) {
                         Row(
                             modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 11.dp),
