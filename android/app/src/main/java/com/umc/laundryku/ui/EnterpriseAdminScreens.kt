@@ -2,8 +2,14 @@ package com.umc.laundryku.ui
 
 import android.content.Intent
 import androidx.core.content.FileProvider
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -20,8 +26,12 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -33,18 +43,45 @@ import java.io.File
 
 @Composable
 fun SubPageTopBar(title: String, onBack: () -> Unit, trailing: @Composable (() -> Unit)? = null) {
+    val haptic = LocalHapticFeedback.current
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed) 0.9f else 1f,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
+        label = "back-scale"
+    )
     Row(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        IconButton(onClick = onBack, modifier = Modifier.clip(CircleShape).background(PureWhite)) {
-            Icon(Icons.AutoMirrored.Filled.ArrowBack, "Kembali")
+        Surface(
+            modifier = Modifier
+                .size(42.dp)
+                .graphicsLayer {
+                    scaleX = scale
+                    scaleY = scale
+                }
+                .shadow(4.dp, CircleShape, ambientColor = Color(0x1E156156))
+                .clip(CircleShape)
+                .clickable(interactionSource = interaction, indication = null) {
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    onBack()
+                },
+            shape = CircleShape,
+            color = PureWhite,
+            border = BorderStroke(1.dp, HairlineBorder)
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, "Kembali", tint = InkPrimary, modifier = Modifier.size(20.dp))
+            }
         }
         Text(
             text = title,
-            fontSize = 19.sp,
+            fontSize = 20.sp,
             fontWeight = FontWeight.ExtraBold,
+            color = InkPrimary,
             maxLines = 1,
             modifier = Modifier.weight(1f)
         )

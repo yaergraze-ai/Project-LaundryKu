@@ -1,9 +1,14 @@
 package com.umc.laundryku.ui
 
+import android.content.ClipboardManager
+import android.content.Context
 import android.graphics.Bitmap
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
@@ -13,10 +18,13 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -28,17 +36,32 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Backspace
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.ContentPaste
+import androidx.compose.material.icons.filled.Key
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -47,6 +70,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -58,7 +82,12 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
@@ -73,6 +102,8 @@ import com.google.zxing.qrcode.QRCodeWriter
 import com.umc.laundryku.R
 import com.umc.laundryku.data.ChannelMetaDto
 import com.umc.laundryku.ui.theme.*
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlin.math.*
 
 /* 100% Authentic Official Bundled Transparent PNG Payment Logos (Zero text boxes / zero drawn SVG) */
@@ -167,32 +198,594 @@ fun QrisEwalletLogoStrip(onDark: Boolean = false, feeLabel: String? = null) {
     }
 }
 
-/* Luminous Ambient Radial Mesh Background matching Web's components.css body mesh */
+/* Luminous Living Ambient Radial Mesh Background (GPU-accelerated gentle drift) */
 @Composable
 fun AmbientMeshContainer(
     modifier: Modifier = Modifier,
     content: @Composable BoxScope.() -> Unit
 ) {
+    val drift = rememberInfiniteTransition(label = "ambient-mesh")
+    val orbShift by drift.animateFloat(
+        initialValue = -18f,
+        targetValue = 18f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 7000, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "mesh-orb"
+    )
+    val tealBrush = remember {
+        Brush.radialGradient(colors = listOf(Color(0x1E156156), Color.Transparent))
+    }
+    val terraBrush = remember {
+        Brush.radialGradient(colors = listOf(Color(0x18C86438), Color.Transparent))
+    }
+
     Box(
         modifier = modifier
             .fillMaxSize()
             .background(WarmAlabaster)
-            .background(
-                Brush.radialGradient(
-                    colors = listOf(Color(0x18156156), Color.Transparent),
-                    center = Offset(120f, 80f),
-                    radius = 780f
-                )
+    ) {
+        Box(
+            modifier = Modifier
+                .size(340.dp)
+                .offset(x = (-90).dp, y = (-80).dp)
+                .graphicsLayer {
+                    translationX = orbShift
+                    translationY = orbShift * 0.6f
+                }
+                .background(tealBrush, CircleShape)
+        )
+        Box(
+            modifier = Modifier
+                .size(300.dp)
+                .align(Alignment.TopEnd)
+                .offset(x = 95.dp, y = 40.dp)
+                .graphicsLayer {
+                    translationX = -orbShift * 0.8f
+                    translationY = orbShift * 0.5f
+                }
+                .background(terraBrush, CircleShape)
+        )
+        content()
+    }
+}
+
+/* Staggered GPU-only spring entrance reveal (zero recomposition per frame) */
+@Composable
+fun MotionReveal(
+    index: Int = 0,
+    delayStepMs: Int = 45,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit
+) {
+    val progress = remember { Animatable(0f) }
+    LaunchedEffect(Unit) {
+        if (index > 0) delay((index.coerceAtMost(8) * delayStepMs).toLong())
+        progress.animateTo(
+            targetValue = 1f,
+            animationSpec = spring(
+                dampingRatio = 0.84f,
+                stiffness = Spring.StiffnessMediumLow
             )
-            .background(
-                Brush.radialGradient(
-                    colors = listOf(Color(0x14C86438), Color.Transparent),
-                    center = Offset(980f, 340f),
-                    radius = 650f
-                )
-            ),
-        content = content
+        )
+    }
+    Box(
+        modifier = modifier.graphicsLayer {
+            val p = progress.value
+            alpha = p.coerceIn(0f, 1f)
+            translationY = (1f - p) * 28f
+            val s = 0.968f + (0.032f * p)
+            scaleX = s
+            scaleY = s
+        }
+    ) {
+        content()
+    }
+}
+
+/* Pulsing Live Activity Dot with expanding halo */
+@Composable
+fun PulsingLiveDot(
+    color: Color = MintGlow,
+    size: Dp = 8.dp
+) {
+    val pulse = rememberInfiniteTransition(label = "live-dot")
+    val haloScale by pulse.animateFloat(
+        initialValue = 1f,
+        targetValue = 2.2f,
+        animationSpec = infiniteRepeatable(tween(1200, easing = FastOutSlowInEasing), RepeatMode.Restart),
+        label = "halo-scale"
     )
+    val haloAlpha by pulse.animateFloat(
+        initialValue = 0.65f,
+        targetValue = 0f,
+        animationSpec = infiniteRepeatable(tween(1200, easing = FastOutSlowInEasing), RepeatMode.Restart),
+        label = "halo-alpha"
+    )
+    Box(modifier = Modifier.size(size * 1.9f), contentAlignment = Alignment.Center) {
+        Box(
+            modifier = Modifier
+                .size(size)
+                .graphicsLayer {
+                    scaleX = haloScale
+                    scaleY = haloScale
+                    alpha = haloAlpha
+                }
+                .clip(CircleShape)
+                .background(color)
+        )
+        Box(
+            modifier = Modifier
+                .size(size)
+                .clip(CircleShape)
+                .background(color)
+        )
+    }
+}
+
+/* Animated Progress Bar Track with spring fill */
+@Composable
+fun AnimatedProgressTrack(
+    progress: Float,
+    modifier: Modifier = Modifier,
+    trackColor: Color = Color(0x29FFFFFF),
+    fillColors: List<Color> = listOf(MintGlow, ForestTealBright),
+    height: Dp = 7.dp
+) {
+    var mounted by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { mounted = true }
+    val animated by animateFloatAsState(
+        targetValue = if (mounted) progress.coerceIn(0.04f, 1f) else 0.04f,
+        animationSpec = spring(
+            dampingRatio = 0.78f,
+            stiffness = Spring.StiffnessLow
+        ),
+        label = "progress-track"
+    )
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(height)
+            .clip(RoundedCornerShape(99.dp))
+            .background(trackColor)
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth(animated)
+                .fillMaxHeight()
+                .clip(RoundedCornerShape(99.dp))
+                .background(Brush.horizontalGradient(fillColors))
+        )
+    }
+}
+
+enum class HeroTone { EMERALD, SAPPHIRE, AMBER, DANGER }
+
+/* Modern Gradient Security / Sheet Hero Banner with spring-pop icon */
+@Composable
+fun SecurityHeroBanner(
+    icon: ImageVector,
+    title: String,
+    subtitle: String,
+    tone: HeroTone = HeroTone.EMERALD
+) {
+    val gradient = when (tone) {
+        HeroTone.EMERALD -> listOf(ForestTealBright, ForestTeal, ForestTealDark)
+        HeroTone.SAPPHIRE -> listOf(SapphireBlue, SapphireMid, SapphireDark)
+        HeroTone.AMBER -> listOf(Color(0xFFD97736), Terracotta, Color(0xFF8C3B1A))
+        HeroTone.DANGER -> listOf(Color(0xFFDC3E3E), StatusDanger, Color(0xFF881B1B))
+    }
+    val pop = remember { Animatable(0.75f) }
+    LaunchedEffect(Unit) {
+        pop.animateTo(1f, spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium))
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(22.dp))
+            .background(Brush.linearGradient(gradient))
+    ) {
+        Box(
+            modifier = Modifier
+                .size(130.dp)
+                .align(Alignment.TopEnd)
+                .offset(x = 34.dp, y = (-36).dp)
+                .clip(CircleShape)
+                .background(Brush.radialGradient(listOf(Color(0x30FFFFFF), Color.Transparent)))
+        )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 15.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(13.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(46.dp)
+                    .graphicsLayer {
+                        scaleX = pop.value
+                        scaleY = pop.value
+                    }
+                    .clip(RoundedCornerShape(15.dp))
+                    .background(Color(0x2BFFFFFF))
+                    .border(1.dp, Color(0x40FFFFFF), RoundedCornerShape(15.dp)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(icon, contentDescription = null, tint = PureWhite, modifier = Modifier.size(23.dp))
+            }
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(title, fontSize = 16.5.sp, fontWeight = FontWeight.ExtraBold, color = PureWhite)
+                Text(subtitle, fontSize = 12.sp, color = Color(0xDEFFFFFF), lineHeight = 16.sp)
+            }
+        }
+    }
+}
+
+/* Modern Rounded Password Field with Animated Visibility Toggle & Leading Icon */
+@Composable
+fun ModernPasswordField(
+    label: String,
+    value: String,
+    onValueChange: (String) -> Unit,
+    modifier: Modifier = Modifier.fillMaxWidth(),
+    placeholder: String = "Masukkan kata sandi",
+    leadingIcon: ImageVector = Icons.Default.Key,
+    isError: Boolean = false
+) {
+    var visible by remember { mutableStateOf(false) }
+    val haptic = LocalHapticFeedback.current
+    val eyeScale by animateFloatAsState(
+        targetValue = if (visible) 1.12f else 1f,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
+        label = "pw-eye-scale"
+    )
+    OutlinedTextField(
+        value = value,
+        onValueChange = onValueChange,
+        label = { Text(label, fontSize = 13.sp) },
+        placeholder = { Text(placeholder, color = InkMuted, fontSize = 13.5.sp) },
+        leadingIcon = {
+            Icon(
+                leadingIcon,
+                contentDescription = null,
+                tint = if (isError) StatusDanger else ForestTeal,
+                modifier = Modifier.size(19.dp)
+            )
+        },
+        trailingIcon = {
+            IconButton(
+                onClick = {
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    visible = !visible
+                }
+            ) {
+                Icon(
+                    imageVector = if (visible) Icons.Default.VisibilityOff else Icons.Default.Visibility,
+                    contentDescription = if (visible) "Sembunyikan sandi" else "Lihat sandi",
+                    tint = if (visible) ForestTeal else InkMuted,
+                    modifier = Modifier
+                        .size(20.dp)
+                        .graphicsLayer {
+                            scaleX = eyeScale
+                            scaleY = eyeScale
+                        }
+                )
+            }
+        },
+        visualTransformation = if (visible) VisualTransformation.None else PasswordVisualTransformation(),
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+        singleLine = true,
+        isError = isError,
+        shape = RoundedCornerShape(16.dp),
+        colors = OutlinedTextFieldDefaults.colors(
+            focusedBorderColor = ForestTeal,
+            unfocusedBorderColor = HairlineBorder,
+            focusedContainerColor = Color(0xFFFAFBF9),
+            unfocusedContainerColor = Color(0xFFF6F5F1),
+            focusedLabelColor = ForestTeal
+        ),
+        modifier = modifier
+    )
+}
+
+/* Animated 4-Segment Password Strength Meter + 2x2 Live Rule Checkmarks */
+@Composable
+fun AnimatedPasswordStrengthMeter(password: String) {
+    val hasLen = password.length >= 8
+    val hasUpper = password.any { it.isUpperCase() }
+    val hasLower = password.any { it.isLowerCase() }
+    val hasDigit = password.any { it.isDigit() }
+    val score = listOf(hasLen, hasUpper, hasLower, hasDigit).count { it }
+
+    val (label, toneColor, toneBg) = when (score) {
+        0, 1 -> Triple("Lemah", StatusDanger, StatusDangerBg)
+        2 -> Triple("Cukup", Terracotta, TerracottaTint)
+        3 -> Triple("Hampir Kuat", SapphireBlue, Color(0xFFE6F0FC))
+        else -> Triple("Sangat Kuat", ForestTeal, ForestTealTint)
+    }
+    val animColor by animateColorAsState(toneColor, tween(280), label = "pw-str-color")
+
+    AnimatedVisibility(
+        visible = password.isNotEmpty(),
+        enter = fadeIn(tween(220)) + expandVertically(spring(dampingRatio = 0.85f)),
+        exit = fadeOut(tween(160)) + shrinkVertically()
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(16.dp))
+                .background(Color(0xFFF6F5F1))
+                .border(1.dp, HairlineBorder, RoundedCornerShape(16.dp))
+                .padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("Kekuatan Sandi", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = InkSecondary)
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(99.dp))
+                        .background(toneBg)
+                        .padding(horizontal = 9.dp, vertical = 2.dp)
+                ) {
+                    Text(label, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, color = animColor)
+                }
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                repeat(4) { idx ->
+                    val active = idx < score
+                    val segColor by animateColorAsState(
+                        targetValue = if (active) animColor else Color(0x2011181C),
+                        animationSpec = tween(260),
+                        label = "seg-$idx"
+                    )
+                    val segHeight by animateDpAsState(
+                        targetValue = if (active) 6.dp else 4.5.dp,
+                        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
+                        label = "seg-h-$idx"
+                    )
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(segHeight)
+                            .clip(RoundedCornerShape(99.dp))
+                            .background(segColor)
+                    )
+                }
+            }
+            val rules = listOf(
+                "Min. 8 karakter" to hasLen,
+                "Huruf kapital (A-Z)" to hasUpper,
+                "Huruf kecil (a-z)" to hasLower,
+                "Angka (0-9)" to hasDigit
+            )
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                rules.chunked(2).forEach { pair ->
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        pair.forEach { (text, ok) ->
+                            val bg by animateColorAsState(if (ok) ForestTealTint else PureWhite, tween(220), label = "r-bg")
+                            val fg by animateColorAsState(if (ok) ForestTeal else InkMuted, tween(220), label = "r-fg")
+                            val checkScale by animateFloatAsState(
+                                targetValue = if (ok) 1f else 0.72f,
+                                animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
+                                label = "r-scale"
+                            )
+                            Row(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(bg)
+                                    .padding(horizontal = 8.dp, vertical = 5.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(15.dp)
+                                        .graphicsLayer {
+                                            scaleX = checkScale
+                                            scaleY = checkScale
+                                        }
+                                        .clip(CircleShape)
+                                        .background(if (ok) ForestTeal else Color(0x1F11181C)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    if (ok) Icon(Icons.Default.Check, null, tint = PureWhite, modifier = Modifier.size(10.dp))
+                                }
+                                Text(text, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = fg, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/* 6-Box Animated Squircle OTP Input with 1-Tap Clipboard Paste */
+@Composable
+fun OtpDigitBoxes(
+    value: String,
+    onValueChange: (String) -> Unit,
+    label: String = "Kode OTP 6 Digit",
+    modifier: Modifier = Modifier.fillMaxWidth()
+) {
+    val context = LocalContext.current
+    val haptic = LocalHapticFeedback.current
+    val cursorPulse = rememberInfiniteTransition(label = "otp-cursor")
+    val cursorAlpha by cursorPulse.animateFloat(
+        initialValue = 1f,
+        targetValue = 0.15f,
+        animationSpec = infiniteRepeatable(tween(550), RepeatMode.Reverse),
+        label = "otp-blink"
+    )
+
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(label, fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = InkSecondary)
+            Row(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(99.dp))
+                    .background(ForestTealTint)
+                    .clickable {
+                        val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                        val clip = cm.primaryClip?.getItemAt(0)?.coerceToText(context)?.toString().orEmpty()
+                        val digits = clip.filter(Char::isDigit).take(6)
+                        if (digits.isNotBlank()) {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onValueChange(digits)
+                        }
+                    }
+                    .padding(horizontal = 10.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Icon(Icons.Default.ContentPaste, null, tint = ForestTeal, modifier = Modifier.size(13.dp))
+                Text("Tempel Kode", fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, color = ForestTeal)
+            }
+        }
+
+        BasicTextField(
+            value = value,
+            onValueChange = { raw ->
+                val clean = raw.filter(Char::isDigit).take(6)
+                if (clean.length > value.length) {
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                }
+                onValueChange(clean)
+            },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+            singleLine = true,
+            cursorBrush = SolidColor(Color.Transparent),
+            textStyle = TextStyle(color = Color.Transparent, fontSize = 1.sp),
+            modifier = Modifier.fillMaxWidth(),
+            decorationBox = {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    repeat(6) { idx ->
+                        val ch = value.getOrNull(idx)
+                        val isFilled = ch != null
+                        val isActive = idx == value.length.coerceAtMost(5) && value.length < 6
+                        val boxScale by animateFloatAsState(
+                            targetValue = if (isFilled) 1.03f else 1f,
+                            animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
+                            label = "otp-box-$idx"
+                        )
+                        val borderColor by animateColorAsState(
+                            targetValue = when {
+                                isActive -> ForestTeal
+                                isFilled -> ForestTealBright
+                                else -> HairlineBorder
+                            },
+                            animationSpec = tween(180),
+                            label = "otp-b-$idx"
+                        )
+                        val bgColor by animateColorAsState(
+                            targetValue = when {
+                                isFilled -> ForestTealTint
+                                isActive -> PureWhite
+                                else -> Color(0xFFF6F5F1)
+                            },
+                            animationSpec = tween(180),
+                            label = "otp-bg-$idx"
+                        )
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(54.dp)
+                                .graphicsLayer {
+                                    scaleX = boxScale
+                                    scaleY = boxScale
+                                }
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(bgColor)
+                                .border(if (isActive || isFilled) 1.8.dp else 1.dp, borderColor, RoundedCornerShape(14.dp)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            if (ch != null) {
+                                Text(
+                                    text = ch.toString(),
+                                    fontSize = 21.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = ForestTealDark,
+                                    textAlign = TextAlign.Center
+                                )
+                            } else if (isActive) {
+                                Box(
+                                    modifier = Modifier
+                                        .width(2.dp)
+                                        .height(22.dp)
+                                        .graphicsLayer { alpha = cursorAlpha }
+                                        .clip(RoundedCornerShape(99.dp))
+                                        .background(ForestTeal)
+                                )
+                            } else {
+                                Box(
+                                    modifier = Modifier
+                                        .size(6.dp)
+                                        .clip(CircleShape)
+                                        .background(Color(0x2411181C))
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        )
+    }
+}
+
+/* Luxury Rounded ModalBottomSheet Wrapper (replaces plain AlertDialogs) */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun PremiumBottomSheet(
+    onDismissRequest: () -> Unit,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    ModalBottomSheet(
+        onDismissRequest = onDismissRequest,
+        sheetState = sheetState,
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        containerColor = PureWhite,
+        scrimColor = Color(0x780D1615),
+        dragHandle = {
+            Box(
+                modifier = Modifier
+                    .padding(top = 12.dp, bottom = 6.dp)
+                    .width(42.dp)
+                    .height(4.5.dp)
+                    .clip(RoundedCornerShape(99.dp))
+                    .background(Color(0x2E11181C))
+            )
+        }
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .imePadding()
+                .verticalScroll(rememberScrollState())
+                .padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 26.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+            content = content
+        )
+    }
 }
 
 /* Spring-bouncy Elevated Glow Card matching Web AnimatedCard */
@@ -268,6 +861,24 @@ fun MetallicWalletPass(
         Modifier
     }
 
+    val sheenTransition = rememberInfiniteTransition(label = "pass-sheen")
+    val sheenOffset by sheenTransition.animateFloat(
+        initialValue = -520f,
+        targetValue = 1100f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 5200, delayMillis = 1600, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "sheen-x"
+    )
+    val sheenBrush = remember {
+        Brush.linearGradient(
+            colors = listOf(Color.Transparent, Color(0x18FFFFFF), Color(0x26FFFFFF), Color.Transparent),
+            start = Offset(0f, 0f),
+            end = Offset(240f, 320f)
+        )
+    }
+
     Box(
         modifier = modifier
             .fillMaxWidth()
@@ -285,6 +896,14 @@ fun MetallicWalletPass(
             .background(Brush.linearGradient(colors))
             .then(clickMod)
     ) {
+        // Subtle GPU metallic light sweep across the pass
+        Box(
+            modifier = Modifier
+                .width(220.dp)
+                .fillMaxHeight()
+                .graphicsLayer { translationX = sheenOffset }
+                .background(sheenBrush)
+        )
         // Specular radial sheen circle top-right matching Web .wallet-pass::after
         Box(
             modifier = Modifier
@@ -731,7 +1350,7 @@ fun AnimatedFloatingBottomBar(
 }
 
 /* ==========================================================================
-   LOCAL PIN APP LOCK OVERLAY (4-Digit Security Lock)
+   LOCAL PIN APP LOCK OVERLAY (4-Digit Security Lock with Spring + Error Shake)
    ========================================================================== */
 @Composable
 fun AppPinLockScreen(
@@ -740,11 +1359,15 @@ fun AppPinLockScreen(
     onUnlocked: () -> Unit,
     onLogoutInstead: () -> Unit
 ) {
+    val haptic = LocalHapticFeedback.current
+    val scope = rememberCoroutineScope()
     var pin by remember { mutableStateOf("") }
     var errorMsg by remember { mutableStateOf<String?>(null) }
+    val shakeOffset = remember { Animatable(0f) }
 
     fun pushDigit(d: String) {
         if (pin.length >= 4) return
+        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
         val next = pin + d
         pin = next
         errorMsg = null
@@ -752,8 +1375,14 @@ fun AppPinLockScreen(
             if (onVerifyPin(next)) {
                 onUnlocked()
             } else {
+                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                 errorMsg = "PIN salah. Coba lagi."
                 pin = ""
+                scope.launch {
+                    listOf(-18f, 18f, -12f, 12f, -6f, 0f).forEach { target ->
+                        shakeOffset.animateTo(target, tween(45))
+                    }
+                }
             }
         }
     }
@@ -764,33 +1393,65 @@ fun AppPinLockScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
-            Box(
-                modifier = Modifier.size(64.dp).clip(CircleShape).background(ForestTealTint),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(Icons.Default.Lock, null, tint = ForestTeal, modifier = Modifier.size(30.dp))
+            MotionReveal(index = 0) {
+                Box(
+                    modifier = Modifier
+                        .size(72.dp)
+                        .shadow(10.dp, CircleShape, ambientColor = ForestTeal.copy(alpha = 0.3f))
+                        .clip(CircleShape)
+                        .background(Brush.linearGradient(listOf(ForestTealBright, ForestTeal))),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(Icons.Default.Lock, null, tint = PureWhite, modifier = Modifier.size(32.dp))
+                }
             }
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(18.dp))
             Text("Kunci Keamanan LaundryKu", fontSize = 21.sp, fontWeight = FontWeight.ExtraBold, color = InkPrimary)
             Text("Masukkan PIN 4 digit untuk akun $userName", fontSize = 13.sp, color = InkSecondary)
-            Spacer(Modifier.height(22.dp))
+            Spacer(Modifier.height(24.dp))
 
-            Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                modifier = Modifier.graphicsLayer { translationX = shakeOffset.value }
+            ) {
                 repeat(4) { idx ->
                     val filled = idx < pin.length
+                    val dotScale by animateFloatAsState(
+                        targetValue = if (filled) 1.25f else 1f,
+                        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
+                        label = "pin-dot-$idx"
+                    )
+                    val dotColor by animateColorAsState(
+                        targetValue = when {
+                            errorMsg != null -> StatusDanger
+                            filled -> ForestTeal
+                            else -> SoftTray
+                        },
+                        animationSpec = tween(180),
+                        label = "pin-col-$idx"
+                    )
                     Box(
                         modifier = Modifier
                             .size(16.dp)
+                            .graphicsLayer {
+                                scaleX = dotScale
+                                scaleY = dotScale
+                            }
                             .clip(CircleShape)
-                            .background(if (filled) ForestTeal else SoftTray)
+                            .background(dotColor)
                             .border(1.5.dp, if (filled) ForestTeal else HairlineBorder, CircleShape)
                     )
                 }
             }
 
-            if (errorMsg != null) {
-                Spacer(Modifier.height(10.dp))
-                Text(errorMsg!!, color = StatusDanger, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            AnimatedVisibility(visible = errorMsg != null, enter = fadeIn() + scaleIn(), exit = fadeOut()) {
+                Text(
+                    errorMsg.orEmpty(),
+                    color = StatusDanger,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(top = 12.dp)
+                )
             }
 
             Spacer(Modifier.height(28.dp))
@@ -802,18 +1463,31 @@ fun AppPinLockScreen(
                             if (key.isEmpty()) {
                                 Spacer(Modifier.size(68.dp))
                             } else {
+                                val interaction = remember { MutableInteractionSource() }
+                                val pressed by interaction.collectIsPressedAsState()
+                                val keyScale by animateFloatAsState(
+                                    targetValue = if (pressed) 0.90f else 1f,
+                                    animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessHigh),
+                                    label = "key-$key"
+                                )
                                 Surface(
                                     modifier = Modifier
                                         .size(68.dp)
+                                        .graphicsLayer {
+                                            scaleX = keyScale
+                                            scaleY = keyScale
+                                        }
                                         .clip(CircleShape)
-                                        .clickable {
+                                        .clickable(interactionSource = interaction, indication = null) {
                                             if (key == "DEL") {
+                                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                                 if (pin.isNotEmpty()) pin = pin.dropLast(1)
                                             } else pushDigit(key)
                                         },
                                     shape = CircleShape,
-                                    color = PureWhite,
-                                    shadowElevation = 2.dp
+                                    color = if (pressed) ForestTealTint else PureWhite,
+                                    border = BorderStroke(1.dp, HairlineBorder),
+                                    shadowElevation = if (pressed) 0.dp else 4.dp
                                 ) {
                                     Box(contentAlignment = Alignment.Center) {
                                         if (key == "DEL") {

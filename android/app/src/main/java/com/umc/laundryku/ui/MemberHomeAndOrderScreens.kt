@@ -7,6 +7,14 @@ import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.animateIntAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
@@ -16,10 +24,13 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
@@ -37,8 +48,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -135,137 +148,174 @@ fun MemberHomeScreen(
 
             // Full-Width Forest Teal LIVE Activity Hero Card (or Rewards Pass)
             item {
-                if (featured != null) {
-                    MetallicWalletPass(variant = PassVariant.EMERALD, onClick = { onOpenOrderDetail(featured.id) }) {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                            StatusPill("LIVE · ${statusLabel(featured.status).uppercase()}", Color(0x2EFFFFFF), PureWhite)
+                MotionReveal(index = 0) {
+                    if (featured != null) {
+                        MetallicWalletPass(variant = PassVariant.EMERALD, onClick = { onOpenOrderDetail(featured.id) }) {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                Row(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(99.dp))
+                                        .background(Color(0x2EFFFFFF))
+                                        .padding(horizontal = 10.dp, vertical = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                ) {
+                                    PulsingLiveDot(color = MintGlow, size = 6.dp)
+                                    Text("LIVE · ${statusLabel(featured.status).uppercase()}", fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, color = PureWhite)
+                                }
+                                Text(
+                                    formatRupiah(if (featured.grandTotal > 0) featured.grandTotal else featured.totalAmount),
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = PureWhite,
+                                    fontSize = 14.sp
+                                )
+                            }
+                            Spacer(Modifier.height(12.dp))
                             Text(
-                                formatRupiah(if (featured.grandTotal > 0) featured.grandTotal else featured.totalAmount),
+                                featured.items.joinToString(", ") { "${it.serviceName} · ${if (it.qty % 1.0 == 0.0) it.qty.toInt() else it.qty} ${it.unit}" },
+                                fontSize = 19.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 color = PureWhite,
-                                fontSize = 14.sp
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
                             )
+                            Text(
+                                "${featured.ticketCode} · ${if (featured.paymentStatus == "lunas") "Lunas Terverifikasi" else "Menunggu Pembayaran"}",
+                                fontSize = 12.5.sp,
+                                color = Color(0xD9FFFFFF)
+                            )
+                            Spacer(Modifier.height(16.dp))
+                            LiveActivityStageTrack(featured.status)
                         }
-                        Spacer(Modifier.height(12.dp))
-                        Text(
-                            featured.items.joinToString(", ") { "${it.serviceName} · ${if (it.qty % 1.0 == 0.0) it.qty.toInt() else it.qty} ${it.unit}" },
-                            fontSize = 19.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = PureWhite,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Text(
-                            "${featured.ticketCode} · ${if (featured.paymentStatus == "lunas") "Lunas Terverifikasi" else "Menunggu Pembayaran"}",
-                            fontSize = 12.5.sp,
-                            color = Color(0xD9FFFFFF)
-                        )
-                        Spacer(Modifier.height(16.dp))
-                        LiveActivityStageTrack(featured.status)
-                    }
-                } else {
-                    MetallicWalletPass(variant = PassVariant.EMERALD) {
-                        Text(
-                            "LAUNDRYKU REWARDS · ${(user?.tier ?: "Bronze").uppercase()}",
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = MintGlow
-                        )
-                        Spacer(Modifier.height(4.dp))
-                        Text("${user?.points ?: 0} Poin", fontSize = 32.sp, fontWeight = FontWeight.ExtraBold, color = PureWhite)
-                        Text("Gratis ongkir antar-jemput mulai Rp 50.000", fontSize = 13.sp, color = Color(0xDCFFFFFF))
-                        Spacer(Modifier.height(14.dp))
-                        Button(
-                            onClick = { onOpenOrderCreate(null) },
-                            colors = ButtonDefaults.buttonColors(containerColor = PureWhite, contentColor = ForestTeal),
-                            shape = RoundedCornerShape(99.dp)
-                        ) {
-                            Icon(Icons.Default.Add, null, modifier = Modifier.size(17.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text("Pesan Sekarang", fontWeight = FontWeight.ExtraBold)
+                    } else {
+                        MetallicWalletPass(variant = PassVariant.EMERALD) {
+                            Text(
+                                "LAUNDRYKU REWARDS · ${(user?.tier ?: "Bronze").uppercase()}",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = MintGlow
+                            )
+                            Spacer(Modifier.height(4.dp))
+                            Text("${user?.points ?: 0} Poin", fontSize = 32.sp, fontWeight = FontWeight.ExtraBold, color = PureWhite)
+                            Text("Gratis ongkir antar-jemput mulai Rp 50.000", fontSize = 13.sp, color = Color(0xDCFFFFFF))
+                            Spacer(Modifier.height(14.dp))
+                            Button(
+                                onClick = { onOpenOrderCreate(null) },
+                                colors = ButtonDefaults.buttonColors(containerColor = PureWhite, contentColor = ForestTeal),
+                                shape = RoundedCornerShape(99.dp)
+                            ) {
+                                Icon(Icons.Default.Add, null, modifier = Modifier.size(17.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text("Pesan Sekarang", fontWeight = FontWeight.ExtraBold)
+                            }
                         }
                     }
                 }
             }
 
-            // Flagship Swipeable HorizontalPager Layanan Populer with Depth Scale Animation
+            // Flagship Swipeable HorizontalPager Layanan Populer with Depth Scale + Animated Pill Indicator
             if (state.services.isNotEmpty()) {
                 item {
-                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Bottom) {
-                            Column {
-                                Text("GESER UNTUK PILIH CEPAT", fontSize = 10.5.sp, fontWeight = FontWeight.ExtraBold, color = ForestTeal)
-                                Text("Layanan Populer", fontSize = 19.sp, fontWeight = FontWeight.ExtraBold)
+                    MotionReveal(index = 1) {
+                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Bottom) {
+                                Column {
+                                    Text("GESER UNTUK PILIH CEPAT", fontSize = 10.5.sp, fontWeight = FontWeight.ExtraBold, color = ForestTeal)
+                                    Text("Layanan Populer", fontSize = 19.sp, fontWeight = FontWeight.ExtraBold)
+                                }
+                                TextButton(onClick = { onOpenOrderCreate(null) }) {
+                                    Text("Semua", color = ForestTeal, fontWeight = FontWeight.Bold)
+                                }
                             }
-                            TextButton(onClick = { onOpenOrderCreate(null) }) {
-                                Text("Semua", color = ForestTeal, fontWeight = FontWeight.Bold)
-                            }
-                        }
 
-                        val pagerState = rememberPagerState(pageCount = { state.services.size })
-                        HorizontalPager(
-                            state = pagerState,
-                            contentPadding = PaddingValues(end = 56.dp),
-                            pageSpacing = 14.dp,
-                            modifier = Modifier.fillMaxWidth()
-                        ) { page ->
-                            val svc = state.services[page]
-                            val pageOffset = ((pagerState.currentPage - page) + pagerState.currentPageOffsetFraction).absoluteValue
-                            val scale = 1f - (pageOffset.coerceIn(0f, 1f) * 0.06f)
-                            val alpha = 1f - (pageOffset.coerceIn(0f, 1f) * 0.18f)
+                            val pagerState = rememberPagerState(pageCount = { state.services.size })
+                            HorizontalPager(
+                                state = pagerState,
+                                contentPadding = PaddingValues(end = 56.dp),
+                                pageSpacing = 14.dp,
+                                modifier = Modifier.fillMaxWidth()
+                            ) { page ->
+                                val svc = state.services[page]
+                                val pageOffset = ((pagerState.currentPage - page) + pagerState.currentPageOffsetFraction).absoluteValue
+                                val scale = 1f - (pageOffset.coerceIn(0f, 1f) * 0.06f)
+                                val alpha = 1f - (pageOffset.coerceIn(0f, 1f) * 0.18f)
 
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(210.dp)
-                                    .graphicsLayer {
-                                        scaleX = scale
-                                        scaleY = scale
-                                        this.alpha = alpha
-                                    }
-                                    .clip(RoundedCornerShape(24.dp))
-                                    .clickable { onOpenOrderCreate(svc.id) }
-                            ) {
-                                Image(
-                                    painter = painterResource(servicePhotoDrawable(svc.imageKey, svc.category)),
-                                    contentDescription = svc.name,
-                                    contentScale = ContentScale.Crop,
-                                    modifier = Modifier.fillMaxSize()
-                                )
                                 Box(
                                     modifier = Modifier
-                                        .fillMaxSize()
-                                        .background(Brush.verticalGradient(listOf(Color(0x1411181C), Color(0xDB11181C))))
-                                        .padding(16.dp)
+                                        .fillMaxWidth()
+                                        .height(210.dp)
+                                        .graphicsLayer {
+                                            scaleX = scale
+                                            scaleY = scale
+                                            this.alpha = alpha
+                                        }
+                                        .clip(RoundedCornerShape(24.dp))
+                                        .clickable { onOpenOrderCreate(svc.id) }
                                 ) {
+                                    Image(
+                                        painter = painterResource(servicePhotoDrawable(svc.imageKey, svc.category)),
+                                        contentDescription = svc.name,
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier.fillMaxSize()
+                                    )
                                     Box(
                                         modifier = Modifier
-                                            .align(Alignment.TopStart)
-                                            .clip(RoundedCornerShape(99.dp))
-                                            .background(Color(0x5211181C))
-                                            .padding(horizontal = 10.dp, vertical = 5.dp)
+                                            .fillMaxSize()
+                                            .background(Brush.verticalGradient(listOf(Color(0x1411181C), Color(0xDB11181C))))
+                                            .padding(16.dp)
                                     ) {
-                                        Text("${svc.etaHours} Jam · ${svc.category}", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = PureWhite)
-                                    }
-                                    Row(
-                                        modifier = Modifier.align(Alignment.BottomStart).fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.Bottom
-                                    ) {
-                                        Column(Modifier.weight(1f)) {
-                                            Text(svc.name, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, color = PureWhite, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                            Text("${formatRupiah(svc.price)} / ${svc.unit}", fontSize = 13.5.sp, fontWeight = FontWeight.Bold, color = MintGlow)
-                                        }
                                         Box(
                                             modifier = Modifier
-                                                .size(38.dp)
-                                                .clip(CircleShape)
-                                                .background(PureWhite),
-                                            contentAlignment = Alignment.Center
+                                                .align(Alignment.TopStart)
+                                                .clip(RoundedCornerShape(99.dp))
+                                                .background(Color(0x5211181C))
+                                                .padding(horizontal = 10.dp, vertical = 5.dp)
                                         ) {
-                                            Icon(Icons.Default.Add, "Pesan", tint = ForestTeal, modifier = Modifier.size(20.dp))
+                                            Text("${svc.etaHours} Jam · ${svc.category}", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = PureWhite)
+                                        }
+                                        Row(
+                                            modifier = Modifier.align(Alignment.BottomStart).fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.Bottom
+                                        ) {
+                                            Column(Modifier.weight(1f)) {
+                                                Text(svc.name, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, color = PureWhite, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                                Text("${formatRupiah(svc.price)} / ${svc.unit}", fontSize = 13.5.sp, fontWeight = FontWeight.Bold, color = MintGlow)
+                                            }
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(38.dp)
+                                                    .clip(CircleShape)
+                                                    .background(PureWhite),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                Icon(Icons.Default.Add, "Pesan", tint = ForestTeal, modifier = Modifier.size(20.dp))
+                                            }
                                         }
                                     }
+                                }
+                            }
+
+                            // Spring-morphing Pager Dot Indicators
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                repeat(state.services.size.coerceAtMost(8)) { idx ->
+                                    val active = pagerState.currentPage == idx
+                                    val dotW by animateDpAsState(
+                                        targetValue = if (active) 22.dp else 7.dp,
+                                        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
+                                        label = "pager-dot-$idx"
+                                    )
+                                    Box(
+                                        modifier = Modifier
+                                            .height(6.dp)
+                                            .width(dotW)
+                                            .clip(RoundedCornerShape(99.dp))
+                                            .background(if (active) ForestTeal else Color(0x2811181C))
+                                    )
                                 }
                             }
                         }
@@ -275,37 +325,42 @@ fun MemberHomeScreen(
 
             // Grouped iOS Inset Card: PROMO, ALAMAT & GARANSI
             item {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("PROMO, ALAMAT & GARANSI", fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, color = InkMuted)
-                    BouncyGlowCard(cornerRadius = 22.dp) {
-                        state.vouchers.firstOrNull()?.let { v ->
+                MotionReveal(index = 2) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("PROMO, ALAMAT & GARANSI", fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, color = InkMuted)
+                        BouncyGlowCard(cornerRadius = 22.dp) {
+                            state.vouchers.firstOrNull()?.let { v ->
+                                GroupedRowItem(
+                                    icon = Icons.Default.LocalOffer,
+                                    iconBg = TerracottaTint,
+                                    iconFg = Terracotta,
+                                    title = "${v.code} · ${v.title}",
+                                    subtitle = "Min. transaksi ${formatRupiah(v.minOrder)}",
+                                    badgeText = "Promo",
+                                    badgeBg = TerracottaTint,
+                                    badgeFg = Terracotta,
+                                    onClick = { onOpenOrderCreate(null) }
+                                )
+                                HorizontalDivider(color = HairlineBorder)
+                            }
                             GroupedRowItem(
-                                icon = Icons.Default.LocalOffer,
-                                iconBg = TerracottaTint,
-                                iconFg = Terracotta,
-                                title = "${v.code} · ${v.title}",
-                                subtitle = "Min. transaksi ${formatRupiah(v.minOrder)}",
-                                onClick = { onOpenOrderCreate(null) }
+                                icon = Icons.Default.LocationOn,
+                                iconBg = ForestTealTint,
+                                iconFg = ForestTeal,
+                                title = defaultAddr?.let { "${it.label} · ${it.recipientName}" } ?: "Tambah Alamat Penjemputan",
+                                subtitle = defaultAddr?.fullAddress ?: "Simpan titik alamat Cirebon untuk pesan 1 klik",
+                                onClick = onOpenAddresses
                             )
                             HorizontalDivider(color = HairlineBorder)
+                            GroupedRowItem(
+                                icon = Icons.Default.VerifiedUser,
+                                iconBg = StatusWarnBg,
+                                iconFg = StatusWarn,
+                                title = "Komplain & Garansi Cuci Ulang",
+                                subtitle = "Laporkan kendala pakaian & pantau tindak lanjut outlet",
+                                onClick = onOpenComplaints
+                            )
                         }
-                        GroupedRowItem(
-                            icon = Icons.Default.LocationOn,
-                            iconBg = ForestTealTint,
-                            iconFg = ForestTeal,
-                            title = defaultAddr?.let { "${it.label} · ${it.recipientName}" } ?: "Tambah Alamat Penjemputan",
-                            subtitle = defaultAddr?.fullAddress ?: "Simpan titik alamat Cirebon untuk pesan 1 klik",
-                            onClick = onOpenAddresses
-                        )
-                        HorizontalDivider(color = HairlineBorder)
-                        GroupedRowItem(
-                            icon = Icons.Default.VerifiedUser,
-                            iconBg = StatusWarnBg,
-                            iconFg = StatusWarn,
-                            title = "Komplain & Garansi Cuci Ulang",
-                            subtitle = "Laporkan kendala pakaian & pantau tindak lanjut outlet",
-                            onClick = onOpenComplaints
-                        )
                     }
                 }
             }
@@ -368,44 +423,44 @@ fun MemberHomeScreen(
     }
 
     if (notifDialogOpen) {
-        AlertDialog(
-            onDismissRequest = { notifDialogOpen = false },
-            title = {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Text("Notifikasi (${state.notifications.size})", fontWeight = FontWeight.ExtraBold, fontSize = 18.sp)
-                    if (state.unreadNotifications > 0) {
-                        TextButton(onClick = onMarkAllNotifRead) { Text("Tandai Dibaca", fontSize = 12.sp) }
-                    }
-                }
-            },
-            text = {
-                if (state.notifications.isEmpty()) {
-                    Text("Belum ada notifikasi baru.", color = InkMuted)
-                } else {
-                    LazyColumn(modifier = Modifier.heightIn(max = 320.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        items(state.notifications) { n ->
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(14.dp))
-                                    .background(if (n.isRead) WarmAlabaster else ForestTealTint)
-                                    .clickable {
-                                        notifDialogOpen = false
-                                        n.orderId?.let { onOpenOrderDetail(it) }
-                                    }
-                                    .padding(12.dp)
-                            ) {
-                                Text(n.title, fontWeight = FontWeight.Bold, fontSize = 13.5.sp)
-                                Text(n.message, fontSize = 12.5.sp, color = InkSecondary)
-                            }
+        PremiumBottomSheet(onDismissRequest = { notifDialogOpen = false }) {
+            SecurityHeroBanner(
+                icon = Icons.Default.Notifications,
+                title = "Notifikasi (${state.notifications.size})",
+                subtitle = "Pembaruan status penjemputan, pencucian, dan pembayaran Anda",
+                tone = HeroTone.EMERALD
+            )
+            if (state.unreadNotifications > 0) {
+                FilledTonalButton(
+                    onClick = onMarkAllNotifRead,
+                    shape = RoundedCornerShape(99.dp),
+                    modifier = Modifier.align(Alignment.End)
+                ) { Text("Tandai Semua Dibaca", fontSize = 12.sp, fontWeight = FontWeight.Bold) }
+            }
+            if (state.notifications.isEmpty()) {
+                Text("Belum ada notifikasi baru.", color = InkMuted, modifier = Modifier.padding(vertical = 12.dp))
+            } else {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    state.notifications.take(15).forEach { n ->
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(if (n.isRead) Color(0xFFF6F5F1) else ForestTealTint)
+                                .clickable {
+                                    notifDialogOpen = false
+                                    n.orderId?.let { onOpenOrderDetail(it) }
+                                }
+                                .padding(13.dp),
+                            verticalArrangement = Arrangement.spacedBy(3.dp)
+                        ) {
+                            Text(n.title, fontWeight = FontWeight.ExtraBold, fontSize = 13.5.sp, color = InkPrimary)
+                            Text(n.message, fontSize = 12.5.sp, color = InkSecondary)
                         }
                     }
                 }
-            },
-            confirmButton = {
-                TextButton(onClick = { notifDialogOpen = false }) { Text("Tutup") }
             }
-        )
+        }
     }
 }
 
@@ -417,25 +472,47 @@ fun GroupedRowItem(
     title: String,
     subtitle: String,
     titleColor: Color = InkPrimary,
+    badgeText: String? = null,
+    badgeBg: Color = ForestTealTint,
+    badgeFg: Color = ForestTeal,
     onClick: () -> Unit
 ) {
+    val haptic = LocalHapticFeedback.current
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed) 0.985f else 1f,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessHigh),
+        label = "row-press"
+    )
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
+            .background(if (pressed) Color(0x0A156156) else Color.Transparent)
+            .clickable(interactionSource = interaction, indication = null) {
+                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                onClick()
+            }
             .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Box(
-            modifier = Modifier.size(38.dp).clip(RoundedCornerShape(12.dp)).background(iconBg),
+            modifier = Modifier.size(40.dp).clip(RoundedCornerShape(13.dp)).background(iconBg),
             contentAlignment = Alignment.Center
         ) {
             Icon(icon, null, tint = iconFg, modifier = Modifier.size(20.dp))
         }
-        Column(Modifier.weight(1f)) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
             Text(title, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = titleColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(subtitle, fontSize = 12.sp, color = InkMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        if (!badgeText.isNullOrBlank()) {
+            StatusPill(badgeText, badgeBg, badgeFg)
         }
         Icon(Icons.Default.ChevronRight, null, tint = InkMuted, modifier = Modifier.size(18.dp))
     }
@@ -508,22 +585,36 @@ fun CreateOrderScreen(
                     Text("Buat Pesanan", fontSize = 21.sp, fontWeight = FontWeight.ExtraBold)
                     StatusPill("Langkah $step / 4", ForestTealTint, ForestTeal)
                 }
-                Row(
-                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(99.dp)).background(SoftTray).padding(4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                BoxWithConstraints(
+                    modifier = Modifier.fillMaxWidth().height(40.dp).clip(RoundedCornerShape(99.dp)).background(SoftTray).padding(4.dp)
                 ) {
-                    listOf(1 to "Layanan", 2 to "Alamat", 3 to "Voucher", 4 to "Bayar").forEach { (num, lbl) ->
-                        val active = step == num
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .clip(RoundedCornerShape(99.dp))
-                                .background(if (active) PureWhite else Color.Transparent)
-                                .clickable { if (num == 1 || cart.isNotEmpty()) step = num }
-                                .padding(vertical = 8.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(lbl, fontSize = 12.sp, fontWeight = if (active) FontWeight.ExtraBold else FontWeight.SemiBold, color = if (active) InkPrimary else InkMuted)
+                    val slotW = maxWidth / 4
+                    val pillOffset by animateDpAsState(
+                        targetValue = slotW * (step - 1),
+                        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow),
+                        label = "wizard-pill"
+                    )
+                    Box(
+                        modifier = Modifier
+                            .offset(x = pillOffset)
+                            .width(slotW)
+                            .fillMaxHeight()
+                            .clip(RoundedCornerShape(99.dp))
+                            .background(PureWhite)
+                    )
+                    Row(modifier = Modifier.fillMaxSize()) {
+                        listOf(1 to "Layanan", 2 to "Alamat", 3 to "Voucher", 4 to "Bayar").forEach { (num, lbl) ->
+                            val active = step == num
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxHeight()
+                                    .clip(RoundedCornerShape(99.dp))
+                                    .clickable { if (num == 1 || cart.isNotEmpty()) step = num },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(lbl, fontSize = 12.sp, fontWeight = if (active) FontWeight.ExtraBold else FontWeight.SemiBold, color = if (active) ForestTeal else InkMuted)
+                            }
                         }
                     }
                 }
@@ -884,7 +975,12 @@ fun CreateOrderScreen(
                 }
             }
 
-            // Sticky Bottom CTA Bar
+            // Sticky Bottom CTA Bar with Rolling Animated Total
+            val animatedTotal by animateIntAsState(
+                targetValue = if (step == 4) grandTotal else totalAmount,
+                animationSpec = tween(320, easing = FastOutSlowInEasing),
+                label = "wizard-total"
+            )
             Surface(color = PureWhite, shadowElevation = 10.dp) {
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 12.dp),
@@ -893,7 +989,7 @@ fun CreateOrderScreen(
                 ) {
                     Column {
                         Text(if (step == 4) "Total Bayar" else "Estimasi (${cart.size} item)", fontSize = 11.5.sp, color = InkMuted, fontWeight = FontWeight.SemiBold)
-                        Text(formatRupiah(if (step == 4) grandTotal else totalAmount), fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = ForestTeal)
+                        Text(formatRupiah(animatedTotal), fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = ForestTeal)
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         if (step > 1) {
@@ -966,8 +1062,9 @@ fun MemberOrdersScreen(
                     }
                 }
             }
-            items(state.orders) { o ->
-                BouncyGlowCard(cornerRadius = 20.dp, onClick = { onOpenOrderDetail(o.id) }) {
+            itemsIndexed(state.orders) { idx, o ->
+                MotionReveal(index = idx.coerceAtMost(6), delayStepMs = 35) {
+                    BouncyGlowCard(cornerRadius = 20.dp, onClick = { onOpenOrderDetail(o.id) }) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                             Text(o.ticketCode, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
@@ -986,6 +1083,7 @@ fun MemberOrdersScreen(
                                 PaymentLogoPill(channel = ch, width = 52.dp, height = 24.dp)
                             }
                         }
+                    }
                     }
                 }
             }
