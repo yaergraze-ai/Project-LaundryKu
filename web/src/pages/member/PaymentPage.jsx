@@ -210,7 +210,7 @@ export function PaymentPage() {
                 </button>
               </div>
             ) : isCod ? (
-              <div className="wallet-pass wallet-pass-emerald">
+              <div className="wallet-pass wallet-pass-qris">
                 <div style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
                   <PaymentLogo channel="cod" size="lg" onDark />
                   <div>
