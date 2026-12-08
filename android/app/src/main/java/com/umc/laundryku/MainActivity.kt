@@ -475,6 +475,7 @@ private fun AuthenticatedShell(state: UiState, vm: LaundryViewModel) {
                                         currentTab = "create"
                                     },
                                     onOpenOrderDetail = { detailOrderId = it },
+                                    onOpenVouchers = { subPage = "points" },
                                     onOpenAddresses = { subPage = "addresses" },
                                     onOpenComplaints = { subPage = "member_complaints" },
                                     onMarkAllNotifRead = { vm.markAllNotificationsRead() }

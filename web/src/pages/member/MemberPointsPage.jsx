@@ -70,7 +70,7 @@ export function MemberPointsPage() {
     <PageTransition>
       <div style={{ maxWidth: 820, margin: '0 auto', display: 'flex', flexDirection: 'column', gap: 18 }}>
         <div>
-          <h1 style={{ margin: 0, fontSize: 'clamp(24px, 3vw, 30px)', fontWeight: 800 }}>Poin & Hadiah Pelanggan</h1>
+          <h1 style={{ margin: 0, fontSize: 'clamp(24px, 3vw, 30px)', fontWeight: 800 }}>Voucher &amp; Poin Pelanggan</h1>
           <p style={{ margin: '4px 0 0', fontSize: 13.5, color: 'var(--ink-secondary)' }}>
             Kumpulkan 1 poin setiap transaksi lunas Rp 1.000, lalu tukarkan menjadi voucher potongan cucian.
           </p>

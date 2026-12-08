@@ -94,6 +94,7 @@ fun MemberHomeScreen(
     onRefresh: () -> Unit,
     onOpenOrderCreate: (String?) -> Unit,
     onOpenOrderDetail: (String) -> Unit,
+    onOpenVouchers: () -> Unit = {},
     onOpenAddresses: () -> Unit,
     onOpenComplaints: () -> Unit,
     onMarkAllNotifRead: () -> Unit
@@ -367,20 +368,26 @@ fun MemberHomeScreen(
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("PROMO, ALAMAT & GARANSI", fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, color = InkMuted)
                         BouncyGlowCard(cornerRadius = 22.dp) {
-                            state.vouchers.firstOrNull()?.let { v ->
-                                GroupedRowItem(
-                                    icon = Icons.Default.LocalOffer,
-                                    iconBg = TerracottaTint,
-                                    iconFg = Terracotta,
-                                    title = "${v.code} · ${v.title}",
-                                    subtitle = "Min. transaksi ${formatRupiah(v.minOrder)}",
-                                    badgeText = "Promo",
-                                    badgeBg = TerracottaTint,
-                                    badgeFg = Terracotta,
-                                    onClick = { onOpenOrderCreate(null) }
-                                )
-                                HorizontalDivider(color = HairlineBorder)
+                            val topV = state.vouchers.firstOrNull()
+                            val vSubtitle = if (topV != null) {
+                                val rem = topV.remainingQuota ?: (topV.quota - topV.usedCount).coerceAtLeast(0)
+                                val exp = formatVoucherExpiryLabel(topV.expiresAt)
+                                "${topV.code} · Sisa $rem · ${exp.label}"
+                            } else {
+                                "Lihat semua voucher aktif, sisa kuota, masa berlaku & tukar poin"
                             }
+                            GroupedRowItem(
+                                icon = Icons.Default.LocalOffer,
+                                iconBg = TerracottaTint,
+                                iconFg = Terracotta,
+                                title = "Voucher & Promo Aktif",
+                                subtitle = vSubtitle,
+                                badgeText = "${state.vouchers.size} Aktif",
+                                badgeBg = TerracottaTint,
+                                badgeFg = Terracotta,
+                                onClick = onOpenVouchers
+                            )
+                            HorizontalDivider(color = HairlineBorder)
                             GroupedRowItem(
                                 icon = Icons.Default.LocationOn,
                                 iconBg = ForestTealTint,

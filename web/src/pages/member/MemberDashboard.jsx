@@ -16,7 +16,7 @@ import {
 import { useAuth } from '../../context/AuthContext.jsx';
 import { useToast } from '../../context/ToastContext.jsx';
 import { api } from '../../lib/api.js';
-import { formatRupiah, ORDER_STATUS_META } from '../../lib/format.js';
+import { formatRupiah, formatVoucherExpiry, ORDER_STATUS_META } from '../../lib/format.js';
 
 export function MemberDashboard() {
   const { user, refreshUser } = useAuth();
@@ -31,7 +31,7 @@ export function MemberDashboard() {
     Promise.all([
       api.get('/api/orders').then((r) => setOrders(r.data || [])),
       api.get('/api/services').then((r) => setServices(r.data || [])),
-      api.get('/api/vouchers').then((r) => setVouchers((r.data || []).slice(0, 2))),
+      api.get('/api/vouchers').then((r) => setVouchers(r.data || [])),
     ])
       .catch((err) => showToast(err.message || 'Gagal memuat beranda member.', 'error'))
       .finally(() => setLoading(false));
@@ -196,20 +196,27 @@ export function MemberDashboard() {
             PROMO, ALAMAT & GARANSI
           </div>
           <div className="ios-grouped-list">
-            {vouchers[0] && (
-              <Link to={`/member/pesan?voucher=${encodeURIComponent(vouchers[0].code)}`} className="ios-grouped-row">
-                <div style={{ display: 'flex', alignItems: 'center', gap: 12, minWidth: 0 }}>
-                  <div style={{ width: 38, height: 38, borderRadius: 12, background: 'var(--accent-terracotta-tint)', color: 'var(--accent-terracotta)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                    <Tag size={18} />
+            <Link to="/member/poin" className="ios-grouped-row">
+              <div style={{ display: 'flex', alignItems: 'center', gap: 12, minWidth: 0 }}>
+                <div style={{ width: 38, height: 38, borderRadius: 12, background: 'var(--accent-terracotta-tint)', color: 'var(--accent-terracotta)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                  <Tag size={18} />
+                </div>
+                <div style={{ minWidth: 0 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                    <span style={{ fontWeight: 700, fontSize: 14 }}>Voucher &amp; Promo Aktif</span>
+                    <span className="badge badge-terracotta" style={{ fontSize: 10.5 }}>
+                      {vouchers.length} Tersedia
+                    </span>
                   </div>
-                  <div style={{ minWidth: 0 }}>
-                    <div style={{ fontWeight: 700, fontSize: 14 }}>{vouchers[0].code} · {vouchers[0].title}</div>
-                    <div style={{ fontSize: 12.5, color: 'var(--ink-muted)' }}>Min. transaksi {formatRupiah(vouchers[0].minOrder)}</div>
+                  <div style={{ fontSize: 12.5, color: 'var(--ink-muted)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                    {vouchers[0]
+                      ? `${vouchers[0].code} · Sisa ${vouchers[0].remainingQuota ?? Math.max(0, (vouchers[0].quota || 0) - (vouchers[0].usedCount || 0))} · ${formatVoucherExpiry(vouchers[0].expiresAt).label}`
+                      : 'Lihat semua voucher aktif, sisa kuota, masa berlaku & tukar poin'}
                   </div>
                 </div>
-                <ChevronRight size={17} color="var(--ink-muted)" />
-              </Link>
-            )}
+              </div>
+              <ChevronRight size={17} color="var(--ink-muted)" />
+            </Link>
             <Link to="/member/alamat" className="ios-grouped-row">
               <div style={{ display: 'flex', alignItems: 'center', gap: 12, minWidth: 0 }}>
                 <div style={{ width: 38, height: 38, borderRadius: 12, background: 'var(--brand-tint)', color: 'var(--brand-primary)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>

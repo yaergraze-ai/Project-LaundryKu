@@ -88,7 +88,7 @@ fun MemberPointsScreen(
             contentPadding = PaddingValues(18.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            item { SubPageTopBar("Poin & Tukar Hadiah", onBack) }
+            item { SubPageTopBar("Voucher & Poin Saya", onBack) }
 
             item {
                 MotionReveal(index = 0) {

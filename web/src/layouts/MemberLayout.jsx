@@ -70,7 +70,7 @@ export function MemberLayout() {
     { to: '/member', label: 'Beranda', end: true },
     { to: '/member/pesan', label: 'Pesan' },
     { to: '/member/pesanan', label: 'Pesanan' },
-    { to: '/member/poin', label: 'Poin' },
+    { to: '/member/poin', label: 'Voucher & Poin' },
     { to: '/member/alamat', label: 'Alamat' },
     { to: '/member/komplain', label: 'Garansi' },
     { to: '/member/chat', label: 'Chat' },
