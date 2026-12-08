@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -93,7 +94,8 @@ fun CourierTasksScreen(
                     }
                 }
             }
-            items(state.orders) { o ->
+            itemsIndexed(state.orders, key = { _, o -> o.id }) { idx, o ->
+                MotionReveal(index = idx.coerceAtMost(5), delayStepMs = 40, modifier = Modifier.animateItem()) {
                 BouncyGlowCard(cornerRadius = 20.dp) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -144,6 +146,7 @@ fun CourierTasksScreen(
                             }
                         }
                     }
+                }
                 }
             }
             }
@@ -258,7 +261,7 @@ fun OrdersQueueScreen(
                     }
                 }
 
-                items(visibleOrders) { o ->
+                itemsIndexed(visibleOrders, key = { _, o -> o.id }) { idx, o ->
                     val nextPair = when (o.status) {
                         "menunggu_jemput" -> "antrean_cuci" to "Terima Outlet"
                         "antrean_cuci" -> "sedang_dicuci" to "Mulai Cuci"
@@ -268,6 +271,7 @@ fun OrdersQueueScreen(
                         else -> null
                     }
 
+                    MotionReveal(index = idx.coerceAtMost(5), delayStepMs = 35, modifier = Modifier.animateItem()) {
                     BouncyGlowCard(cornerRadius = 20.dp) {
                         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -327,6 +331,7 @@ fun OrdersQueueScreen(
                                 }
                             }
                         }
+                    }
                     }
                 }
             }
@@ -476,7 +481,8 @@ fun ManageServicesScreen(
                             Text("Atur paket, estimasi pengerjaan & harga outlet", fontSize = 12.5.sp, color = InkSecondary)
                         }
                     }
-                items(state.services) { svc ->
+                itemsIndexed(state.services, key = { _, svc -> svc.id }) { idx, svc ->
+                    MotionReveal(index = idx.coerceAtMost(5), delayStepMs = 40, modifier = Modifier.animateItem()) {
                     BouncyGlowCard(cornerRadius = 20.dp) {
                         Row(Modifier.fillMaxWidth().padding(14.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                             Image(
@@ -499,6 +505,7 @@ fun ManageServicesScreen(
                                 }
                             }
                         }
+                    }
                     }
                 }
             }
@@ -601,27 +608,36 @@ fun StatsScreen(
 
             if (stats != null) {
                 item {
-                    MetallicWalletPass(variant = PassVariant.EMERALD) {
-                        Text("TOTAL OMZET LUNAS", fontSize = 11.sp, color = MintGlow, fontWeight = FontWeight.ExtraBold)
-                        Spacer(Modifier.height(4.dp))
-                        Text(formatRupiah(stats.omzetLunas), fontSize = 32.sp, fontWeight = FontWeight.ExtraBold, color = PureWhite)
-                        Text("${stats.completedOrders} selesai · ${stats.activeOrders} aktif · ★ ${stats.averageRating}", fontSize = 13.sp, color = Color(0xDCFFFFFF))
+                    MotionReveal(index = 0) {
+                        MetallicWalletPass(variant = PassVariant.EMERALD) {
+                            Text("TOTAL OMZET LUNAS", fontSize = 11.sp, color = MintGlow, fontWeight = FontWeight.ExtraBold)
+                            Spacer(Modifier.height(4.dp))
+                            Text(formatRupiah(stats.omzetLunas), fontSize = 32.sp, fontWeight = FontWeight.ExtraBold, color = PureWhite)
+                            Text("${stats.completedOrders} selesai · ${stats.activeOrders} aktif · ★ ${stats.averageRating}", fontSize = 13.sp, color = Color(0xDCFFFFFF))
+                        }
                     }
                 }
 
                 item {
-                    BouncyGlowCard(cornerRadius = 22.dp) {
-                        Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Text("Omzet 7 Hari Terakhir", fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
-                            val maxVal = maxOf(1, stats.dailyRevenue.maxOfOrNull { it.omzet } ?: 1)
-                            stats.dailyRevenue.forEach { d ->
-                                val ratio = (d.omzet.toFloat() / maxVal.toFloat()).coerceIn(0.06f, 1f)
-                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                    Text(d.label, modifier = Modifier.width(34.dp), fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                                    Box(Modifier.weight(1f).height(13.dp).clip(RoundedCornerShape(99.dp)).background(SoftTray)) {
-                                        Box(Modifier.fillMaxWidth(ratio).fillMaxHeight().clip(RoundedCornerShape(99.dp)).background(if (d.omzet == maxVal && maxVal > 1) ForestTeal else Color(0xFF72B5A8)))
+                    MotionReveal(index = 1) {
+                        BouncyGlowCard(cornerRadius = 22.dp) {
+                            Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Text("Omzet 7 Hari Terakhir", fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
+                                val maxVal = maxOf(1, stats.dailyRevenue.maxOfOrNull { it.omzet } ?: 1)
+                                stats.dailyRevenue.forEach { d ->
+                                    val ratio = (d.omzet.toFloat() / maxVal.toFloat()).coerceIn(0.06f, 1f)
+                                    val isPeak = d.omzet == maxVal && maxVal > 1
+                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                        Text(d.label, modifier = Modifier.width(34.dp), fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                        AnimatedProgressTrack(
+                                            progress = ratio,
+                                            modifier = Modifier.weight(1f),
+                                            trackColor = SoftTray,
+                                            fillColors = if (isPeak) listOf(ForestTealBright, ForestTeal) else listOf(Color(0xFF8CCAC0), Color(0xFF5FA89C)),
+                                            height = 13.dp
+                                        )
+                                        Text(formatRupiah(d.omzet), fontSize = 12.sp, fontWeight = FontWeight.Bold)
                                     }
-                                    Text(formatRupiah(d.omzet), fontSize = 12.sp, fontWeight = FontWeight.Bold)
                                 }
                             }
                         }
@@ -633,28 +649,30 @@ fun StatsScreen(
                 Text("MODUL MANAJEMEN OUTLET LENGKAP", fontSize = 11.5.sp, fontWeight = FontWeight.ExtraBold, color = InkMuted)
             }
 
-            // 2-column grid of Enterprise Modules
-            items(modules.chunked(2)) { row ->
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    row.forEach { m ->
-                        BouncyGlowCard(
-                            modifier = Modifier.weight(1f),
-                            cornerRadius = 20.dp,
-                            onClick = { onOpenModule(m.key) }
-                        ) {
-                            Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Box(
-                                    modifier = Modifier.size(40.dp).clip(RoundedCornerShape(13.dp)).background(m.tintBg),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(m.icon, null, tint = m.tintFg, modifier = Modifier.size(21.dp))
+            // 2-column grid of Enterprise Modules with staggered reveal
+            itemsIndexed(modules.chunked(2)) { rowIdx, row ->
+                MotionReveal(index = (rowIdx + 2).coerceAtMost(6), delayStepMs = 45) {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        row.forEach { m ->
+                            BouncyGlowCard(
+                                modifier = Modifier.weight(1f),
+                                cornerRadius = 20.dp,
+                                onClick = { onOpenModule(m.key) }
+                            ) {
+                                Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Box(
+                                        modifier = Modifier.size(40.dp).clip(RoundedCornerShape(13.dp)).background(m.tintBg),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(m.icon, null, tint = m.tintFg, modifier = Modifier.size(21.dp))
+                                    }
+                                    Text(m.title, fontWeight = FontWeight.ExtraBold, fontSize = 14.5.sp)
+                                    Text(m.subtitle, fontSize = 12.sp, color = InkMuted, maxLines = 1)
                                 }
-                                Text(m.title, fontWeight = FontWeight.ExtraBold, fontSize = 14.5.sp)
-                                Text(m.subtitle, fontSize = 12.sp, color = InkMuted, maxLines = 1)
                             }
                         }
+                        if (row.size == 1) Spacer(Modifier.weight(1f))
                     }
-                    if (row.size == 1) Spacer(Modifier.weight(1f))
                 }
             }
             }

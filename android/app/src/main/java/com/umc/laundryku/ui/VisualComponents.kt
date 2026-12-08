@@ -53,6 +53,7 @@ import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -131,12 +132,6 @@ fun paymentLogoDrawable(channel: String?): Int = when (channel?.lowercase()?.tri
     else -> R.drawable.pay_cod
 }
 
-val ALL_PAYMENT_LOGO_KEYS = listOf(
-    "qris", "dana", "gopay", "ovo", "shopeepay",
-    "va_bca", "va_mandiri", "va_bni", "va_bri", "va_permata", "va_cimb", "va_bsi",
-    "alfamart", "indomaret", "akulaku", "kredivo", "cod"
-)
-
 @DrawableRes
 fun servicePhotoDrawable(imageKey: String?, category: String? = null): Int = when {
     imageKey?.contains("bedcover", ignoreCase = true) == true || category == "bedcover" -> R.drawable.img_service_bedcover
@@ -201,27 +196,41 @@ fun QrisEwalletLogoStrip(onDark: Boolean = false, feeLabel: String? = null) {
     }
 }
 
-/* Luminous Living Ambient Radial Mesh Background (GPU-accelerated gentle drift) */
+/* Luminous Living Ambient Radial Mesh Background (density-scaled breathing aura) */
 @Composable
 fun AmbientMeshContainer(
     modifier: Modifier = Modifier,
     content: @Composable BoxScope.() -> Unit
 ) {
+    val density = LocalDensity.current
+    val driftPx = with(density) { 42.dp.toPx() }
     val drift = rememberInfiniteTransition(label = "ambient-mesh")
     val orbShift by drift.animateFloat(
-        initialValue = -18f,
-        targetValue = 18f,
+        initialValue = -driftPx,
+        targetValue = driftPx,
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 7000, easing = FastOutSlowInEasing),
+            animation = tween(durationMillis = 6200, easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Reverse
         ),
         label = "mesh-orb"
     )
+    val breathScale by drift.animateFloat(
+        initialValue = 0.94f,
+        targetValue = 1.09f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 5400, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "mesh-breath"
+    )
     val tealBrush = remember {
-        Brush.radialGradient(colors = listOf(Color(0x1E156156), Color.Transparent))
+        Brush.radialGradient(colors = listOf(Color(0x34156156), Color.Transparent))
     }
     val terraBrush = remember {
-        Brush.radialGradient(colors = listOf(Color(0x18C86438), Color.Transparent))
+        Brush.radialGradient(colors = listOf(Color(0x28C86438), Color.Transparent))
+    }
+    val mintBrush = remember {
+        Brush.radialGradient(colors = listOf(Color(0x241E8A78), Color.Transparent))
     }
 
     Box(
@@ -231,26 +240,193 @@ fun AmbientMeshContainer(
     ) {
         Box(
             modifier = Modifier
-                .size(340.dp)
-                .offset(x = (-90).dp, y = (-80).dp)
+                .size(380.dp)
+                .offset(x = (-100).dp, y = (-90).dp)
                 .graphicsLayer {
                     translationX = orbShift
-                    translationY = orbShift * 0.6f
+                    translationY = orbShift * 0.65f
+                    scaleX = breathScale
+                    scaleY = breathScale
                 }
                 .background(tealBrush, CircleShape)
         )
         Box(
             modifier = Modifier
-                .size(300.dp)
+                .size(340.dp)
                 .align(Alignment.TopEnd)
-                .offset(x = 95.dp, y = 40.dp)
+                .offset(x = 95.dp, y = 48.dp)
                 .graphicsLayer {
-                    translationX = -orbShift * 0.8f
-                    translationY = orbShift * 0.5f
+                    translationX = -orbShift * 0.85f
+                    translationY = orbShift * 0.55f
+                    scaleX = 2f - breathScale
+                    scaleY = 2f - breathScale
                 }
                 .background(terraBrush, CircleShape)
         )
+        Box(
+            modifier = Modifier
+                .size(320.dp)
+                .align(Alignment.BottomCenter)
+                .offset(y = 110.dp)
+                .graphicsLayer {
+                    translationX = orbShift * 0.5f
+                    scaleX = breathScale
+                    scaleY = breathScale
+                }
+                .background(mintBrush, CircleShape)
+        )
         content()
+    }
+}
+
+/* Shimmer Loading Block & Order Detail Skeleton (replaces plain CircularProgressIndicator) */
+@Composable
+fun ShimmerBox(
+    modifier: Modifier = Modifier,
+    cornerRadius: Dp = 14.dp
+) {
+    val transition = rememberInfiniteTransition(label = "shimmer")
+    val progress by transition.animateFloat(
+        initialValue = -1f,
+        targetValue = 2f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1250, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "shimmer-x"
+    )
+    var widthPx by remember { mutableStateOf(600f) }
+    val startX = progress * widthPx
+    val brush = Brush.linearGradient(
+        colors = listOf(Color(0xFFEAE7DF), Color(0xFFF8F6F1), Color(0xFFEAE7DF)),
+        start = Offset(startX, 0f),
+        end = Offset(startX + widthPx * 0.55f, widthPx * 0.2f)
+    )
+    Box(
+        modifier = modifier
+            .onSizeChanged { if (it.width > 0) widthPx = it.width.toFloat() }
+            .clip(RoundedCornerShape(cornerRadius))
+            .background(brush)
+    )
+}
+
+@Composable
+fun OrderDetailSkeleton() {
+    AmbientMeshContainer {
+        Column(
+            modifier = Modifier.fillMaxSize().padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                ShimmerBox(Modifier.size(42.dp), cornerRadius = 99.dp)
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.weight(1f)) {
+                    ShimmerBox(Modifier.fillMaxWidth(0.55f).height(20.dp), cornerRadius = 8.dp)
+                    ShimmerBox(Modifier.fillMaxWidth(0.38f).height(14.dp), cornerRadius = 99.dp)
+                }
+            }
+            ShimmerBox(Modifier.fillMaxWidth().height(190.dp), cornerRadius = 26.dp)
+            ShimmerBox(Modifier.fillMaxWidth().height(130.dp), cornerRadius = 22.dp)
+            ShimmerBox(Modifier.fillMaxWidth().height(170.dp), cornerRadius = 22.dp)
+        }
+    }
+}
+
+/* Tactile Spring Primary CTA Button with Haptic Squash + Diagonal Metallic Sheen Sweep */
+@Composable
+fun SpringPrimaryButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier.fillMaxWidth(),
+    enabled: Boolean = true,
+    isLoading: Boolean = false,
+    height: Dp = 52.dp,
+    icon: ImageVector? = null,
+    colors: List<Color> = listOf(ForestTealBright, ForestTeal, ForestTealDark)
+) {
+    val haptic = LocalHapticFeedback.current
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed && enabled && !isLoading) 0.94f else 1f,
+        animationSpec = spring(dampingRatio = 0.55f, stiffness = Spring.StiffnessMedium),
+        label = "spring-btn-scale"
+    )
+    var widthPx by remember { mutableStateOf(600f) }
+    val sheenTransition = rememberInfiniteTransition(label = "btn-sheen")
+    val sheenPhase by sheenTransition.animateFloat(
+        initialValue = -0.45f,
+        targetValue = 1.45f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 2800, delayMillis = 1200, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "btn-sheen-phase"
+    )
+    val sheenBrush = remember {
+        Brush.linearGradient(
+            colors = listOf(Color.Transparent, Color(0x30FFFFFF), Color(0x4DFFFFFF), Color.Transparent),
+            start = Offset(0f, 0f),
+            end = Offset(180f, 120f)
+        )
+    }
+
+    Box(
+        modifier = modifier
+            .height(height)
+            .onSizeChanged { if (it.width > 0) widthPx = it.width.toFloat() }
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+                alpha = if (enabled) 1f else 0.48f
+            }
+            .shadow(
+                elevation = if (pressed && enabled) 2.dp else if (enabled) 10.dp else 0.dp,
+                shape = RoundedCornerShape(99.dp),
+                ambientColor = colors.first().copy(alpha = 0.42f),
+                spotColor = colors.last().copy(alpha = 0.36f)
+            )
+            .clip(RoundedCornerShape(99.dp))
+            .background(Brush.horizontalGradient(colors))
+            .clickable(
+                interactionSource = interaction,
+                indication = null,
+                enabled = enabled && !isLoading
+            ) {
+                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                onClick()
+            },
+        contentAlignment = Alignment.Center
+    ) {
+        if (enabled && !isLoading) {
+            Box(
+                modifier = Modifier
+                    .width(120.dp)
+                    .fillMaxHeight()
+                    .graphicsLayer { translationX = (sheenPhase - 0.5f) * widthPx }
+                    .background(sheenBrush)
+            )
+        }
+        Row(
+            modifier = Modifier.padding(horizontal = 20.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)
+        ) {
+            if (isLoading) {
+                CircularProgressIndicator(modifier = Modifier.size(19.dp), color = PureWhite, strokeWidth = 2.2.dp)
+            } else {
+                if (icon != null) {
+                    Icon(icon, contentDescription = null, tint = PureWhite, modifier = Modifier.size(18.dp))
+                }
+                Text(
+                    text = text,
+                    color = PureWhite,
+                    fontWeight = FontWeight.ExtraBold,
+                    fontSize = 14.5.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
     }
 }
 
@@ -301,22 +477,24 @@ fun PullRefreshContainer(
     )
 }
 
-/* Staggered GPU-only Smooth Upward Glide Entrance (calm, refined, zero 3D wobble) */
+/* Staggered GPU-only Density-Scaled Spring Glide Entrance (visibly rhythmic across all DPIs) */
 @Composable
 fun MotionReveal(
     index: Int = 0,
-    delayStepMs: Int = 40,
+    delayStepMs: Int = 55,
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit
 ) {
+    val density = LocalDensity.current
+    val travelPx = with(density) { 44.dp.toPx() }
     val progress = remember { Animatable(0f) }
     LaunchedEffect(Unit) {
-        if (index > 0) delay((index.coerceAtMost(6) * delayStepMs).toLong())
+        delay(65L + (index.coerceAtMost(7) * delayStepMs).toLong())
         progress.animateTo(
             targetValue = 1f,
             animationSpec = spring(
-                dampingRatio = 0.86f,
-                stiffness = 360f
+                dampingRatio = 0.70f,
+                stiffness = 240f
             )
         )
     }
@@ -325,8 +503,8 @@ fun MotionReveal(
             val p = progress.value
             val clamped = p.coerceIn(0f, 1f)
             alpha = clamped
-            translationY = (1f - p) * 38f
-            val s = 0.968f + (0.032f * p)
+            translationY = (1f - p) * travelPx
+            val s = 0.92f + (0.08f * p)
             scaleX = s
             scaleY = s
         }
@@ -839,7 +1017,7 @@ fun PremiumBottomSheet(
     }
 }
 
-/* Refined Tactile Spring Card (crisp press feedback without dizzying 3D tilt) */
+/* Tactile Spring Card (lively thumb feedback + emerald border highlight, zero dizzying 3D skew) */
 @Composable
 fun BouncyGlowCard(
     modifier: Modifier = Modifier.fillMaxWidth(),
@@ -853,12 +1031,12 @@ fun BouncyGlowCard(
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
-        targetValue = if (pressed && onClick != null) 0.976f else 1f,
-        animationSpec = spring(dampingRatio = 0.78f, stiffness = Spring.StiffnessMediumLow),
+        targetValue = if (pressed && onClick != null) 0.958f else 1f,
+        animationSpec = spring(dampingRatio = 0.60f, stiffness = Spring.StiffnessMediumLow),
         label = "card-spring"
     )
     val activeBorder by animateColorAsState(
-        targetValue = if (pressed && onClick != null) ForestTealBright.copy(alpha = 0.5f) else borderColor,
+        targetValue = if (pressed && onClick != null) ForestTealBright.copy(alpha = 0.65f) else borderColor,
         animationSpec = tween(150),
         label = "card-border"
     )
@@ -879,20 +1057,20 @@ fun BouncyGlowCard(
                 scaleY = scale
             }
             .shadow(
-                elevation = if (pressed && onClick != null) 3.dp else 9.dp,
+                elevation = if (pressed && onClick != null) 2.dp else 10.dp,
                 shape = RoundedCornerShape(cornerRadius),
-                ambientColor = Color(0x22156156),
-                spotColor = Color(0x1E11181C)
+                ambientColor = Color(0x28156156),
+                spotColor = Color(0x2011181C)
             )
             .clip(RoundedCornerShape(cornerRadius))
             .background(containerColor)
-            .border(1.1.dp, activeBorder, RoundedCornerShape(cornerRadius))
+            .border(if (pressed && onClick != null) 1.5.dp else 1.1.dp, activeBorder, RoundedCornerShape(cornerRadius))
             .then(clickMod),
         content = content
     )
 }
 
-/* Apple Wallet Metallic Pass Card (Emerald / Sapphire / Obsidian / Retail) with specular sheen */
+/* Apple Wallet Metallic Pass Card (Emerald / Sapphire / Obsidian / Retail) with full-span width-aware sheen */
 enum class PassVariant { EMERALD, SAPPHIRE, OBSIDIAN, RETAIL }
 
 @Composable
@@ -903,74 +1081,80 @@ fun MetallicWalletPass(
     content: @Composable ColumnScope.() -> Unit
 ) {
     val colors = when (variant) {
-        PassVariant.EMERALD -> listOf(Color(0xFF197466), Color(0xFF13554B), ForestTealDark)
+        PassVariant.EMERALD -> listOf(Color(0xFF1B7D6E), Color(0xFF13554B), ForestTealDark)
         PassVariant.SAPPHIRE -> listOf(SapphireBlue, SapphireMid, SapphireDark)
         PassVariant.OBSIDIAN -> listOf(ObsidianLight, Color(0xFF182023), ObsidianDark)
         PassVariant.RETAIL -> listOf(Color(0xFF2A3532), Color(0xFF171E1C))
     }
+    val haptic = LocalHapticFeedback.current
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
-        targetValue = if (pressed && onClick != null) 0.976f else 1f,
-        animationSpec = spring(dampingRatio = 0.78f, stiffness = Spring.StiffnessMediumLow),
+        targetValue = if (pressed && onClick != null) 0.96f else 1f,
+        animationSpec = spring(dampingRatio = 0.60f, stiffness = Spring.StiffnessMediumLow),
         label = "pass-spring"
     )
     val clickMod = if (onClick != null) {
-        Modifier.clickable(interactionSource = interactionSource, indication = null, onClick = onClick)
+        Modifier.clickable(interactionSource = interactionSource, indication = null) {
+            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            onClick()
+        }
     } else {
         Modifier
     }
 
+    var cardWidthPx by remember { mutableStateOf(900f) }
     val sheenTransition = rememberInfiniteTransition(label = "pass-sheen")
-    val sheenOffset by sheenTransition.animateFloat(
-        initialValue = -480f,
-        targetValue = 1280f,
+    val sheenPhase by sheenTransition.animateFloat(
+        initialValue = -0.45f,
+        targetValue = 1.45f,
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 3600, delayMillis = 900, easing = FastOutSlowInEasing),
+            animation = tween(durationMillis = 3200, delayMillis = 800, easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Restart
         ),
-        label = "sheen-x"
+        label = "sheen-phase"
     )
     val orbFloat by sheenTransition.animateFloat(
-        initialValue = -10f,
-        targetValue = 14f,
+        initialValue = -18f,
+        targetValue = 22f,
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 4200, easing = FastOutSlowInEasing),
+            animation = tween(durationMillis = 4000, easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Reverse
         ),
         label = "orb-float"
     )
     val sheenBrush = remember {
         Brush.linearGradient(
-            colors = listOf(Color.Transparent, Color(0x22FFFFFF), Color(0x3DFFFFFF), Color(0x16FFFFFF), Color.Transparent),
+            colors = listOf(Color.Transparent, Color(0x33FFFFFF), Color(0x58FFFFFF), Color(0x26FFFFFF), Color.Transparent),
             start = Offset(0f, 0f),
-            end = Offset(260f, 340f)
+            end = Offset(280f, 360f)
         )
     }
 
     Box(
         modifier = modifier
             .fillMaxWidth()
+            .onSizeChanged { if (it.width > 0) cardWidthPx = it.width.toFloat() }
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
             }
             .shadow(
-                elevation = if (pressed && onClick != null) 7.dp else 15.dp,
+                elevation = if (pressed && onClick != null) 6.dp else 16.dp,
                 shape = RoundedCornerShape(26.dp),
-                ambientColor = colors.first().copy(alpha = 0.42f),
-                spotColor = colors.last().copy(alpha = 0.38f)
+                ambientColor = colors.first().copy(alpha = 0.45f),
+                spotColor = colors.last().copy(alpha = 0.40f)
             )
             .clip(RoundedCornerShape(26.dp))
             .background(Brush.linearGradient(colors))
             .then(clickMod)
     ) {
-        // Luminous GPU metallic light sweep ribbon across the pass
+        // Luminous GPU width-aware diagonal metallic light sweep across the entire card
         Box(
             modifier = Modifier
                 .width(240.dp)
                 .fillMaxHeight()
-                .graphicsLayer { translationX = sheenOffset }
+                .graphicsLayer { translationX = sheenPhase * cardWidthPx }
                 .background(sheenBrush)
         )
         // Floating specular radial orb top-right
@@ -1345,18 +1529,25 @@ fun AnimatedFloatingBottomBar(
                     items.forEach { item ->
                         val isSelected = item.key == selectedKey
                         val iconScale by animateFloatAsState(
-                            targetValue = if (isSelected) 1.12f else 0.96f,
+                            targetValue = if (isSelected) 1.18f else 0.94f,
                             animationSpec = spring(
-                                dampingRatio = 0.78f,
+                                dampingRatio = 0.55f,
                                 stiffness = Spring.StiffnessMedium
                             ),
                             label = "icon-scale-${item.key}"
                         )
                         val iconLift by animateDpAsState(
-                            targetValue = if (isSelected) (-2).dp else 0.dp,
-                            animationSpec = spring(dampingRatio = 0.8f, stiffness = Spring.StiffnessMedium),
+                            targetValue = if (isSelected) (-3).dp else 0.dp,
+                            animationSpec = spring(dampingRatio = 0.60f, stiffness = Spring.StiffnessMedium),
                             label = "icon-lift-${item.key}"
                         )
+                        val haloAnim = remember { Animatable(0f) }
+                        LaunchedEffect(isSelected) {
+                            if (isSelected) {
+                                haloAnim.snapTo(0f)
+                                haloAnim.animateTo(1f, tween(420, easing = FastOutSlowInEasing))
+                            }
+                        }
                         val tint by animateColorAsState(
                             targetValue = if (isSelected) PureWhite else InkMuted,
                             animationSpec = tween(220),
@@ -1378,32 +1569,48 @@ fun AnimatedFloatingBottomBar(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.Center
                         ) {
-                            Box(contentAlignment = Alignment.TopEnd) {
-                                Icon(
-                                    imageVector = item.icon,
-                                    contentDescription = item.label,
-                                    tint = tint,
-                                    modifier = Modifier
-                                        .offset(y = iconLift)
-                                        .size(22.dp)
-                                        .graphicsLayer {
-                                            scaleX = iconScale
-                                            scaleY = iconScale
-                                        }
-                                )
-                                if (item.badgeCount > 0) {
+                            Box(contentAlignment = Alignment.Center) {
+                                if (isSelected && haloAnim.value < 0.99f) {
                                     Box(
                                         modifier = Modifier
-                                            .offset(x = 6.dp, y = (-3).dp)
-                                            .size(9.dp)
+                                            .size(28.dp)
                                             .graphicsLayer {
-                                                scaleX = badgeScale
-                                                scaleY = badgeScale
+                                                val s = 0.65f + (haloAnim.value * 1.15f)
+                                                scaleX = s
+                                                scaleY = s
+                                                alpha = (1f - haloAnim.value) * 0.45f
                                             }
                                             .clip(CircleShape)
-                                            .background(Terracotta)
-                                            .border(1.5.dp, PureWhite, CircleShape)
+                                            .background(MintGlow)
                                     )
+                                }
+                                Box(contentAlignment = Alignment.TopEnd) {
+                                    Icon(
+                                        imageVector = item.icon,
+                                        contentDescription = item.label,
+                                        tint = tint,
+                                        modifier = Modifier
+                                            .offset(y = iconLift)
+                                            .size(22.dp)
+                                            .graphicsLayer {
+                                                scaleX = iconScale
+                                                scaleY = iconScale
+                                            }
+                                    )
+                                    if (item.badgeCount > 0) {
+                                        Box(
+                                            modifier = Modifier
+                                                .offset(x = 6.dp, y = (-3).dp)
+                                                .size(9.dp)
+                                                .graphicsLayer {
+                                                    scaleX = badgeScale
+                                                    scaleY = badgeScale
+                                                }
+                                                .clip(CircleShape)
+                                                .background(Terracotta)
+                                                .border(1.5.dp, PureWhite, CircleShape)
+                                        )
+                                    }
                                 }
                             }
                             Spacer(Modifier.height(2.dp))

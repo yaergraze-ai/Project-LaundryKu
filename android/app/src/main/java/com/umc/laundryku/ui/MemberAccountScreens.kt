@@ -287,7 +287,8 @@ fun MemberAddressesScreen(
             OutlinedTextField(value = phone, onValueChange = { phone = it }, label = { Text("Nomor HP / WhatsApp") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone), shape = RoundedCornerShape(16.dp), singleLine = true, modifier = Modifier.fillMaxWidth())
             OutlinedTextField(value = fullAddress, onValueChange = { fullAddress = it }, label = { Text("Alamat Lengkap") }, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth())
             OutlinedTextField(value = notes, onValueChange = { notes = it }, label = { Text("Patokan Rumah (Opsional)") }, shape = RoundedCornerShape(16.dp), singleLine = true, modifier = Modifier.fillMaxWidth())
-            Button(
+            SpringPrimaryButton(
+                text = "Simpan Alamat",
                 onClick = {
                     onAddAddress(
                         AddressPayload(label, recipient, phone, fullAddress, "Cirebon", notes, lat, lng, user?.addresses.isNullOrEmpty())
@@ -296,9 +297,8 @@ fun MemberAddressesScreen(
                     }
                 },
                 enabled = label.isNotBlank() && fullAddress.isNotBlank(),
-                shape = RoundedCornerShape(99.dp),
-                modifier = Modifier.fillMaxWidth().height(52.dp)
-            ) { Text("Simpan Alamat", fontWeight = FontWeight.ExtraBold) }
+                height = 52.dp
+            )
         }
     }
 }
@@ -796,14 +796,14 @@ fun ProfileScreen(
                 }
             }
 
-            Button(
+            SpringPrimaryButton(
+                text = "Simpan Perubahan Profil",
                 onClick = {
                     onUpdateProfile(name.trim(), phone.trim(), null, null) { editOpen = false }
                 },
                 enabled = name.isNotBlank(),
-                shape = RoundedCornerShape(99.dp),
-                modifier = Modifier.fillMaxWidth().height(52.dp)
-            ) { Text("Simpan Perubahan Profil", fontWeight = FontWeight.ExtraBold) }
+                height = 52.dp
+            )
         }
     }
 }

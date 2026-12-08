@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -123,8 +124,9 @@ fun InventoryAdminScreen(
                     }
                 }
             }
-            items(state.inventory) { item ->
+            itemsIndexed(state.inventory, key = { _, it -> it.id }) { idx, item ->
                 val isLow = item.stock <= item.minStock
+                MotionReveal(index = idx.coerceAtMost(5), delayStepMs = 35, modifier = Modifier.animateItem()) {
                 BouncyGlowCard(cornerRadius = 20.dp, borderColor = if (isLow) Terracotta else HairlineBorder) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -147,35 +149,34 @@ fun InventoryAdminScreen(
                         }
                     }
                 }
+                }
             }
         }
     }
 
     if (addOpen) {
-        AlertDialog(
-            onDismissRequest = { addOpen = false },
-            title = { Text("Tambah Bahan Baku", fontWeight = FontWeight.ExtraBold) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Nama Bahan") }, singleLine = true)
-                    OutlinedTextField(value = unit, onValueChange = { unit = it }, label = { Text("Satuan (liter/kg/pack)") }, singleLine = true)
-                    OutlinedTextField(value = stock, onValueChange = { stock = it }, label = { Text("Stok Awal") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true)
-                    OutlinedTextField(value = minStock, onValueChange = { minStock = it }, label = { Text("Batas Minimal") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true)
-                    OutlinedTextField(value = cost, onValueChange = { cost = it.filter(Char::isDigit) }, label = { Text("Harga Satuan (Rp)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true)
-                }
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        onCreate(InventoryPayload(name.trim(), "deterjen", stock.toDoubleOrNull() ?: 10.0, minStock.toDoubleOrNull() ?: 5.0, unit.trim().ifBlank { "liter" }, cost.toIntOrNull() ?: 0)) {
-                            addOpen = false; name = ""
-                        }
-                    },
-                    enabled = name.isNotBlank()
-                ) { Text("Simpan") }
-            },
-            dismissButton = { TextButton(onClick = { addOpen = false }) { Text("Batal") } }
-        )
+        PremiumBottomSheet(onDismissRequest = { addOpen = false }) {
+            SecurityHeroBanner(
+                icon = Icons.Default.Inventory,
+                title = "Tambah Bahan Baku",
+                subtitle = "Catat stok deterjen, pewangi, atau plastik kemasan outlet",
+                tone = HeroTone.EMERALD
+            )
+            OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Nama Bahan") }, shape = RoundedCornerShape(16.dp), singleLine = true, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(value = unit, onValueChange = { unit = it }, label = { Text("Satuan (liter/kg/pack)") }, shape = RoundedCornerShape(16.dp), singleLine = true, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(value = stock, onValueChange = { stock = it }, label = { Text("Stok Awal") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), shape = RoundedCornerShape(16.dp), singleLine = true, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(value = minStock, onValueChange = { minStock = it }, label = { Text("Batas Minimal") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), shape = RoundedCornerShape(16.dp), singleLine = true, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(value = cost, onValueChange = { cost = it.filter(Char::isDigit) }, label = { Text("Harga Satuan (Rp)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), shape = RoundedCornerShape(16.dp), singleLine = true, modifier = Modifier.fillMaxWidth())
+            SpringPrimaryButton(
+                text = "Simpan Bahan Baku",
+                onClick = {
+                    onCreate(InventoryPayload(name.trim(), "deterjen", stock.toDoubleOrNull() ?: 10.0, minStock.toDoubleOrNull() ?: 5.0, unit.trim().ifBlank { "liter" }, cost.toIntOrNull() ?: 0)) {
+                        addOpen = false; name = ""
+                    }
+                },
+                enabled = name.isNotBlank()
+            )
+        }
     }
 }
 
@@ -266,7 +267,8 @@ fun FinanceAdminScreen(
                 }
             }
             item { Text("Buku Pengeluaran (${state.expenses.size})", fontWeight = FontWeight.ExtraBold, fontSize = 16.sp) }
-            items(state.expenses) { e ->
+            itemsIndexed(state.expenses, key = { _, e -> e.id }) { idx, e ->
+                MotionReveal(index = idx.coerceAtMost(5), delayStepMs = 35, modifier = Modifier.animateItem()) {
                 BouncyGlowCard(cornerRadius = 18.dp) {
                     Row(Modifier.fillMaxWidth().padding(15.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
@@ -282,33 +284,32 @@ fun FinanceAdminScreen(
                         }
                     }
                 }
+                }
             }
         }
     }
 
     if (addOpen) {
-        AlertDialog(
-            onDismissRequest = { addOpen = false },
-            title = { Text("Catat Pengeluaran Outlet", fontWeight = FontWeight.ExtraBold) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(value = title, onValueChange = { title = it }, label = { Text("Keterangan") }, singleLine = true)
-                    OutlinedTextField(value = amount, onValueChange = { amount = it.filter(Char::isDigit) }, label = { Text("Nominal (Rp)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true)
-                    OutlinedTextField(value = note, onValueChange = { note = it }, label = { Text("Catatan (Opsional)") }, singleLine = true)
-                }
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        onCreateExpense(ExpensePayload(title.trim(), "operasional", amount.toIntOrNull() ?: 0, note.trim())) {
-                            addOpen = false; title = ""; amount = "50000"; note = ""
-                        }
-                    },
-                    enabled = title.isNotBlank() && (amount.toIntOrNull() ?: 0) > 0
-                ) { Text("Simpan") }
-            },
-            dismissButton = { TextButton(onClick = { addOpen = false }) { Text("Batal") } }
-        )
+        PremiumBottomSheet(onDismissRequest = { addOpen = false }) {
+            SecurityHeroBanner(
+                icon = Icons.Default.AccountBalanceWallet,
+                title = "Catat Pengeluaran Outlet",
+                subtitle = "Masukkan biaya operasional harian untuk perhitungan laba bersih",
+                tone = HeroTone.AMBER
+            )
+            OutlinedTextField(value = title, onValueChange = { title = it }, label = { Text("Keterangan") }, shape = RoundedCornerShape(16.dp), singleLine = true, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(value = amount, onValueChange = { amount = it.filter(Char::isDigit) }, label = { Text("Nominal (Rp)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), shape = RoundedCornerShape(16.dp), singleLine = true, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(value = note, onValueChange = { note = it }, label = { Text("Catatan (Opsional)") }, shape = RoundedCornerShape(16.dp), singleLine = true, modifier = Modifier.fillMaxWidth())
+            SpringPrimaryButton(
+                text = "Simpan Pengeluaran",
+                onClick = {
+                    onCreateExpense(ExpensePayload(title.trim(), "operasional", amount.toIntOrNull() ?: 0, note.trim())) {
+                        addOpen = false; title = ""; amount = "50000"; note = ""
+                    }
+                },
+                enabled = title.isNotBlank() && (amount.toIntOrNull() ?: 0) > 0
+            )
+        }
     }
 }
 
@@ -334,7 +335,8 @@ fun ComplaintsAdminScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             item { SubPageTopBar("Komplain & Garansi", onBack) }
-            items(state.complaints) { c ->
+            itemsIndexed(state.complaints, key = { _, c -> c.id }) { idx, c ->
+                MotionReveal(index = idx.coerceAtMost(5), delayStepMs = 35, modifier = Modifier.animateItem()) {
                 BouncyGlowCard(cornerRadius = 20.dp) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -371,38 +373,43 @@ fun ComplaintsAdminScreen(
                         }
                     }
                 }
+                }
             }
         }
     }
 
     active?.let { target ->
-        AlertDialog(
-            onDismissRequest = { active = null },
-            title = { Text("Selesaikan Komplain", fontWeight = FontWeight.ExtraBold) },
-            text = {
-                OutlinedTextField(value = resolution, onValueChange = { resolution = it }, label = { Text("Solusi untuk Pelanggan") }, minLines = 3)
-            },
-            confirmButton = {
-                Button(onClick = { onResolve(target.id, "selesai", resolution) { active = null } }, enabled = resolution.isNotBlank()) {
-                    Text("Simpan & Notifikasi")
-                }
-            },
-            dismissButton = { TextButton(onClick = { active = null }) { Text("Batal") } }
-        )
+        PremiumBottomSheet(onDismissRequest = { active = null }) {
+            SecurityHeroBanner(
+                icon = Icons.Default.VerifiedUser,
+                title = "Selesaikan Komplain",
+                subtitle = "Catat solusi resmi & kirim notifikasi otomatis ke pelanggan",
+                tone = HeroTone.EMERALD
+            )
+            OutlinedTextField(value = resolution, onValueChange = { resolution = it }, label = { Text("Solusi untuk Pelanggan") }, shape = RoundedCornerShape(16.dp), minLines = 3, modifier = Modifier.fillMaxWidth())
+            SpringPrimaryButton(
+                text = "Simpan & Notifikasi",
+                onClick = { onResolve(target.id, "selesai", resolution) { active = null } },
+                enabled = resolution.isNotBlank()
+            )
+        }
     }
 
     replyTarget?.let { target ->
-        AlertDialog(
-            onDismissRequest = { replyTarget = null },
-            title = { Text("Balas Komplain ${target.customerName}", fontWeight = FontWeight.ExtraBold) },
-            text = {
-                OutlinedTextField(value = replyBody, onValueChange = { replyBody = it }, label = { Text("Pesan balasan") }, minLines = 2)
-            },
-            confirmButton = {
-                Button(onClick = { onReply(target.id, replyBody) { replyTarget = null } }, enabled = replyBody.isNotBlank()) { Text("Kirim") }
-            },
-            dismissButton = { TextButton(onClick = { replyTarget = null }) { Text("Batal") } }
-        )
+        PremiumBottomSheet(onDismissRequest = { replyTarget = null }) {
+            SecurityHeroBanner(
+                icon = Icons.Default.Forum,
+                title = "Balas Komplain ${target.customerName}",
+                subtitle = "Balasan tampil langsung di tiket garansi pelanggan",
+                tone = HeroTone.SAPPHIRE
+            )
+            OutlinedTextField(value = replyBody, onValueChange = { replyBody = it }, label = { Text("Pesan balasan") }, shape = RoundedCornerShape(16.dp), minLines = 2, modifier = Modifier.fillMaxWidth())
+            SpringPrimaryButton(
+                text = "Kirim Balasan",
+                onClick = { onReply(target.id, replyBody) { replyTarget = null } },
+                enabled = replyBody.isNotBlank()
+            )
+        }
     }
 }
 
@@ -433,7 +440,8 @@ fun VouchersAdminScreen(
                     Button(onClick = { open = true }, shape = RoundedCornerShape(99.dp)) { Text("+ Buat") }
                 }
             }
-            items(state.vouchers) { v ->
+            itemsIndexed(state.vouchers, key = { _, v -> v.id }) { idx, v ->
+                MotionReveal(index = idx.coerceAtMost(5), delayStepMs = 35, modifier = Modifier.animateItem()) {
                 BouncyGlowCard(cornerRadius = 18.dp) {
                     Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
@@ -444,34 +452,33 @@ fun VouchersAdminScreen(
                         IconButton(onClick = { onDelete(v.id) }) { Icon(Icons.Default.Delete, "Hapus", tint = StatusDanger) }
                     }
                 }
+                }
             }
         }
     }
 
     if (open) {
-        AlertDialog(
-            onDismissRequest = { open = false },
-            title = { Text("Buat Voucher Promo", fontWeight = FontWeight.ExtraBold) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(value = code, onValueChange = { code = it.uppercase() }, label = { Text("Kode (misal PROMO15)") }, singleLine = true)
-                    OutlinedTextField(value = title, onValueChange = { title = it }, label = { Text("Judul Promo") }, singleLine = true)
-                    OutlinedTextField(value = value, onValueChange = { value = it.filter(Char::isDigit) }, label = { Text("Diskon (%)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true)
-                    OutlinedTextField(value = minOrder, onValueChange = { minOrder = it.filter(Char::isDigit) }, label = { Text("Min. Transaksi (Rp)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true)
-                }
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        onCreate(VoucherPayload(code.trim(), title.trim(), "percent", value.toIntOrNull() ?: 15, minOrder.toIntOrNull() ?: 25000, 20000, 100)) {
-                            open = false; code = ""; title = ""
-                        }
-                    },
-                    enabled = code.isNotBlank() && title.isNotBlank()
-                ) { Text("Simpan") }
-            },
-            dismissButton = { TextButton(onClick = { open = false }) { Text("Batal") } }
-        )
+        PremiumBottomSheet(onDismissRequest = { open = false }) {
+            SecurityHeroBanner(
+                icon = Icons.Default.ConfirmationNumber,
+                title = "Buat Voucher Promo",
+                subtitle = "Kode promo baru langsung dapat dipakai pelanggan saat checkout",
+                tone = HeroTone.AMBER
+            )
+            OutlinedTextField(value = code, onValueChange = { code = it.uppercase() }, label = { Text("Kode (misal PROMO15)") }, shape = RoundedCornerShape(16.dp), singleLine = true, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(value = title, onValueChange = { title = it }, label = { Text("Judul Promo") }, shape = RoundedCornerShape(16.dp), singleLine = true, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(value = value, onValueChange = { value = it.filter(Char::isDigit) }, label = { Text("Diskon (%)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), shape = RoundedCornerShape(16.dp), singleLine = true, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(value = minOrder, onValueChange = { minOrder = it.filter(Char::isDigit) }, label = { Text("Min. Transaksi (Rp)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), shape = RoundedCornerShape(16.dp), singleLine = true, modifier = Modifier.fillMaxWidth())
+            SpringPrimaryButton(
+                text = "Simpan Voucher",
+                onClick = {
+                    onCreate(VoucherPayload(code.trim(), title.trim(), "percent", value.toIntOrNull() ?: 15, minOrder.toIntOrNull() ?: 25000, 20000, 100)) {
+                        open = false; code = ""; title = ""
+                    }
+                },
+                enabled = code.isNotBlank() && title.isNotBlank()
+            )
+        }
     }
 }
 
@@ -563,7 +570,8 @@ fun UsersAdminScreen(
                     Button(onClick = { open = true }, shape = RoundedCornerShape(99.dp)) { Text("+ Akun") }
                 }
             }
-            items(state.managedUsers) { u ->
+            itemsIndexed(state.managedUsers, key = { _, u -> u.id }) { idx, u ->
+                MotionReveal(index = idx.coerceAtMost(5), delayStepMs = 35, modifier = Modifier.animateItem()) {
                 BouncyGlowCard(cornerRadius = 18.dp) {
                     Row(Modifier.fillMaxWidth().padding(15.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
@@ -587,39 +595,38 @@ fun UsersAdminScreen(
                         }
                     }
                 }
+                }
             }
         }
     }
 
     if (open) {
-        AlertDialog(
-            onDismissRequest = { open = false },
-            title = { Text("Tambah Akun Petugas", fontWeight = FontWeight.ExtraBold) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Nama") }, singleLine = true)
-                    OutlinedTextField(value = email, onValueChange = { email = it }, label = { Text("Email") }, singleLine = true)
-                    OutlinedTextField(value = phone, onValueChange = { phone = it }, label = { Text("No. HP") }, singleLine = true)
-                    OutlinedTextField(value = password, onValueChange = { password = it }, label = { Text("Kata Sandi (min 8)") }, visualTransformation = PasswordVisualTransformation(), singleLine = true)
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        listOf("staf", "kurir", "admin").forEach { r ->
-                            FilterChip(selected = role == r, onClick = { role = r }, label = { Text(r.uppercase()) })
-                        }
-                    }
+        PremiumBottomSheet(onDismissRequest = { open = false }) {
+            SecurityHeroBanner(
+                icon = Icons.Default.Group,
+                title = "Tambah Akun Petugas",
+                subtitle = "Buat akun staf kasir, kurir jemput-antar, atau admin outlet",
+                tone = HeroTone.SAPPHIRE
+            )
+            OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Nama") }, shape = RoundedCornerShape(16.dp), singleLine = true, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(value = email, onValueChange = { email = it }, label = { Text("Email") }, shape = RoundedCornerShape(16.dp), singleLine = true, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(value = phone, onValueChange = { phone = it }, label = { Text("No. HP") }, shape = RoundedCornerShape(16.dp), singleLine = true, modifier = Modifier.fillMaxWidth())
+            ModernPasswordField(label = "Kata Sandi (min 8)", value = password, onValueChange = { password = it })
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf("staf", "kurir", "admin").forEach { r ->
+                    FilterChip(selected = role == r, onClick = { role = r }, label = { Text(r.uppercase()) })
                 }
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        onCreateUser(CreateUserRequest(name.trim(), email.trim(), phone.trim(), password, role)) {
-                            open = false; name = ""; email = ""; phone = ""; password = ""
-                        }
-                    },
-                    enabled = name.isNotBlank() && email.isNotBlank() && password.length >= 8
-                ) { Text("Buat") }
-            },
-            dismissButton = { TextButton(onClick = { open = false }) { Text("Batal") } }
-        )
+            }
+            SpringPrimaryButton(
+                text = "Buat Akun Petugas",
+                onClick = {
+                    onCreateUser(CreateUserRequest(name.trim(), email.trim(), phone.trim(), password, role)) {
+                        open = false; name = ""; email = ""; phone = ""; password = ""
+                    }
+                },
+                enabled = name.isNotBlank() && email.isNotBlank() && password.length >= 8
+            )
+        }
     }
 }
 
@@ -644,7 +651,8 @@ fun ReviewsAdminScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             item { SubPageTopBar("Ulasan & Balasan", onBack) }
-            items(state.reviews) { r ->
+            itemsIndexed(state.reviews, key = { _, r -> r.id }) { idx, r ->
+                MotionReveal(index = idx.coerceAtMost(5), delayStepMs = 35, modifier = Modifier.animateItem()) {
                 BouncyGlowCard(cornerRadius = 20.dp) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -672,20 +680,26 @@ fun ReviewsAdminScreen(
                         }
                     }
                 }
+                }
             }
         }
     }
 
     target?.let { rev ->
-        AlertDialog(
-            onDismissRequest = { target = null },
-            title = { Text("Balas Ulasan ${rev.customerName}", fontWeight = FontWeight.ExtraBold) },
-            text = { OutlinedTextField(value = replyText, onValueChange = { replyText = it }, label = { Text("Balasan Resmi Outlet") }, minLines = 3) },
-            confirmButton = {
-                Button(onClick = { onReply(rev.id, replyText) { target = null } }, enabled = replyText.isNotBlank()) { Text("Publikasikan") }
-            },
-            dismissButton = { TextButton(onClick = { target = null }) { Text("Batal") } }
-        )
+        PremiumBottomSheet(onDismissRequest = { target = null }) {
+            SecurityHeroBanner(
+                icon = Icons.Default.Star,
+                title = "Balas Ulasan ${rev.customerName}",
+                subtitle = "Balasan resmi tampil di halaman utama & testimoni pelanggan",
+                tone = HeroTone.EMERALD
+            )
+            OutlinedTextField(value = replyText, onValueChange = { replyText = it }, label = { Text("Balasan Resmi Outlet") }, shape = RoundedCornerShape(16.dp), minLines = 3, modifier = Modifier.fillMaxWidth())
+            SpringPrimaryButton(
+                text = "Publikasikan Balasan",
+                onClick = { onReply(rev.id, replyText) { target = null } },
+                enabled = replyText.isNotBlank()
+            )
+        }
     }
 }
 
@@ -701,12 +715,14 @@ fun ActivityLogsAdminScreen(state: UiState, onBack: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             item { SubPageTopBar("Riwayat Aktivitas Outlet", onBack) }
-            items(state.activityLogs) { l ->
+            itemsIndexed(state.activityLogs) { idx, l ->
+                MotionReveal(index = idx.coerceAtMost(6), delayStepMs = 30) {
                 BouncyGlowCard(cornerRadius = 16.dp) {
                     Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(l.summary, fontWeight = FontWeight.Bold, fontSize = 13.5.sp)
                         Text("${l.actorName} (${l.actorRole})", fontSize = 12.sp, color = InkMuted)
                     }
+                }
                 }
             }
         }

@@ -8,6 +8,7 @@ import android.net.Uri
 import android.widget.Toast
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
@@ -17,8 +18,12 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -31,6 +36,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
@@ -51,6 +57,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -95,9 +102,22 @@ fun MemberHomeScreen(
     val defaultAddr = user?.addresses?.firstOrNull { it.isDefault } ?: user?.addresses?.firstOrNull()
     var notifDialogOpen by remember { mutableStateOf(false) }
 
+    val listState = rememberLazyListState()
+    val density = LocalDensity.current
+    val heroScrollProgress by remember {
+        derivedStateOf {
+            when {
+                listState.firstVisibleItemIndex == 0 -> (listState.firstVisibleItemScrollOffset / 420f).coerceIn(0f, 1f)
+                listState.firstVisibleItemIndex == 1 -> ((listState.firstVisibleItemScrollOffset + 140f) / 420f).coerceIn(0f, 1f)
+                else -> 1f
+            }
+        }
+    }
+
     AmbientMeshContainer {
         PullRefreshContainer(isSyncing = state.isSyncing, onRefresh = onRefresh) {
             LazyColumn(
+                state = listState,
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(horizontal = 18.dp, vertical = 18.dp),
                 verticalArrangement = Arrangement.spacedBy(18.dp)
@@ -139,9 +159,20 @@ fun MemberHomeScreen(
                     }
                 }
 
-            // Full-Width Forest Teal LIVE Activity Hero Card (or Rewards Pass)
+            // Full-Width Forest Teal LIVE Activity Hero Card (with scroll-linked parallax & depth scale!)
             item {
+                val parallaxMaxPx = with(density) { 26.dp.toPx() }
                 MotionReveal(index = 0) {
+                    Box(
+                        modifier = Modifier.graphicsLayer {
+                            val p = heroScrollProgress
+                            val s = 1f - (p * 0.065f)
+                            scaleX = s
+                            scaleY = s
+                            translationY = p * parallaxMaxPx
+                            alpha = 1f - (p * 0.24f)
+                        }
+                    ) {
                     if (featured != null) {
                         MetallicWalletPass(variant = PassVariant.EMERALD, onClick = { onOpenOrderDetail(featured.id) }) {
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -203,6 +234,7 @@ fun MemberHomeScreen(
                             }
                         }
                     }
+                    }
                 }
             }
 
@@ -231,8 +263,10 @@ fun MemberHomeScreen(
                                 val svc = state.services[page]
                                 val signedOffset = (pagerState.currentPage - page) + pagerState.currentPageOffsetFraction
                                 val pageOffset = signedOffset.absoluteValue.coerceIn(0f, 1f)
-                                val scale = 1f - (pageOffset * 0.06f)
-                                val alpha = 1f - (pageOffset * 0.14f)
+                                val scale = 1f - (pageOffset * 0.095f)
+                                val alpha = 1f - (pageOffset * 0.22f)
+                                val dropPx = with(density) { 14.dp.toPx() }
+                                val imgParallaxPx = with(density) { 46.dp.toPx() }
 
                                 Box(
                                     modifier = Modifier
@@ -241,7 +275,7 @@ fun MemberHomeScreen(
                                         .graphicsLayer {
                                             scaleX = scale
                                             scaleY = scale
-                                            translationY = pageOffset * 8f
+                                            translationY = pageOffset * dropPx
                                             this.alpha = alpha
                                         }
                                         .clip(RoundedCornerShape(24.dp))
@@ -251,7 +285,14 @@ fun MemberHomeScreen(
                                         painter = painterResource(servicePhotoDrawable(svc.imageKey, svc.category)),
                                         contentDescription = svc.name,
                                         contentScale = ContentScale.Crop,
-                                        modifier = Modifier.fillMaxSize()
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .graphicsLayer {
+                                                val imgScale = 1.14f - (pageOffset * 0.06f)
+                                                scaleX = imgScale
+                                                scaleY = imgScale
+                                                translationX = signedOffset.coerceIn(-1f, 1f) * imgParallaxPx
+                                            }
                                     )
                                     Box(
                                         modifier = Modifier
@@ -376,8 +417,9 @@ fun MemberHomeScreen(
                     }
                 }
             } else {
-                items(state.orders.take(4)) { o ->
-                    BouncyGlowCard(cornerRadius = 20.dp, onClick = { onOpenOrderDetail(o.id) }) {
+                itemsIndexed(state.orders.take(4), key = { _, o -> o.id }) { idx, o ->
+                    MotionReveal(index = (idx % 4) + 2, delayStepMs = 45, modifier = Modifier.animateItem()) {
+                        BouncyGlowCard(cornerRadius = 20.dp, onClick = { onOpenOrderDetail(o.id) }) {
                         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                                 Text(o.ticketCode, fontWeight = FontWeight.ExtraBold, fontSize = 13.5.sp, color = InkMuted)
@@ -397,6 +439,7 @@ fun MemberHomeScreen(
                                 )
                             }
                         }
+                    }
                     }
                 }
             }
@@ -602,13 +645,18 @@ fun CreateOrderScreen(
                 }
             }
 
-            // Animated Step Body
+            // Animated Step Body (elastic spring glide between steps)
             AnimatedContent(
                 targetState = step,
                 modifier = Modifier.weight(1f),
                 transitionSpec = {
                     val dir = if (targetState > initialState) 1 else -1
-                    (slideInHorizontally { dir * it / 3 } + fadeIn()) togetherWith (slideOutHorizontally { -dir * it / 3 } + fadeOut())
+                    (slideInHorizontally(spring(dampingRatio = 0.80f, stiffness = 290f)) { dir * it / 2 } +
+                        scaleIn(spring(dampingRatio = 0.84f, stiffness = 290f), initialScale = 0.94f) +
+                        fadeIn(tween(240))) togetherWith
+                        (slideOutHorizontally(spring(dampingRatio = 0.86f, stiffness = 310f)) { -dir * it / 3 } +
+                            scaleOut(tween(200), targetScale = 0.95f) +
+                            fadeOut(tween(180)))
                 },
                 label = "wizard-step"
             ) { curStep ->
@@ -619,48 +667,83 @@ fun CreateOrderScreen(
                 ) {
                     when (curStep) {
                         1 -> {
-                            items(state.services) { svc ->
+                            itemsIndexed(state.services, key = { _, s -> s.id }) { idx, svc ->
                                 val qty = cart[svc.id] ?: 0
-                                BouncyGlowCard(
-                                    cornerRadius = 20.dp,
-                                    containerColor = if (qty > 0) Color(0xFFF3FAF8) else PureWhite,
-                                    borderColor = if (qty > 0) ForestTeal else HairlineBorder
-                                ) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth().padding(12.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                val haptic = LocalHapticFeedback.current
+                                val cardBg by animateColorAsState(
+                                    targetValue = if (qty > 0) Color(0xFFF0FAF6) else PureWhite,
+                                    animationSpec = tween(220),
+                                    label = "svc-bg-${svc.id}"
+                                )
+                                val cardBorder by animateColorAsState(
+                                    targetValue = if (qty > 0) ForestTeal else HairlineBorder,
+                                    animationSpec = tween(220),
+                                    label = "svc-bd-${svc.id}"
+                                )
+                                MotionReveal(index = idx.coerceAtMost(5), delayStepMs = 40, modifier = Modifier.animateItem()) {
+                                    BouncyGlowCard(
+                                        cornerRadius = 20.dp,
+                                        containerColor = cardBg,
+                                        borderColor = cardBorder
                                     ) {
-                                        Image(
-                                            painter = painterResource(servicePhotoDrawable(svc.imageKey, svc.category)),
-                                            contentDescription = svc.name,
-                                            contentScale = ContentScale.Crop,
-                                            modifier = Modifier.size(56.dp).clip(RoundedCornerShape(14.dp))
-                                        )
-                                        Column(Modifier.weight(1f)) {
-                                            Text(svc.name, fontWeight = FontWeight.Bold, fontSize = 14.5.sp)
-                                            Text("${svc.etaHours} Jam · ${formatRupiah(svc.price)}/${svc.unit}", color = ForestTeal, fontWeight = FontWeight.Bold, fontSize = 12.5.sp)
-                                        }
-                                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                            if (qty > 0) {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth().padding(12.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                        ) {
+                                            Image(
+                                                painter = painterResource(servicePhotoDrawable(svc.imageKey, svc.category)),
+                                                contentDescription = svc.name,
+                                                contentScale = ContentScale.Crop,
+                                                modifier = Modifier.size(56.dp).clip(RoundedCornerShape(14.dp))
+                                            )
+                                            Column(Modifier.weight(1f)) {
+                                                Text(svc.name, fontWeight = FontWeight.Bold, fontSize = 14.5.sp)
+                                                Text("${svc.etaHours} Jam · ${formatRupiah(svc.price)}/${svc.unit}", color = ForestTeal, fontWeight = FontWeight.Bold, fontSize = 12.5.sp)
+                                            }
+                                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                AnimatedVisibility(
+                                                    visible = qty > 0,
+                                                    enter = scaleIn(spring(dampingRatio = 0.62f)) + fadeIn(tween(180)),
+                                                    exit = scaleOut(tween(150)) + fadeOut(tween(140))
+                                                ) {
+                                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                        Box(
+                                                            modifier = Modifier
+                                                                .size(32.dp)
+                                                                .clip(CircleShape)
+                                                                .background(SoftTray)
+                                                                .clickable {
+                                                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                                    if (qty <= 1) cart.remove(svc.id) else cart[svc.id] = qty - 1
+                                                                },
+                                                            contentAlignment = Alignment.Center
+                                                        ) { Icon(Icons.Default.Remove, "Kurangi", modifier = Modifier.size(16.dp), tint = InkPrimary) }
+                                                        AnimatedContent(
+                                                            targetState = qty,
+                                                            transitionSpec = {
+                                                                val up = targetState > initialState
+                                                                (slideInVertically { if (up) it else -it } + fadeIn(tween(160))) togetherWith
+                                                                    (slideOutVertically { if (up) -it else it } + fadeOut(tween(140)))
+                                                            },
+                                                            label = "qty-roll-${svc.id}"
+                                                        ) { q ->
+                                                            Text("$q", fontWeight = FontWeight.ExtraBold, fontSize = 15.sp, color = ForestTealDark)
+                                                        }
+                                                    }
+                                                }
                                                 Box(
                                                     modifier = Modifier
-                                                        .size(32.dp)
+                                                        .size(34.dp)
                                                         .clip(CircleShape)
-                                                        .background(SoftTray)
-                                                        .clickable { if (qty <= 1) cart.remove(svc.id) else cart[svc.id] = qty - 1 },
+                                                        .background(ForestTeal)
+                                                        .clickable {
+                                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                            cart[svc.id] = qty + 1
+                                                        },
                                                     contentAlignment = Alignment.Center
-                                                ) { Icon(Icons.Default.Remove, "Kurangi", modifier = Modifier.size(16.dp), tint = InkPrimary) }
-                                                Text("$qty", fontWeight = FontWeight.ExtraBold, fontSize = 14.5.sp)
+                                                ) { Icon(Icons.Default.Add, "Tambah", tint = PureWhite, modifier = Modifier.size(17.dp)) }
                                             }
-                                            Box(
-                                                modifier = Modifier
-                                                    .size(32.dp)
-                                                    .clip(CircleShape)
-                                                    .background(ForestTeal)
-                                                    .clickable { cart[svc.id] = qty + 1 },
-                                                contentAlignment = Alignment.Center
-                                            ) { Icon(Icons.Default.Add, "Tambah", tint = PureWhite, modifier = Modifier.size(16.dp)) }
                                         }
                                     }
                                 }
@@ -973,13 +1056,23 @@ fun CreateOrderScreen(
                         Text(if (step == 4) "Total Bayar" else "Estimasi (${cart.size} item)", fontSize = 11.5.sp, color = InkMuted, fontWeight = FontWeight.SemiBold)
                         Text(formatRupiah(animatedTotal), fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = ForestTeal)
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (step > 1) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        AnimatedVisibility(
+                            visible = step > 1,
+                            enter = scaleIn(spring(dampingRatio = 0.72f)) + fadeIn(tween(180)),
+                            exit = scaleOut(tween(140)) + fadeOut(tween(140))
+                        ) {
                             OutlinedButton(onClick = { step -= 1 }, shape = RoundedCornerShape(99.dp)) {
                                 Text("Kembali")
                             }
                         }
-                        Button(
+                        SpringPrimaryButton(
+                            text = when {
+                                state.isLoading -> "Memproses..."
+                                step < 4 -> "Lanjut"
+                                selectedChannel == "cod" -> "Buat COD"
+                                else -> "Bayar Sekarang"
+                            },
                             onClick = {
                                 if (step < 4) {
                                     step += 1
@@ -1002,18 +1095,10 @@ fun CreateOrderScreen(
                                 }
                             },
                             enabled = !state.isLoading && cart.isNotEmpty(),
-                            shape = RoundedCornerShape(99.dp)
-                        ) {
-                            Text(
-                                when {
-                                    state.isLoading -> "Memproses..."
-                                    step < 4 -> "Lanjut"
-                                    selectedChannel == "cod" -> "Buat COD"
-                                    else -> "Bayar Sekarang"
-                                },
-                                fontWeight = FontWeight.ExtraBold
-                            )
-                        }
+                            isLoading = state.isLoading,
+                            height = 46.dp,
+                            modifier = Modifier.widthIn(min = 128.dp)
+                        )
                     }
                 }
             }
@@ -1043,8 +1128,8 @@ fun MemberOrdersScreen(
                         Text("Tarik ke bawah untuk memperbarui status terbaru", fontSize = 12.sp, color = InkMuted)
                     }
                 }
-                itemsIndexed(state.orders) { idx, o ->
-                    MotionReveal(index = idx.coerceAtMost(6), delayStepMs = 35) {
+                itemsIndexed(state.orders, key = { _, o -> o.id }) { idx, o ->
+                    MotionReveal(index = idx.coerceAtMost(6), delayStepMs = 45, modifier = Modifier.animateItem()) {
                         BouncyGlowCard(cornerRadius = 20.dp, onClick = { onOpenOrderDetail(o.id) }) {
                             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {

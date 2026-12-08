@@ -72,9 +72,7 @@ fun OrderDetailScreen(
 ) {
     val context = LocalContext.current
     if (order == null) {
-        Box(Modifier.fillMaxSize().background(WarmAlabaster), contentAlignment = Alignment.Center) {
-            CircularProgressIndicator(color = ForestTeal)
-        }
+        OrderDetailSkeleton()
         return
     }
 
@@ -156,6 +154,7 @@ fun OrderDetailScreen(
             // Apple Wallet Payment Pass with REAL Official PNG Logo
             if (order.paymentStatus != "lunas" && order.status != "dibatalkan") {
                 item {
+                    MotionReveal(index = 0) {
                     val chId = pay?.channel.orEmpty()
                     val isCod = chId == "cod" || chId == "cash"
                     val hasActiveDigital = !pay?.midtransOrderId.isNullOrBlank() ||
@@ -361,11 +360,13 @@ fun OrderDetailScreen(
                             }
                         }
                     }
+                    }
                 }
             }
 
             // Receipt Summary Card with Scannable Native QR Ticket Code (1:1 parity with Web!)
             item {
+                MotionReveal(index = 1) {
                 BouncyGlowCard(cornerRadius = 22.dp) {
                     Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -425,14 +426,22 @@ fun OrderDetailScreen(
                         }
                     }
                 }
+                }
             }
 
-            // Timeline
+            // Timeline with animated stage progress bar
             if (order.statusHistory.isNotEmpty()) {
                 item {
+                    MotionReveal(index = 2) {
                     BouncyGlowCard(cornerRadius = 22.dp) {
                         Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             Text("Riwayat Proses Cucian", fontWeight = FontWeight.ExtraBold, fontSize = 15.5.sp)
+                            AnimatedProgressTrack(
+                                progress = statusProgressStep(order.status),
+                                trackColor = SoftTray,
+                                fillColors = listOf(ForestTealBright, ForestTeal),
+                                height = 6.dp
+                            )
                             order.statusHistory.reversed().forEachIndexed { idx, h ->
                                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Top) {
                                     Icon(Icons.Default.CheckCircle, null, tint = if (idx == 0) ForestTeal else InkMuted, modifier = Modifier.size(18.dp))
@@ -445,12 +454,14 @@ fun OrderDetailScreen(
                             }
                         }
                     }
+                    }
                 }
             }
 
             // Review widget (show existing + adminReply OR submit form)
             if (order.status == "selesai") {
                 item {
+                    MotionReveal(index = 3) {
                     BouncyGlowCard(cornerRadius = 22.dp) {
                         Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             Text("Ulasan Layanan", fontWeight = FontWeight.ExtraBold, fontSize = 15.5.sp)
@@ -489,6 +500,7 @@ fun OrderDetailScreen(
                                 }
                             }
                         }
+                    }
                     }
                 }
             }

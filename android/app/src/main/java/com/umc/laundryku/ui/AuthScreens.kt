@@ -15,6 +15,10 @@ import androidx.credentials.exceptions.GetCredentialException
 import androidx.credentials.exceptions.NoCredentialException
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -45,6 +49,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -91,6 +96,16 @@ fun BrandHeader(subtitle: String) {
 
 @Composable
 private fun AuthHeroBanner() {
+    val kenBurns = rememberInfiniteTransition(label = "auth-hero-kb")
+    val photoScale by kenBurns.animateFloat(
+        initialValue = 1.0f,
+        targetValue = 1.08f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 8500, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "hero-scale"
+    )
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -101,7 +116,12 @@ private fun AuthHeroBanner() {
             painter = painterResource(R.drawable.img_hero_linen),
             contentDescription = "Linen rapi LaundryKu",
             contentScale = ContentScale.Crop,
-            modifier = Modifier.fillMaxSize()
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer {
+                    scaleX = photoScale
+                    scaleY = photoScale
+                }
         )
         Box(
             modifier = Modifier
@@ -266,18 +286,13 @@ fun LoginScreen(
                                     }
                                 }
 
-                                Button(
+                                SpringPrimaryButton(
+                                    text = "Masuk Sekarang",
                                     onClick = { onLogin(identifier, password) },
                                     enabled = !isLoading && identifier.isNotBlank() && password.isNotBlank(),
-                                    shape = RoundedCornerShape(99.dp),
-                                    modifier = Modifier.fillMaxWidth().height(52.dp)
-                                ) {
-                                    if (isLoading) {
-                                        CircularProgressIndicator(modifier = Modifier.size(20.dp), color = PureWhite, strokeWidth = 2.dp)
-                                    } else {
-                                        Text("Masuk Sekarang", fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
-                                    }
-                                }
+                                    isLoading = isLoading,
+                                    height = 52.dp
+                                )
 
                         OutlinedButton(
                             onClick = {

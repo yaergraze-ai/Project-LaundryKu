@@ -140,8 +140,8 @@ fun LaundryKuApp(
             AnimatedContent(
                 targetState = rootStage,
                 transitionSpec = {
-                    (scaleIn(tween(380, easing = FastOutSlowInEasing), initialScale = 0.88f) + fadeIn(tween(320))) togetherWith
-                        (scaleOut(tween(240, easing = FastOutSlowInEasing), targetScale = 1.08f) + fadeOut(tween(220)))
+                    (scaleIn(spring(dampingRatio = 0.80f, stiffness = 260f), initialScale = 0.88f) + fadeIn(tween(340))) togetherWith
+                        (scaleOut(tween(260, easing = FastOutSlowInEasing), targetScale = 1.07f) + fadeOut(tween(220)))
                 },
                 label = "root-stage-transition"
             ) { stage ->
@@ -152,12 +152,12 @@ fun LaundryKuApp(
                             transitionSpec = {
                                 val goingForward = targetState != "login"
                                 val dir = if (goingForward) 1 else -1
-                                (slideInHorizontally(tween(340, easing = FastOutSlowInEasing)) { dir * it * 2 / 3 } +
-                                    scaleIn(tween(340, easing = FastOutSlowInEasing), initialScale = 0.93f) +
-                                    fadeIn(tween(280))) togetherWith
-                                    (slideOutHorizontally(tween(260, easing = FastOutSlowInEasing)) { -dir * it / 3 } +
-                                        scaleOut(tween(240), targetScale = 0.93f) +
-                                        fadeOut(tween(210)))
+                                (slideInHorizontally(spring(dampingRatio = 0.82f, stiffness = 270f)) { dir * it } +
+                                    scaleIn(spring(dampingRatio = 0.84f, stiffness = 270f), initialScale = 0.94f) +
+                                    fadeIn(tween(300))) togetherWith
+                                    (slideOutHorizontally(spring(dampingRatio = 0.88f, stiffness = 290f)) { -dir * it / 3 } +
+                                        scaleOut(tween(260), targetScale = 0.92f) +
+                                        fadeOut(tween(220)))
                             },
                             label = "auth-transition"
                         ) { screen ->
@@ -303,19 +303,19 @@ private fun AuthenticatedShell(state: UiState, vm: LaundryViewModel) {
                     val isPushing = (initialState is ShellScreen.Tabs && targetState !is ShellScreen.Tabs) ||
                         (initialState is ShellScreen.Sub && targetState is ShellScreen.Detail)
                     if (isPushing) {
-                        (slideInHorizontally(tween(340, easing = FastOutSlowInEasing)) { (it * 0.78f).toInt() } +
-                            scaleIn(tween(340, easing = FastOutSlowInEasing), initialScale = 0.94f) +
+                        (slideInHorizontally(spring(dampingRatio = 0.84f, stiffness = 280f)) { it } +
+                            scaleIn(spring(dampingRatio = 0.86f, stiffness = 280f), initialScale = 0.95f) +
                             fadeIn(tween(280))) togetherWith
-                            (slideOutHorizontally(tween(280, easing = FastOutSlowInEasing)) { -(it * 0.22f).toInt() } +
-                                scaleOut(tween(280, easing = FastOutSlowInEasing), targetScale = 0.88f) +
-                                fadeOut(tween(220)))
+                            (slideOutHorizontally(spring(dampingRatio = 0.90f, stiffness = 300f)) { -(it * 0.28f).toInt() } +
+                                scaleOut(tween(300, easing = FastOutSlowInEasing), targetScale = 0.90f) +
+                                fadeOut(tween(240)))
                     } else {
-                        (slideInHorizontally(tween(320, easing = FastOutSlowInEasing)) { -(it * 0.24f).toInt() } +
-                            scaleIn(tween(320, easing = FastOutSlowInEasing), initialScale = 0.88f) +
-                            fadeIn(tween(260))) togetherWith
-                            (slideOutHorizontally(tween(280, easing = FastOutSlowInEasing)) { (it * 0.78f).toInt() } +
-                                scaleOut(tween(260, easing = FastOutSlowInEasing), targetScale = 0.94f) +
-                                fadeOut(tween(210)))
+                        (slideInHorizontally(spring(dampingRatio = 0.86f, stiffness = 280f)) { -(it * 0.28f).toInt() } +
+                            scaleIn(spring(dampingRatio = 0.86f, stiffness = 280f), initialScale = 0.90f) +
+                            fadeIn(tween(280))) togetherWith
+                            (slideOutHorizontally(spring(dampingRatio = 0.86f, stiffness = 300f)) { it } +
+                                scaleOut(tween(260, easing = FastOutSlowInEasing), targetScale = 0.95f) +
+                                fadeOut(tween(220)))
                     }
                 },
                 label = "shell-depth-transition"
@@ -446,12 +446,12 @@ private fun AuthenticatedShell(state: UiState, vm: LaundryViewModel) {
                                 val fromIdx = tabs.indexOfFirst { it.key == initialState }.coerceAtLeast(0)
                                 val toIdx = tabs.indexOfFirst { it.key == targetState }.coerceAtLeast(0)
                                 val dir = if (toIdx >= fromIdx) 1 else -1
-                                (slideInHorizontally(tween(320, easing = FastOutSlowInEasing)) { dir * it / 3 } +
-                                    scaleIn(tween(320, easing = FastOutSlowInEasing), initialScale = 0.92f) +
+                                (slideInHorizontally(spring(dampingRatio = 0.80f, stiffness = 285f)) { dir * it / 2 } +
+                                    scaleIn(spring(dampingRatio = 0.82f, stiffness = 285f), initialScale = 0.93f) +
                                     fadeIn(tween(260))) togetherWith
-                                    (slideOutHorizontally(tween(240, easing = FastOutSlowInEasing)) { -dir * it / 3 } +
-                                        scaleOut(tween(220, easing = FastOutSlowInEasing), targetScale = 0.93f) +
-                                        fadeOut(tween(190)))
+                                    (slideOutHorizontally(spring(dampingRatio = 0.86f, stiffness = 310f)) { -dir * it / 3 } +
+                                        scaleOut(tween(240, easing = FastOutSlowInEasing), targetScale = 0.94f) +
+                                        fadeOut(tween(200)))
                             },
                             label = "tab-transition"
                         ) { tab ->
