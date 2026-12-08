@@ -101,11 +101,14 @@ export function MemberDashboard() {
           </motion.div>
         ) : (
           <AnimatedCard className="wallet-pass wallet-pass-qris" style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 16 }}>
-            <div>
+            <Link to="/member/poin" style={{ color: 'inherit', textDecoration: 'none', flex: '1 1 220px' }}>
               <span style={{ fontSize: 11, fontWeight: 800, letterSpacing: '0.08em', opacity: 0.84 }}>LAUNDRYKU REWARDS · {user?.tier || 'BRONZE'}</span>
-              <div className="tabular" style={{ fontSize: 30, fontWeight: 800, marginTop: 4 }}>{user?.points || 0} Poin</div>
-              <div style={{ fontSize: 13, opacity: 0.86, marginTop: 2 }}>Gratis ongkir antar-jemput mulai Rp50.000</div>
-            </div>
+              <div className="tabular" style={{ fontSize: 30, fontWeight: 800, marginTop: 4, display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                <span>{user?.points || 0} Poin</span>
+                <ChevronRight size={20} style={{ opacity: 0.85 }} />
+              </div>
+              <div style={{ fontSize: 13, opacity: 0.86, marginTop: 2 }}>Ketuk untuk lihat voucher aktif &amp; tukar poin · Gratis ongkir mulai Rp50.000</div>
+            </Link>
             <Link to="/member/pesan">
               <SpringButton className="btn" style={{ background: '#fff', color: 'var(--brand-primary)' }}>
                 <Plus size={16} /> Pesan Sekarang
@@ -270,6 +273,13 @@ export function MemberDashboard() {
               icon={Package}
               title="Belum ada pesanan"
               description="Buat pesanan pertama Anda dan nikmati layanan jemput-antar LaundryKu."
+              action={
+                <Link to="/member/pesan">
+                  <SpringButton className="btn btn-primary btn-sm">
+                    <Plus size={15} /> Buat Pesanan Pertama
+                  </SpringButton>
+                </Link>
+              }
             />
           ) : (
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: 14 }}>
@@ -281,24 +291,34 @@ export function MemberDashboard() {
                   className="surface-card-sm card-glow"
                   style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 10, height: '100%' }}
                 >
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-                    <span style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--ink-muted)' }}>{o.ticketCode}</span>
-                    <OrderStatusBadge status={o.status} />
-                  </div>
-                  <div style={{ fontWeight: 800, fontSize: 15 }}>
-                    {o.items.map((i) => `${i.serviceName} · ${i.qty} ${i.unit}`).join(', ')}
-                  </div>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-                    <strong className="tabular" style={{ fontSize: 17 }}>{formatRupiah(o.grandTotal || o.totalAmount)}</strong>
-                    <PaymentStatusBadge status={o.paymentStatus} />
-                  </div>
+                  <Link
+                    to={`/member/pesanan/${o._id}`}
+                    style={{ display: 'flex', flexDirection: 'column', gap: 10, flex: 1, color: 'inherit', textDecoration: 'none' }}
+                  >
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                      <span style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--brand-primary)' }}>{o.ticketCode}</span>
+                      <OrderStatusBadge status={o.status} />
+                    </div>
+                    <div style={{ fontWeight: 800, fontSize: 15 }}>
+                      {o.items.map((i) => `${i.serviceName} · ${i.qty} ${i.unit}`).join(', ')}
+                    </div>
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                      <strong className="tabular" style={{ fontSize: 17 }}>{formatRupiah(o.grandTotal || o.totalAmount)}</strong>
+                      <PaymentStatusBadge status={o.paymentStatus} />
+                    </div>
+                  </Link>
                   <div style={{ display: 'flex', gap: 8, marginTop: 2 }}>
                     {o.paymentStatus !== 'lunas' && o.status !== 'dibatalkan' ? (
-                      <Link to={`/member/bayar/${o._id}`} style={{ flex: 1 }}>
-                        <SpringButton className="btn btn-primary btn-sm btn-block">
-                          <CreditCard size={14} /> Bayar Sekarang
-                        </SpringButton>
-                      </Link>
+                      <>
+                        <Link to={`/member/bayar/${o._id}`} style={{ flex: 1 }}>
+                          <SpringButton className="btn btn-primary btn-sm btn-block">
+                            <CreditCard size={14} /> Bayar Sekarang
+                          </SpringButton>
+                        </Link>
+                        <Link to={`/member/pesanan/${o._id}`}>
+                          <SpringButton className="btn btn-secondary btn-sm">Detail</SpringButton>
+                        </Link>
+                      </>
                     ) : (
                       <Link to={`/member/pesanan/${o._id}`} style={{ flex: 1 }}>
                         <SpringButton className="btn btn-soft btn-sm btn-block">Lacak Progres</SpringButton>

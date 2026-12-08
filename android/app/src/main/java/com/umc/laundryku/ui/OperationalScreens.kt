@@ -186,6 +186,8 @@ fun CourierTasksScreen(
 @Composable
 fun OrdersQueueScreen(
     state: UiState,
+    initialStage: String? = null,
+    onStageConsumed: () -> Unit = {},
     onRefresh: () -> Unit,
     onUpdateStatus: (String, String, Double?) -> Unit,
     onConfirmCash: (String) -> Unit,
@@ -193,7 +195,13 @@ fun OrdersQueueScreen(
     onCreateWalkIn: (String, String, String, Double, String, () -> Unit) -> Unit
 ) {
     val isAdmin = state.user?.role == "admin" || state.user?.role == "superadmin"
-    var selectedStage by remember { mutableStateOf("all") }
+    var selectedStage by remember { mutableStateOf(initialStage ?: "all") }
+    LaunchedEffect(initialStage) {
+        if (!initialStage.isNullOrBlank()) {
+            selectedStage = initialStage
+            onStageConsumed()
+        }
+    }
     var searchCode by remember { mutableStateOf("") }
     var qrLookupOpen by remember { mutableStateOf(false) }
     var labelOrder by remember { mutableStateOf<OrderDto?>(null) }
@@ -573,7 +581,8 @@ private data class ModuleTile(
 fun StatsScreen(
     state: UiState,
     onRefresh: () -> Unit,
-    onOpenModule: (String) -> Unit
+    onOpenModule: (String) -> Unit,
+    onOpenQueue: (String?) -> Unit = {}
 ) {
     val stats = state.stats
     val isAdmin = state.user?.role == "admin" || state.user?.role == "superadmin"
@@ -609,14 +618,20 @@ fun StatsScreen(
             if (stats != null) {
                 item {
                     MotionReveal(index = 0) {
-                        MetallicWalletPass(variant = PassVariant.EMERALD) {
+                        MetallicWalletPass(variant = PassVariant.EMERALD, onClick = { onOpenModule("finance") }) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text("TOTAL OMZET LUNAS", fontSize = 11.sp, color = MintGlow, fontWeight = FontWeight.ExtraBold, letterSpacing = 0.6.sp)
-                                StatusPill("★ ${stats.averageRating}", Color(0x2BFFFFFF), PureWhite)
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(99.dp))
+                                        .clickable { onOpenModule("reviews") }
+                                ) {
+                                    StatusPill("★ ${stats.averageRating}", Color(0x2BFFFFFF), PureWhite)
+                                }
                             }
                             Spacer(Modifier.height(6.dp))
                             Text(formatRupiah(stats.omzetLunas), fontSize = 31.sp, fontWeight = FontWeight.ExtraBold, color = PureWhite)
@@ -626,15 +641,18 @@ fun StatsScreen(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 listOf(
-                                    "Selesai" to "${stats.completedOrders}",
-                                    "Aktif" to "${stats.activeOrders}",
-                                    "Member" to "${stats.totalMembers}"
-                                ).forEach { (label, value) ->
+                                    Triple("Selesai", "${stats.completedOrders}") { onOpenQueue("selesai") },
+                                    Triple("Aktif", "${stats.activeOrders}") { onOpenQueue("all") },
+                                    Triple("Member", "${stats.totalMembers}") {
+                                        if (isAdmin) onOpenModule("users") else onOpenModule("reviews")
+                                    }
+                                ).forEach { (label, value, onTileClick) ->
                                     Column(
                                         modifier = Modifier
                                             .weight(1f)
                                             .clip(RoundedCornerShape(14.dp))
                                             .background(Color(0x24FFFFFF))
+                                            .clickable { onTileClick() }
                                             .padding(horizontal = 10.dp, vertical = 8.dp),
                                         verticalArrangement = Arrangement.spacedBy(1.dp)
                                     ) {
@@ -649,9 +667,16 @@ fun StatsScreen(
 
                 item {
                     MotionReveal(index = 1) {
-                        BouncyGlowCard(cornerRadius = 22.dp) {
+                        BouncyGlowCard(cornerRadius = 22.dp, onClick = { onOpenModule("finance") }) {
                             Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                Text("Omzet 7 Hari Terakhir", fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text("Omzet 7 Hari Terakhir", fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
+                                    StatusPill("Laporan", ForestTealTint, ForestTeal)
+                                }
                                 val maxVal = maxOf(1, stats.dailyRevenue.maxOfOrNull { it.omzet } ?: 1)
                                 stats.dailyRevenue.forEach { d ->
                                     val ratio = (d.omzet.toFloat() / maxVal.toFloat()).coerceIn(0.06f, 1f)

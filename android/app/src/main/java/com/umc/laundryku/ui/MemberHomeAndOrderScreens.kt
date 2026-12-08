@@ -94,6 +94,7 @@ fun MemberHomeScreen(
     onRefresh: () -> Unit,
     onOpenOrderCreate: (String?) -> Unit,
     onOpenOrderDetail: (String) -> Unit,
+    onOpenAllOrders: () -> Unit = {},
     onOpenVouchers: () -> Unit = {},
     onOpenAddresses: () -> Unit,
     onOpenComplaints: () -> Unit,
@@ -215,7 +216,7 @@ fun MemberHomeScreen(
                             LiveActivityStageTrack(featured.status)
                         }
                     } else {
-                        MetallicWalletPass(variant = PassVariant.EMERALD) {
+                        MetallicWalletPass(variant = PassVariant.EMERALD, onClick = onOpenVouchers) {
                             Text(
                                 "LAUNDRYKU REWARDS · ${(user?.tier ?: "Bronze").uppercase()}",
                                 fontSize = 11.sp,
@@ -224,7 +225,7 @@ fun MemberHomeScreen(
                             )
                             Spacer(Modifier.height(4.dp))
                             Text("${user?.points ?: 0} Poin", fontSize = 32.sp, fontWeight = FontWeight.ExtraBold, color = PureWhite)
-                            Text("Gratis ongkir antar-jemput mulai Rp 50.000", fontSize = 13.sp, color = Color(0xDCFFFFFF))
+                            Text("Ketuk lihat voucher & poin · Gratis ongkir mulai Rp 50.000", fontSize = 12.5.sp, color = Color(0xDCFFFFFF))
                             Spacer(Modifier.height(14.dp))
                             Button(
                                 onClick = { onOpenOrderCreate(null) },
@@ -412,16 +413,34 @@ fun MemberHomeScreen(
 
             // Recent Orders
             item {
-                Text("Pesanan Terbaru", fontSize = 19.sp, fontWeight = FontWeight.ExtraBold)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("Pesanan Terbaru", fontSize = 19.sp, fontWeight = FontWeight.ExtraBold)
+                    TextButton(onClick = onOpenAllOrders) {
+                        Text("Lihat Semua", color = ForestTeal, fontWeight = FontWeight.Bold)
+                    }
+                }
             }
 
             if (state.orders.isEmpty()) {
                 item {
-                    BouncyGlowCard(cornerRadius = 20.dp) {
+                    BouncyGlowCard(cornerRadius = 20.dp, onClick = { onOpenOrderCreate(null) }) {
                         Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Icon(Icons.Default.LocalLaundryService, null, tint = ForestTeal, modifier = Modifier.size(34.dp))
                             Text("Belum ada pesanan", fontWeight = FontWeight.Bold, fontSize = 16.sp)
                             Text("Buat pesanan pertama Anda dan nikmati jemput-antar LaundryKu.", fontSize = 13.sp, color = InkMuted)
+                            Spacer(Modifier.height(4.dp))
+                            Button(
+                                onClick = { onOpenOrderCreate(null) },
+                                shape = RoundedCornerShape(99.dp)
+                            ) {
+                                Icon(Icons.Default.Add, null, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text("Pesan Laundry", fontWeight = FontWeight.ExtraBold)
+                            }
                         }
                     }
                 }

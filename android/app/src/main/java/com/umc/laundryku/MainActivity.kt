@@ -250,6 +250,7 @@ private fun AuthenticatedShell(state: UiState, vm: LaundryViewModel) {
 
     var currentTab by remember(role) { mutableStateOf(tabs.first().key) }
     var preselectedServiceId by remember { mutableStateOf<String?>(null) }
+    var queueInitialStage by remember { mutableStateOf<String?>(null) }
     var detailOrderId by remember { mutableStateOf<String?>(null) }
     var subPage by remember { mutableStateOf<String?>(null) }
     var subPageInitialDialog by remember { mutableStateOf<String?>(null) }
@@ -475,6 +476,7 @@ private fun AuthenticatedShell(state: UiState, vm: LaundryViewModel) {
                                         currentTab = "create"
                                     },
                                     onOpenOrderDetail = { detailOrderId = it },
+                                    onOpenAllOrders = { currentTab = "orders" },
                                     onOpenVouchers = { subPage = "points" },
                                     onOpenAddresses = { subPage = "addresses" },
                                     onOpenComplaints = { subPage = "member_complaints" },
@@ -511,6 +513,8 @@ private fun AuthenticatedShell(state: UiState, vm: LaundryViewModel) {
                                 )
                                 "queue" -> OrdersQueueScreen(
                                     state = state,
+                                    initialStage = queueInitialStage,
+                                    onStageConsumed = { queueInitialStage = null },
                                     onRefresh = { vm.refreshAll() },
                                     onUpdateStatus = { id, st, w -> vm.updateOrderStatus(id, st, w) },
                                     onConfirmCash = { vm.confirmCashPayment(it) },
@@ -526,7 +530,11 @@ private fun AuthenticatedShell(state: UiState, vm: LaundryViewModel) {
                                 "stats" -> StatsScreen(
                                     state = state,
                                     onRefresh = { vm.refreshAll() },
-                                    onOpenModule = { key -> subPage = key }
+                                    onOpenModule = { key -> subPage = key },
+                                    onOpenQueue = { stage ->
+                                        queueInitialStage = stage
+                                        currentTab = "queue"
+                                    }
                                 )
                                 else -> ProfileScreen(
                                     user = state.user,

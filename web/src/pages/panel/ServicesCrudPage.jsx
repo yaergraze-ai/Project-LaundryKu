@@ -42,6 +42,29 @@ export function ServicesCrudPage() {
     }
   }, [searchParams, setSearchParams]);
 
+  useEffect(() => {
+    const editId = searchParams.get('edit');
+    if (editId && services.length > 0) {
+      const target = services.find((s) => s._id === editId);
+      if (target) {
+        setEditing(target);
+        setForm({
+          code: target.code,
+          name: target.name,
+          category: target.category,
+          unit: target.unit,
+          price: target.price,
+          etaHours: target.etaHours,
+          description: target.description || '',
+          isPopular: Boolean(target.isPopular),
+          isActive: Boolean(target.isActive),
+        });
+        setModalOpen(true);
+      }
+      setSearchParams({}, { replace: true });
+    }
+  }, [services, searchParams, setSearchParams]);
+
   const loadServices = useCallback(async () => {
     const res = await api.get('/api/services?all=true');
     const list = res.data || [];

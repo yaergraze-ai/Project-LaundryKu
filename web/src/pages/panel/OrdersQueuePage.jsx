@@ -36,17 +36,32 @@ const KANBAN_COLUMNS = [
   { key: 'selesai', statuses: ['selesai'], title: 'Selesai', accent: '#1E824C' },
 ];
 
+const VALID_QUEUE_TABS = new Set([
+  'all',
+  'menunggu_jemput',
+  'antrean_cuci',
+  'sedang_dicuci',
+  'setrika_packing',
+  'siap_antar',
+  'selesai',
+]);
+
 export function OrdersQueuePage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const { user } = useAuth();
   const { showToast } = useToast();
 
+  const initialView = searchParams.get('view') === 'kanban' ? 'kanban' : 'list';
+  const rawInitialStatus = searchParams.get('status') || '';
+  const initialTab = VALID_QUEUE_TABS.has(rawInitialStatus) ? rawInitialStatus : 'all';
+  const initialQuery = (searchParams.get('q') || '').trim();
+
   const [orders, setOrders] = useState([]);
   const [services, setServices] = useState([]);
-  const [viewMode, setViewMode] = useState('list');
-  const [tab, setTab] = useState('all');
-  const [query, setQuery] = useState('');
-  const [debouncedQuery, setDebouncedQuery] = useState('');
+  const [viewMode, setViewMode] = useState(initialView);
+  const [tab, setTab] = useState(initialTab);
+  const [query, setQuery] = useState(initialQuery);
+  const [debouncedQuery, setDebouncedQuery] = useState(initialQuery);
   const [loading, setLoading] = useState(true);
   const [weightMap, setWeightMap] = useState({});
 
@@ -66,8 +81,36 @@ export function OrdersQueuePage() {
   });
 
   useEffect(() => {
+    let consumed = false;
     if (searchParams.get('walkin') === '1') {
       setWalkinOpen(true);
+      consumed = true;
+    }
+    const v = searchParams.get('view');
+    if (v === 'kanban' || v === 'list') {
+      setViewMode(v);
+      consumed = true;
+    }
+    const st = searchParams.get('status');
+    if (st) {
+      if (VALID_QUEUE_TABS.has(st)) {
+        setViewMode('list');
+        setTab(st);
+      } else {
+        setViewMode('kanban');
+      }
+      consumed = true;
+    }
+    const qParam = searchParams.get('q');
+    if (qParam) {
+      const cleanQ = qParam.trim();
+      setViewMode('list');
+      setTab('all');
+      setQuery(cleanQ);
+      setDebouncedQuery(cleanQ);
+      consumed = true;
+    }
+    if (consumed) {
       setSearchParams({}, { replace: true });
     }
   }, [searchParams, setSearchParams]);

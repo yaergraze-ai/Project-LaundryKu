@@ -118,26 +118,35 @@ export function HomePage() {
                 </SpringButton>
               </form>
 
-              {/* 3 Stat Metrics */}
+              {/* 3 Interactive Stat Metrics */}
               <div className="hero-metrics">
-                <div className="hero-metric-item">
-                  <div className="tabular font-display" style={{ fontSize: 'clamp(15px, 2vw, 22px)', fontWeight: 800, whiteSpace: 'nowrap' }}>
-                    {ratingSummary.averageRating} / 5.0
-                  </div>
-                  <div style={{ fontSize: 11.5, color: 'var(--ink-muted)', fontWeight: 600 }}>Rating</div>
-                </div>
-                <div className="hero-metric-item">
+                {reviews.length > 0 ? (
+                  <a href="#ulasan" className="hero-metric-item hero-metric-link">
+                    <div className="tabular font-display" style={{ fontSize: 'clamp(15px, 2vw, 22px)', fontWeight: 800, whiteSpace: 'nowrap' }}>
+                      {ratingSummary.averageRating} / 5.0
+                    </div>
+                    <div style={{ fontSize: 11.5, color: 'var(--ink-muted)', fontWeight: 600 }}>Rating Pelanggan</div>
+                  </a>
+                ) : (
+                  <Link to="/faq" className="hero-metric-item hero-metric-link">
+                    <div className="tabular font-display" style={{ fontSize: 'clamp(15px, 2vw, 22px)', fontWeight: 800, whiteSpace: 'nowrap' }}>
+                      {ratingSummary.averageRating} / 5.0
+                    </div>
+                    <div style={{ fontSize: 11.5, color: 'var(--ink-muted)', fontWeight: 600 }}>Rating</div>
+                  </Link>
+                )}
+                <Link to="/layanan" className="hero-metric-item hero-metric-link">
                   <div className="tabular font-display" style={{ fontSize: 'clamp(15px, 2vw, 22px)', fontWeight: 800, whiteSpace: 'nowrap' }}>
                     6 Jam
                   </div>
                   <div style={{ fontSize: 11.5, color: 'var(--ink-muted)', fontWeight: 600 }}>Express</div>
-                </div>
-                <div className="hero-metric-item">
+                </Link>
+                <Link to={isAuthenticated ? '/member/pesan' : '/daftar'} className="hero-metric-item hero-metric-link">
                   <div className="tabular font-display" style={{ fontSize: 'clamp(15px, 2vw, 22px)', fontWeight: 800, whiteSpace: 'nowrap' }}>
                     Gratis Ongkir
                   </div>
                   <div style={{ fontSize: 11.5, color: 'var(--ink-muted)', fontWeight: 600 }}>Mulai Rp 50rb</div>
-                </div>
+                </Link>
               </div>
             </motion.div>
 
@@ -171,56 +180,58 @@ export function HomePage() {
                   pointerEvents: 'none',
                 }}
               />
-              <motion.div
-                initial={{ opacity: 0, y: 14 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: 0.18, ...SPRING_GENTLE }}
-                className="surface-glass"
-                style={{
-                  position: 'absolute',
-                  left: 14,
-                  right: 14,
-                  bottom: 14,
-                  maxWidth: 340,
-                  borderRadius: 20,
-                  padding: '13px 15px',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 12,
-                }}
-              >
-                <div
+              <Link to="/lacak" aria-label="Buka halaman Lacak Status Resi">
+                <motion.div
+                  initial={{ opacity: 0, y: 14 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ delay: 0.18, ...SPRING_GENTLE }}
+                  className="surface-glass"
                   style={{
-                    width: 40,
-                    height: 40,
-                    borderRadius: 13,
-                    background: 'var(--brand-tint)',
-                    color: 'var(--brand-primary)',
+                    position: 'absolute',
+                    left: 14,
+                    right: 14,
+                    bottom: 14,
+                    maxWidth: 340,
+                    borderRadius: 20,
+                    padding: '13px 15px',
                     display: 'flex',
                     alignItems: 'center',
-                    justifyContent: 'center',
-                    flexShrink: 0,
+                    gap: 12,
                   }}
                 >
-                  <Sparkles size={19} />
-                </div>
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--ink-primary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                    Sedang Dicuci · 17:00 WIB
+                  <div
+                    style={{
+                      width: 40,
+                      height: 40,
+                      borderRadius: 13,
+                      background: 'var(--brand-tint)',
+                      color: 'var(--brand-primary)',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      flexShrink: 0,
+                    }}
+                  >
+                    <Sparkles size={19} />
                   </div>
-                  <div style={{ fontSize: 11.5, color: 'var(--ink-secondary)', marginTop: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                    LDR-261207-4821 · Cuci Express 4 kg
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--ink-primary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                      Sedang Dicuci · 17:00 WIB
+                    </div>
+                    <div style={{ fontSize: 11.5, color: 'var(--ink-secondary)', marginTop: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                      LDR-261207-4821 · Cuci Express 4 kg
+                    </div>
+                    <div style={{ marginTop: 7, height: 5, borderRadius: 99, background: 'rgba(17, 24, 28, 0.1)', overflow: 'hidden' }}>
+                      <motion.div
+                        initial={{ width: 0 }}
+                        animate={{ width: '68%' }}
+                        transition={{ duration: 0.9, ease: [0.22, 1, 0.36, 1], delay: 0.25 }}
+                        style={{ height: '100%', borderRadius: 99, background: 'var(--brand-primary)' }}
+                      />
+                    </div>
                   </div>
-                  <div style={{ marginTop: 7, height: 5, borderRadius: 99, background: 'rgba(17, 24, 28, 0.1)', overflow: 'hidden' }}>
-                    <motion.div
-                      initial={{ width: 0 }}
-                      animate={{ width: '68%' }}
-                      transition={{ duration: 0.9, ease: [0.22, 1, 0.36, 1], delay: 0.25 }}
-                      style={{ height: '100%', borderRadius: 99, background: 'var(--brand-primary)' }}
-                    />
-                  </div>
-                </div>
-              </motion.div>
+                </motion.div>
+              </Link>
             </motion.div>
           </div>
         </div>
@@ -248,13 +259,13 @@ export function HomePage() {
                 hoverable
                 className="service-photo-card card-glow"
               >
-                <div className="service-photo-cover">
+                <Link to={isAuthenticated ? `/member/pesan?serviceId=${svc._id}` : '/layanan'} className="service-photo-cover" style={{ display: 'block' }}>
                   <img src={`/images/${svc.imageKey || 'service-express-shirt.jpg'}`} alt={svc.name} />
                   <div className="service-photo-scrim">
                     <span className="service-eta-chip">{svc.etaHours} Jam · {CATEGORY_LABELS[svc.category] || svc.category}</span>
                     <div className="service-photo-title">{svc.name}</div>
                   </div>
-                </div>
+                </Link>
                 <div style={{ padding: '16px 18px 18px', flex: 1, display: 'flex', flexDirection: 'column', gap: 14 }}>
                   <p style={{ margin: 0, fontSize: 13.5, color: 'var(--ink-secondary)', flex: 1, lineHeight: 1.5 }}>
                     {svc.description}
@@ -277,17 +288,17 @@ export function HomePage() {
         </div>
       </section>
 
-      {/* 4-STEP HORIZONTAL PROCESS STRIP */}
+      {/* 4-STEP HORIZONTAL PROCESS STRIP — Each step links directly to its feature */}
       <section id="cara-kerja" style={{ padding: '8px 0 32px' }}>
         <div className="container">
           <AnimatedCard className="steps-strip card-glow">
             {[
-              [ShoppingBag, 'Pesan Cepat', 'Pilih paket, titik jemput & jadwal kurir'],
-              [Truck, 'Kurir Menjemput', 'Notifikasi & pantau progres cucian'],
-              [Sparkles, 'Cuci & Setrika Uap', 'Standar higienis 1 mesin 1 pelanggan'],
-              [CreditCard, 'Bayar & Garansi', 'QRIS, transfer bank, COD & garansi rapi'],
-            ].map(([Icon, title, sub]) => (
-              <div key={title} style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+              [ShoppingBag, 'Pesan Cepat', 'Pilih paket, titik jemput & jadwal kurir', isAuthenticated ? '/member/pesan' : '/daftar'],
+              [Truck, 'Kurir Menjemput', 'Notifikasi & pantau progres cucian', '/lacak'],
+              [Sparkles, 'Cuci & Setrika Uap', 'Standar higienis 1 mesin 1 pelanggan', '/layanan'],
+              [CreditCard, 'Bayar & Garansi', 'QRIS, transfer bank, COD & garansi rapi', '/faq'],
+            ].map(([Icon, title, sub, to]) => (
+              <Link key={title} to={to} className="step-strip-link">
                 <div
                   style={{
                     width: 44,
@@ -308,7 +319,7 @@ export function HomePage() {
                   <div style={{ fontWeight: 700, fontSize: 13.5, color: 'var(--ink-primary)' }}>{title}</div>
                   <div style={{ fontSize: 12, color: 'var(--ink-muted)', marginTop: 1 }}>{sub}</div>
                 </div>
-              </div>
+              </Link>
             ))}
           </AnimatedCard>
         </div>
@@ -316,7 +327,7 @@ export function HomePage() {
 
       {/* PUBLISHED REVIEWS — Balanced Grid for <= 3 reviews, SwipeCarousel when > 3 */}
       {reviews.length > 0 && (
-        <section style={{ padding: '6px 0 18px' }}>
+        <section id="ulasan" style={{ padding: '6px 0 18px' }}>
           <div className="container">
             {reviews.length <= 3 ? (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>

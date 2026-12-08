@@ -8,7 +8,7 @@ import {
   Tooltip,
 } from 'chart.js';
 import { Bar } from 'react-chartjs-2';
-import { Wallet, ShoppingBag, Sparkles, Truck, Plus, CheckCircle2, Banknote } from 'lucide-react';
+import { Wallet, ShoppingBag, Sparkles, Truck, Plus, CheckCircle2, Banknote, ChevronRight } from 'lucide-react';
 import {
   PageTransition,
   AnimatedCard,
@@ -119,12 +119,14 @@ export function AdminDashboardPage() {
     },
   };
 
+  const isAdmin = ['admin', 'superadmin'].includes(user?.role);
+
   const kpis = [
     {
       label: 'Omzet Lunas Total',
       value: formatRupiah(stats.omzetLunas),
-      pill: 'Lunas',
-      pillClass: 'badge-teal',
+      to: '/panel/keuangan',
+      pills: [{ label: 'Keuangan', className: 'badge-teal', to: '/panel/keuangan' }],
       icon: Wallet,
       iconBg: 'var(--brand-tint)',
       iconColor: 'var(--brand-primary)',
@@ -132,8 +134,8 @@ export function AdminDashboardPage() {
     {
       label: 'Pesanan Aktif',
       value: `${stats.activeOrders} Order`,
-      pill: `${stats.inProcess} diproses`,
-      pillClass: 'badge-terracotta',
+      to: '/panel/pesanan',
+      pills: [{ label: `${stats.inProcess} diproses`, className: 'badge-terracotta', to: '/panel/pesanan?view=kanban' }],
       icon: ShoppingBag,
       iconBg: 'var(--accent-terracotta-tint)',
       iconColor: 'var(--accent-terracotta)',
@@ -141,8 +143,8 @@ export function AdminDashboardPage() {
     {
       label: 'Layanan Aktif',
       value: `${stats.totalServices} Paket`,
-      pill: 'Katalog Aktif',
-      pillClass: 'badge-teal',
+      to: '/panel/layanan',
+      pills: [{ label: 'Katalog Aktif', className: 'badge-teal', to: '/panel/layanan' }],
       icon: Sparkles,
       iconBg: 'var(--brand-tint)',
       iconColor: 'var(--brand-primary)',
@@ -150,8 +152,11 @@ export function AdminDashboardPage() {
     {
       label: 'Selesai & Rating',
       value: `${stats.completedOrders} Selesai`,
-      pill: `★ ${stats.averageRating} · ${stats.totalMembers} mbr`,
-      pillClass: 'badge-info',
+      to: '/panel/pesanan?status=selesai',
+      pills: [
+        { label: `★ ${stats.averageRating}`, className: 'badge-info', to: '/panel/ulasan' },
+        { label: `${stats.totalMembers} mbr`, className: 'badge-neutral', to: isAdmin ? '/panel/pengguna' : null },
+      ],
       icon: Truck,
       iconBg: 'var(--status-info-bg)',
       iconColor: 'var(--status-info)',
@@ -191,22 +196,37 @@ export function AdminDashboardPage() {
           </div>
         </div>
 
-        {/* 4 Apple KPI Cards */}
+        {/* 4 Interactive Apple KPI Cards — Every card & pill links to its module */}
         <div className="grid-4">
           {kpis.map((k, idx) => {
             const Icon = k.icon;
             return (
-              <AnimatedCard key={k.label} delay={idx * 0.04} className="surface-card-sm card-glow" style={{ padding: 18 }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 14 }}>
+              <AnimatedCard key={k.label} delay={idx * 0.04} className="surface-card-sm card-glow dashboard-kpi-card">
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6, marginBottom: 14, flexWrap: 'wrap' }}>
                   <div style={{ width: 34, height: 34, borderRadius: 11, background: k.iconBg, color: k.iconColor, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
                     <Icon size={17} />
                   </div>
-                  <span className={`badge ${k.pillClass}`}>{k.pill}</span>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap' }}>
+                    {k.pills.map((p) =>
+                      p.to ? (
+                        <Link key={p.label} to={p.to} className={`badge ${p.className} dashboard-pill-link`}>
+                          {p.label}
+                        </Link>
+                      ) : (
+                        <span key={p.label} className={`badge ${p.className}`}>{p.label}</span>
+                      )
+                    )}
+                  </div>
                 </div>
-                <div className="tabular font-display" style={{ fontSize: 'clamp(19px, 2vw, 23px)', fontWeight: 800 }}>
-                  {k.value}
-                </div>
-                <div style={{ fontSize: 12, color: 'var(--ink-muted)', fontWeight: 600, marginTop: 2 }}>{k.label}</div>
+                <Link to={k.to} className="kpi-stretched-link">
+                  <div className="tabular font-display" style={{ fontSize: 'clamp(19px, 2vw, 23px)', fontWeight: 800 }}>
+                    {k.value}
+                  </div>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6, fontSize: 12, color: 'var(--ink-muted)', fontWeight: 600, marginTop: 2 }}>
+                    <span>{k.label}</span>
+                    <ChevronRight size={14} className="dashboard-kpi-arrow" />
+                  </div>
+                </Link>
               </AnimatedCard>
             );
           })}
@@ -216,9 +236,30 @@ export function AdminDashboardPage() {
         <div className="split-dashboard">
           {/* Left: Antrean Pesanan Terbaru (Desktop Table / Auto Stacked iOS Cards <860px) */}
           <div className="surface-card" style={{ padding: 'clamp(16px, 2.2vw, 22px)' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, marginBottom: 14 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, marginBottom: 10, flexWrap: 'wrap' }}>
               <h2 style={{ margin: 0, fontSize: 17, fontWeight: 800 }}>Antrean Pesanan Terbaru</h2>
-              <span className="badge badge-teal">Terbaru</span>
+              <Link to="/panel/pesanan" className="dashboard-action-link">
+                Lihat Semua <ChevronRight size={14} />
+              </Link>
+            </div>
+
+            {/* Interactive Stage Quick-Jump Strip */}
+            <div className="dashboard-stage-strip">
+              <Link to="/panel/pesanan?status=menunggu_jemput" className="dashboard-stage-chip">
+                Jemput <strong className="tabular">{stats.pendingPickup || 0}</strong>
+              </Link>
+              <Link to="/panel/pesanan?view=kanban" className="dashboard-stage-chip">
+                Proses Cuci <strong className="tabular">{stats.inProcess || 0}</strong>
+              </Link>
+              <Link to="/panel/kurir" className="dashboard-stage-chip">
+                Kurir &amp; Antar <strong className="tabular">{stats.readyDelivery || 0}</strong>
+              </Link>
+              <Link to="/panel/chat" className="dashboard-stage-chip">
+                Chat Pelanggan
+              </Link>
+              <Link to="/panel/komplain" className="dashboard-stage-chip">
+                Komplain
+              </Link>
             </div>
 
             {/* Desktop Crisp Table */}
@@ -226,7 +267,7 @@ export function AdminDashboardPage() {
               <table className="data-table">
                 <thead>
                   <tr>
-                    <th>Resi & Bayar</th>
+                    <th>Resi &amp; Bayar</th>
                     <th>Pelanggan</th>
                     <th>Layanan</th>
                     <th>Status</th>
@@ -236,14 +277,19 @@ export function AdminDashboardPage() {
                 <tbody>
                   {(stats.recentOrders || []).map((o) => {
                     const next = getNextForOrder(o);
+                    const orderLink = `/panel/pesanan?q=${encodeURIComponent(o.ticketCode)}`;
                     return (
                       <tr key={o._id}>
                         <td style={{ whiteSpace: 'nowrap' }}>
-                          <div style={{ fontWeight: 800, fontSize: 13 }}>{o.ticketCode}</div>
+                          <Link to={orderLink} className="dashboard-ticket-link" style={{ fontWeight: 800, fontSize: 13 }}>
+                            {o.ticketCode}
+                          </Link>
                           <div style={{ marginTop: 4 }}><PaymentStatusBadge status={o.paymentStatus} /></div>
                         </td>
                         <td style={{ whiteSpace: 'nowrap' }}>
-                          <div style={{ fontWeight: 700, fontSize: 13.5 }}>{o.customerName}</div>
+                          <Link to={orderLink} className="dashboard-ticket-link" style={{ fontWeight: 700, fontSize: 13.5 }}>
+                            {o.customerName}
+                          </Link>
                           <div style={{ fontSize: 11.5, color: 'var(--ink-muted)' }}>{o.customerPhone}</div>
                         </td>
                         <td style={{ fontSize: 12.5, color: 'var(--ink-secondary)' }}>
@@ -252,7 +298,11 @@ export function AdminDashboardPage() {
                             {formatRupiah(o.grandTotal || o.totalAmount)}
                           </div>
                         </td>
-                        <td><OrderStatusBadge status={o.status} /></td>
+                        <td>
+                          <Link to={`/panel/pesanan?status=${encodeURIComponent(o.status)}`} title="Filter antrean dengan status ini">
+                            <OrderStatusBadge status={o.status} />
+                          </Link>
+                        </td>
                         <td>
                           {o.paymentStatus !== 'lunas' && o.status !== 'dibatalkan' ? (
                             <SpringButton className="btn btn-terracotta btn-sm" onClick={() => handleQuickCod(o)}>
@@ -263,7 +313,7 @@ export function AdminDashboardPage() {
                               {next.label}
                             </SpringButton>
                           ) : (
-                            <Link to="/panel/pesanan" className="btn btn-secondary btn-sm">Detail</Link>
+                            <Link to={orderLink} className="btn btn-secondary btn-sm">Detail</Link>
                           )}
                         </td>
                       </tr>
@@ -277,19 +327,25 @@ export function AdminDashboardPage() {
             <div className="panel-mobile-cards">
               {(stats.recentOrders || []).map((o) => {
                 const next = getNextForOrder(o);
+                const orderLink = `/panel/pesanan?q=${encodeURIComponent(o.ticketCode)}`;
+                const hasCodAction = o.paymentStatus !== 'lunas' && o.status !== 'dibatalkan';
                 return (
                   <div key={o._id} className="surface-card-sm" style={{ padding: 14, display: 'flex', flexDirection: 'column', gap: 8 }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-                      <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--ink-muted)' }}>{o.ticketCode}</span>
+                      <Link to={orderLink} className="dashboard-ticket-link" style={{ fontSize: 12, fontWeight: 800, color: 'var(--brand-primary)' }}>
+                        {o.ticketCode}
+                      </Link>
                       <OrderStatusBadge status={o.status} />
                     </div>
-                    <div style={{ fontWeight: 800, fontSize: 15 }}>{o.customerName}</div>
+                    <Link to={orderLink} className="dashboard-ticket-link" style={{ fontWeight: 800, fontSize: 15 }}>
+                      {o.customerName}
+                    </Link>
                     <div style={{ fontSize: 12.5, color: 'var(--ink-secondary)' }}>
                       {o.items.map((i) => `${i.serviceName} · ${i.qty} ${i.unit}`).join(', ')} · <strong className="tabular">{formatRupiah(o.grandTotal || o.totalAmount)}</strong>
                     </div>
                     <div><PaymentStatusBadge status={o.paymentStatus} /></div>
                     <div style={{ display: 'flex', gap: 8, marginTop: 4 }}>
-                      {o.paymentStatus !== 'lunas' && o.status !== 'dibatalkan' && (
+                      {hasCodAction && (
                         <SpringButton className="btn btn-terracotta btn-sm" style={{ flex: 1 }} onClick={() => handleQuickCod(o)}>
                           <Banknote size={14} /> Konfirmasi COD
                         </SpringButton>
@@ -305,6 +361,11 @@ export function AdminDashboardPage() {
                           <CheckCircle2 size={14} /> {next.label}
                         </SpringButton>
                       )}
+                      {!hasCodAction && !next && (
+                        <Link to={orderLink} className="btn btn-secondary btn-sm" style={{ flex: 1 }}>
+                          Lihat Detail
+                        </Link>
+                      )}
                     </div>
                   </div>
                 );
@@ -315,11 +376,13 @@ export function AdminDashboardPage() {
           {/* Right Column: Omzet 7 Hari Capsule Chart + Katalog Layanan Quick Card (FigCraft Page 02) */}
           <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
             <div className="surface-card" style={{ padding: 20 }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 14 }}>
-                <h2 style={{ margin: 0, fontSize: 16, fontWeight: 800 }}>Omzet 7 Hari</h2>
-                <strong className="tabular" style={{ fontSize: 15, color: 'var(--brand-primary)' }}>
-                  {formatRupiah(stats.omzetLunas)}
-                </strong>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 14 }}>
+                <Link to="/panel/keuangan" className="dashboard-ticket-link">
+                  <h2 style={{ margin: 0, fontSize: 16, fontWeight: 800 }}>Omzet 7 Hari</h2>
+                </Link>
+                <Link to="/panel/keuangan" className="dashboard-action-link tabular" title="Buka Laporan Keuangan Lengkap">
+                  {formatRupiah(stats.omzetLunas)} <ChevronRight size={14} />
+                </Link>
               </div>
               <div style={{ height: 185 }}>
                 <Bar data={chartData} options={chartOptions} />
@@ -328,28 +391,29 @@ export function AdminDashboardPage() {
 
             <div className="surface-card" style={{ padding: 20 }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-                <h2 style={{ margin: 0, fontSize: 16, fontWeight: 800 }}>Katalog Layanan</h2>
-                <span className="badge badge-teal">{stats.totalServices} Paket</span>
+                <Link to="/panel/layanan" className="dashboard-ticket-link">
+                  <h2 style={{ margin: 0, fontSize: 16, fontWeight: 800 }}>Katalog Layanan</h2>
+                </Link>
+                <Link to="/panel/layanan" className="badge badge-teal dashboard-pill-link">
+                  {stats.totalServices} Paket
+                </Link>
               </div>
               <div style={{ display: 'flex', flexDirection: 'column' }}>
                 {services.map((s) => (
-                  <div
+                  <Link
                     key={s._id}
-                    style={{
-                      display: 'flex',
-                      justifyContent: 'space-between',
-                      alignItems: 'center',
-                      gap: 10,
-                      padding: '10px 0',
-                      borderBottom: '1px solid var(--border-hairline)',
-                      fontSize: 13.5,
-                    }}
+                    to={`/panel/layanan?edit=${s._id}`}
+                    className="dashboard-service-row"
+                    title={`Kelola paket ${s.name}`}
                   >
                     <span style={{ fontWeight: 600 }}>{s.name}</span>
-                    <strong className="tabular" style={{ color: 'var(--brand-primary)', whiteSpace: 'nowrap' }}>
-                      {formatRupiah(s.price)}/{s.unit}
-                    </strong>
-                  </div>
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, whiteSpace: 'nowrap' }}>
+                      <strong className="tabular" style={{ color: 'var(--brand-primary)' }}>
+                        {formatRupiah(s.price)}/{s.unit}
+                      </strong>
+                      <ChevronRight size={14} color="var(--ink-muted)" />
+                    </span>
+                  </Link>
                 ))}
               </div>
               <Link to="/panel/layanan" style={{ display: 'block', marginTop: 12 }}>
