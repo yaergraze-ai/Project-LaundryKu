@@ -122,14 +122,7 @@ export function MemberChatPage() {
           <div ref={bottomRef} />
         </div>
 
-        <div
-          className="chat-quick-strip"
-          onWheel={(e) => {
-            if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
-              e.currentTarget.scrollLeft += e.deltaY;
-            }
-          }}
-        >
+        <div className="chat-quick-strip">
           {MEMBER_QUICK_REPLIES.map((q) => (
             <button
               key={q}

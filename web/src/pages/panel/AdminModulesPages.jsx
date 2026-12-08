@@ -895,15 +895,8 @@ export function ChatInboxPage() {
                     <div ref={bottomRef} />
                   </div>
 
-                  {/* Quick-Reply Chips (zero ugly Windows scrollbar, wheel-scrollable) */}
-                  <div
-                    className="chat-quick-strip"
-                    onWheel={(e) => {
-                      if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
-                        e.currentTarget.scrollLeft += e.deltaY;
-                      }
-                    }}
-                  >
+                  {/* Quick-Reply Chips (wrapped neatly downwards, no horizontal scroll) */}
+                  <div className="chat-quick-strip">
                     {OUTLET_QUICK_REPLIES.map((q) => (
                       <button
                         key={q}

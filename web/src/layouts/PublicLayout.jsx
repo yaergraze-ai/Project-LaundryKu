@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Menu, X, MapPin, Clock, Phone, Plus, ArrowRight } from 'lucide-react';
+import { Menu, X, MapPin, Clock, Phone, Plus } from 'lucide-react';
 import { AnimatedOutlet, BrandMark, ScrollProgressBar, SpringButton, SPRING_BOUNCY, SPRING_GENTLE } from '../components/MotionPrimitives.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 import { roleHomePath } from '../lib/format.js';
@@ -10,6 +10,7 @@ export function PublicLayout() {
   const { isAuthenticated, user } = useAuth();
   const navigate = useNavigate();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [failedAvatar, setFailedAvatar] = useState(null);
 
   const initials = (user?.name || 'LK')
     .trim()
@@ -73,9 +74,18 @@ export function PublicLayout() {
                 className="portal-cta-btn btn-sheen"
                 onClick={() => navigate(roleHomePath(user.role))}
               >
-                <span className="portal-cta-avatar">{initials}</span>
+                {user?.avatarUrl && failedAvatar !== user.avatarUrl ? (
+                  <img
+                    src={user.avatarUrl}
+                    alt={user.name}
+                    className="portal-cta-avatar-img"
+                    referrerPolicy="no-referrer"
+                    onError={() => setFailedAvatar(user.avatarUrl)}
+                  />
+                ) : (
+                  <span className="portal-cta-avatar">{initials}</span>
+                )}
                 <span>Portal ({user.name.split(' ')[0]})</span>
-                <ArrowRight size={14} />
               </button>
             ) : (
               <>
