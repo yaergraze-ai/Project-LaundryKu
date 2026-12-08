@@ -610,10 +610,39 @@ fun StatsScreen(
                 item {
                     MotionReveal(index = 0) {
                         MetallicWalletPass(variant = PassVariant.EMERALD) {
-                            Text("TOTAL OMZET LUNAS", fontSize = 11.sp, color = MintGlow, fontWeight = FontWeight.ExtraBold)
-                            Spacer(Modifier.height(4.dp))
-                            Text(formatRupiah(stats.omzetLunas), fontSize = 32.sp, fontWeight = FontWeight.ExtraBold, color = PureWhite)
-                            Text("${stats.completedOrders} selesai · ${stats.activeOrders} aktif · ★ ${stats.averageRating}", fontSize = 13.sp, color = Color(0xDCFFFFFF))
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text("TOTAL OMZET LUNAS", fontSize = 11.sp, color = MintGlow, fontWeight = FontWeight.ExtraBold, letterSpacing = 0.6.sp)
+                                StatusPill("★ ${stats.averageRating}", Color(0x2BFFFFFF), PureWhite)
+                            }
+                            Spacer(Modifier.height(6.dp))
+                            Text(formatRupiah(stats.omzetLunas), fontSize = 31.sp, fontWeight = FontWeight.ExtraBold, color = PureWhite)
+                            Spacer(Modifier.height(14.dp))
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                listOf(
+                                    "Selesai" to "${stats.completedOrders}",
+                                    "Aktif" to "${stats.activeOrders}",
+                                    "Member" to "${stats.totalMembers}"
+                                ).forEach { (label, value) ->
+                                    Column(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .clip(RoundedCornerShape(14.dp))
+                                            .background(Color(0x24FFFFFF))
+                                            .padding(horizontal = 10.dp, vertical = 8.dp),
+                                        verticalArrangement = Arrangement.spacedBy(1.dp)
+                                    ) {
+                                        Text(value, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, color = PureWhite)
+                                        Text(label, fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold, color = Color(0xCCFFFFFF))
+                                    }
+                                }
+                            }
                         }
                     }
                 }

@@ -1163,27 +1163,28 @@ fun MetallicWalletPass(
             .background(Brush.linearGradient(colors))
             .then(clickMod)
     ) {
-        // Luminous GPU width-aware diagonal metallic light sweep across the entire card
-        Box(
-            modifier = Modifier
-                .width(240.dp)
-                .fillMaxHeight()
-                .graphicsLayer { translationX = sheenPhase * cardWidthPx }
-                .background(sheenBrush)
-        )
-        // Floating specular radial orb top-right
-        Box(
-            modifier = Modifier
-                .size(190.dp)
-                .align(Alignment.TopEnd)
-                .offset(x = 42.dp, y = (-48).dp)
-                .graphicsLayer {
-                    translationX = orbFloat
-                    translationY = orbFloat * 0.7f
-                }
-                .clip(CircleShape)
-                .background(Brush.radialGradient(listOf(Color(0x38FFFFFF), Color.Transparent)))
-        )
+        // Background sheen & subtle specular highlight strictly bound to content size (never inflates card height!)
+        Box(modifier = Modifier.matchParentSize()) {
+            Box(
+                modifier = Modifier
+                    .width(220.dp)
+                    .fillMaxHeight()
+                    .graphicsLayer { translationX = sheenPhase * cardWidthPx }
+                    .background(sheenBrush)
+            )
+            Box(
+                modifier = Modifier
+                    .size(150.dp)
+                    .align(Alignment.TopEnd)
+                    .offset(x = 46.dp, y = (-46).dp)
+                    .graphicsLayer {
+                        translationX = orbFloat
+                        translationY = orbFloat * 0.6f
+                    }
+                    .clip(CircleShape)
+                    .background(Brush.radialGradient(listOf(Color(0x1EFFFFFF), Color.Transparent)))
+            )
+        }
         Column(
             modifier = Modifier.fillMaxWidth().padding(20.dp),
             content = content

@@ -1,11 +1,18 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Send, MessageCircle } from 'lucide-react';
+import { Send, MessageCircle, CheckCheck } from 'lucide-react';
 import { PageTransition, SpringButton } from '../../components/MotionPrimitives.jsx';
 import { api } from '../../lib/api.js';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { useToast } from '../../context/ToastContext.jsx';
 import { formatDateTime } from '../../lib/format.js';
+
+const MEMBER_QUICK_REPLIES = [
+  'Kapan kurir menjemput?',
+  'Status cucian saya bagaimana?',
+  'Minta pewangi Sakura ya',
+  'Bisa diproses Express 6 jam?',
+];
 
 export function MemberChatPage() {
   const { user } = useAuth();
@@ -41,12 +48,12 @@ export function MemberChatPage() {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages.length]);
 
-  const sendMessage = async (e) => {
-    e.preventDefault();
-    if (!body.trim()) return;
+  const sendText = async (text) => {
+    const clean = String(text || '').trim();
+    if (!clean || sending) return;
     setSending(true);
     try {
-      const res = await api.post('/api/chat/messages', { threadKey, orderId, body: body.trim() });
+      const res = await api.post('/api/chat/messages', { threadKey, orderId, body: clean });
       setMessages((prev) => [...prev, res.data]);
       setBody('');
     } catch (err) {
@@ -54,6 +61,11 @@ export function MemberChatPage() {
     } finally {
       setSending(false);
     }
+  };
+
+  const sendMessage = (e) => {
+    e.preventDefault();
+    sendText(body);
   };
 
   return (
@@ -99,8 +111,9 @@ export function MemberChatPage() {
                     </div>
                   )}
                   <div style={{ fontSize: 14, lineHeight: 1.5 }}>{m.body}</div>
-                  <div style={{ fontSize: 10.5, opacity: 0.72, marginTop: 4, textAlign: 'right' }}>
-                    {formatDateTime(m.createdAt)}
+                  <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: 4, fontSize: 10.5, opacity: 0.78, marginTop: 4 }}>
+                    <span>{formatDateTime(m.createdAt)}</span>
+                    {mine && <CheckCheck size={13} />}
                   </div>
                 </div>
               );
@@ -109,14 +122,39 @@ export function MemberChatPage() {
           <div ref={bottomRef} />
         </div>
 
-        <form onSubmit={sendMessage} style={{ padding: 14, borderTop: '1px solid var(--border-hairline)', display: 'flex', gap: 10, background: 'var(--bg-surface)' }}>
+        <div style={{ padding: '8px 14px 2px', borderTop: '1px solid var(--border-hairline)', background: 'var(--bg-surface)', display: 'flex', gap: 6, overflowX: 'auto' }}>
+          {MEMBER_QUICK_REPLIES.map((q) => (
+            <button
+              key={q}
+              type="button"
+              onClick={() => sendText(q)}
+              disabled={sending}
+              style={{
+                border: '1px solid var(--border-hairline)',
+                background: 'var(--bg-subtle)',
+                color: 'var(--brand-primary)',
+                borderRadius: 99,
+                padding: '5px 11px',
+                fontSize: 11.5,
+                fontWeight: 700,
+                whiteSpace: 'nowrap',
+                cursor: 'pointer',
+              }}
+            >
+              {q}
+            </button>
+          ))}
+        </div>
+
+        <form onSubmit={sendMessage} style={{ padding: '10px 14px 14px', display: 'flex', gap: 10, background: 'var(--bg-surface)', alignItems: 'center' }}>
           <input
             className="field-input"
+            style={{ borderRadius: 99, padding: '10px 16px' }}
             placeholder="Tulis pesan untuk outlet..."
             value={body}
             onChange={(e) => setBody(e.target.value)}
           />
-          <SpringButton type="submit" className="btn btn-primary" disabled={sending}>
+          <SpringButton type="submit" className="btn btn-primary" style={{ borderRadius: 99 }} disabled={sending || !body.trim()}>
             <Send size={16} /> Kirim
           </SpringButton>
         </form>

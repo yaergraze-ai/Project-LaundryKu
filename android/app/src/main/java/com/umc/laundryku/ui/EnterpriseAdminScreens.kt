@@ -1,10 +1,18 @@
 package com.umc.laundryku.ui
 
 import android.content.Intent
+import androidx.activity.compose.BackHandler
 import androidx.core.content.FileProvider
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -31,17 +39,25 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.umc.laundryku.data.*
 import com.umc.laundryku.ui.theme.*
 import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Date
+import java.util.Locale
+import java.util.TimeZone
 
 @Composable
 fun SubPageTopBar(title: String, onBack: () -> Unit, trailing: @Composable (() -> Unit)? = null) {
@@ -91,6 +107,66 @@ fun SubPageTopBar(title: String, onBack: () -> Unit, trailing: @Composable (() -
     }
 }
 
+@Composable
+private fun EmptyModuleCard(
+    icon: ImageVector,
+    title: String,
+    subtitle: String,
+    iconBg: Color = ForestTealTint,
+    iconFg: Color = ForestTeal
+) {
+    BouncyGlowCard(cornerRadius = 22.dp) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 24.dp, vertical = 30.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(54.dp)
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(iconBg),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(icon, null, tint = iconFg, modifier = Modifier.size(28.dp))
+            }
+            Text(title, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp, color = InkPrimary, textAlign = TextAlign.Center)
+            Text(subtitle, fontSize = 13.sp, color = InkMuted, textAlign = TextAlign.Center, lineHeight = 18.sp)
+        }
+    }
+}
+
+private fun formatChatTimeShort(iso: String?): String {
+    val ms = parseIsoTimeMillis(iso) ?: return ""
+    val tz = TimeZone.getTimeZone("Asia/Jakarta")
+    val nowCal = Calendar.getInstance(tz)
+    val msgCal = Calendar.getInstance(tz).apply { timeInMillis = ms }
+    val sameDay = nowCal.get(Calendar.YEAR) == msgCal.get(Calendar.YEAR) &&
+        nowCal.get(Calendar.DAY_OF_YEAR) == msgCal.get(Calendar.DAY_OF_YEAR)
+    val sdf = SimpleDateFormat(if (sameDay) "HH:mm" else "dd MMM", Locale("id", "ID")).apply {
+        timeZone = tz
+    }
+    return sdf.format(Date(ms))
+}
+
+private fun chatAvatarColors(name: String): Pair<Color, Color> {
+    val palette = listOf(
+        ForestTealTint to ForestTeal,
+        TerracottaTint to Terracotta,
+        SapphireTint to SapphireBlue,
+        StatusWarnBg to StatusWarn,
+        Color(0xFFEFE9FA) to Color(0xFF6B3FA0)
+    )
+    val idx = (name.hashCode() and 0x7FFFFFFF) % palette.size
+    return palette[idx]
+}
+
+private fun chatInitials(name: String): String {
+    return name.trim().split(Regex("\\s+")).mapNotNull { it.firstOrNull()?.uppercaseChar() }.take(2).joinToString("").ifBlank { "P" }
+}
+
 /* ==========================================================================
    1. STOK BAHAN BAKU (INVENTORY)
    ========================================================================== */
@@ -123,6 +199,15 @@ fun InventoryAdminScreen(
                         Spacer(Modifier.width(4.dp))
                         Text("Tambah")
                     }
+                }
+            }
+            if (state.inventory.isEmpty()) {
+                item {
+                    EmptyModuleCard(
+                        icon = Icons.Default.Inventory,
+                        title = "Belum ada item stok",
+                        subtitle = "Tambahkan deterjen, pewangi, atau plastik kemasan lewat tombol + Tambah di atas."
+                    )
                 }
             }
             itemsIndexed(state.inventory, key = { _, it -> it.id }) { idx, item ->
@@ -336,6 +421,17 @@ fun ComplaintsAdminScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             item { SubPageTopBar("Komplain & Garansi", onBack) }
+            if (state.complaints.isEmpty()) {
+                item {
+                    EmptyModuleCard(
+                        icon = Icons.Default.VerifiedUser,
+                        title = "Belum ada komplain masuk",
+                        subtitle = "Semua pesanan berjalan lancar. Tiket garansi cuci ulang atau kendala dari pelanggan akan tampil di sini.",
+                        iconBg = StatusSuccessBg,
+                        iconFg = StatusSuccess
+                    )
+                }
+            }
             itemsIndexed(state.complaints, key = { _, c -> c.id }) { idx, c ->
                 MotionReveal(index = idx.coerceAtMost(5), delayStepMs = 35, modifier = Modifier.animateItem()) {
                 BouncyGlowCard(cornerRadius = 20.dp) {
@@ -441,6 +537,17 @@ fun VouchersAdminScreen(
                     Button(onClick = { open = true }, shape = RoundedCornerShape(99.dp)) { Text("+ Buat") }
                 }
             }
+            if (state.vouchers.isEmpty()) {
+                item {
+                    EmptyModuleCard(
+                        icon = Icons.Default.ConfirmationNumber,
+                        title = "Belum ada voucher promo",
+                        subtitle = "Buat kode promo diskon pertama untuk menarik lebih banyak pesanan pelanggan.",
+                        iconBg = TerracottaTint,
+                        iconFg = Terracotta
+                    )
+                }
+            }
             itemsIndexed(state.vouchers, key = { _, v -> v.id }) { idx, v ->
                 MotionReveal(index = idx.coerceAtMost(5), delayStepMs = 35, modifier = Modifier.animateItem()) {
                 BouncyGlowCard(cornerRadius = 18.dp) {
@@ -484,7 +591,7 @@ fun VouchersAdminScreen(
 }
 
 /* ==========================================================================
-   5. OUTLET CHAT INBOX (ADMIN / STAF)
+   5. OUTLET CHAT INBOX — SHOPEE SELLER CHAT 2-STEP MASTER -> DETAIL
    ========================================================================== */
 @Composable
 fun ChatInboxAdminScreen(
@@ -493,66 +600,329 @@ fun ChatInboxAdminScreen(
     onSelectThread: (String) -> Unit,
     onSendReply: (String) -> Unit
 ) {
+    var openedThreadKey by remember { mutableStateOf<String?>(null) }
+    var search by remember { mutableStateOf("") }
+    var filterMode by remember { mutableStateOf("all") }
     var draft by remember { mutableStateOf("") }
     val listState = rememberLazyListState()
+    val quickReplies = remember {
+        listOf(
+            "Siap kak, segera kami proses ya!",
+            "Kurir sedang menuju lokasi jemput.",
+            "Cucian sudah selesai & siap diantar.",
+            "Terima kasih kak!"
+        )
+    }
 
-    LaunchedEffect(state.outletChatMessages.size) {
-        if (state.outletChatMessages.isNotEmpty()) {
+    BackHandler(enabled = openedThreadKey != null) {
+        openedThreadKey = null
+    }
+
+    val activeThread = remember(state.chatThreads, openedThreadKey) {
+        state.chatThreads.firstOrNull { it.threadKey == openedThreadKey }
+    }
+
+    LaunchedEffect(state.outletChatMessages.size, openedThreadKey) {
+        if (openedThreadKey != null && state.outletChatMessages.isNotEmpty()) {
             listState.animateScrollToItem(state.outletChatMessages.size - 1)
         }
     }
 
+    val unreadThreadsCount = remember(state.chatThreads) {
+        state.chatThreads.count { it.unreadCount > 0 }
+    }
+    val unreadMessagesTotal = remember(state.chatThreads) {
+        state.chatThreads.sumOf { it.unreadCount }
+    }
+    val filteredThreads = remember(state.chatThreads, search, filterMode) {
+        val q = search.trim().lowercase()
+        state.chatThreads.filter { t ->
+            (filterMode == "all" || t.unreadCount > 0) &&
+                (q.isBlank() || t.memberName.lowercase().contains(q) || t.lastMessage.lowercase().contains(q))
+        }
+    }
+
     AmbientMeshContainer {
-        Column(Modifier.fillMaxSize().imePadding()) {
-            Column(Modifier.fillMaxWidth().background(Color(0xF5FFFFFF))) {
-                Box(Modifier.fillMaxWidth().padding(14.dp)) {
-                    SubPageTopBar("Chat Pelanggan Outlet", onBack)
+        AnimatedContent(
+            targetState = openedThreadKey,
+            transitionSpec = {
+                val enteringRoom = targetState != null
+                val dir = if (enteringRoom) 1 else -1
+                (slideInHorizontally(spring(dampingRatio = 0.84f, stiffness = 290f)) { dir * it } + fadeIn(tween(220))) togetherWith
+                    (slideOutHorizontally(spring(dampingRatio = 0.88f, stiffness = 310f)) { -dir * it / 3 } + fadeOut(tween(180)))
+            },
+            label = "shopee-chat-nav"
+        ) { roomKey ->
+            if (roomKey == null) {
+                // SCREEN 1: SHOPEE-STYLE SEARCHABLE CUSTOMER CHAT LIST
+                Column(Modifier.fillMaxSize()) {
+                    Column(Modifier.fillMaxWidth().background(Color(0xF5FFFFFF))) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            SubPageTopBar("Chat Pelanggan", onBack) {
+                                if (unreadMessagesTotal > 0) {
+                                    StatusPill("$unreadMessagesTotal baru", TerracottaTint, Terracotta)
+                                }
+                            }
+                            OutlinedTextField(
+                                value = search,
+                                onValueChange = { search = it },
+                                placeholder = { Text("Cari nama pelanggan atau pesan...", fontSize = 13.5.sp) },
+                                leadingIcon = { Icon(Icons.Default.Search, null, tint = InkMuted) },
+                                singleLine = true,
+                                shape = RoundedCornerShape(99.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                FilterChip(
+                                    selected = filterMode == "all",
+                                    onClick = { filterMode = "all" },
+                                    label = { Text("Semua (${state.chatThreads.size})", fontSize = 12.sp, fontWeight = FontWeight.Bold) }
+                                )
+                                FilterChip(
+                                    selected = filterMode == "unread",
+                                    onClick = { filterMode = "unread" },
+                                    label = { Text("Belum Dibaca ($unreadThreadsCount)", fontSize = 12.sp, fontWeight = FontWeight.Bold) }
+                                )
+                            }
+                        }
+                        HorizontalDivider(color = HairlineBorder, thickness = 0.8.dp)
+                    }
+
+                    LazyColumn(
+                        modifier = Modifier.weight(1f).fillMaxWidth(),
+                        contentPadding = PaddingValues(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        if (state.chatThreads.isEmpty()) {
+                            item {
+                                EmptyModuleCard(
+                                    icon = Icons.Default.Forum,
+                                    title = "Belum ada chat masuk",
+                                    subtitle = "Percakapan dari pelanggan lewat Web maupun Android akan otomatis muncul di daftar ini.",
+                                    iconBg = SapphireTint,
+                                    iconFg = SapphireBlue
+                                )
+                            }
+                        } else if (filteredThreads.isEmpty()) {
+                            item {
+                                EmptyModuleCard(
+                                    icon = Icons.Default.SearchOff,
+                                    title = "Percakapan tidak ditemukan",
+                                    subtitle = "Coba kata kunci lain atau pilih tab Semua."
+                                )
+                            }
+                        } else {
+                            itemsIndexed(filteredThreads, key = { _, t -> t.threadKey }) { idx, t ->
+                                val (avBg, avFg) = chatAvatarColors(t.memberName)
+                                val hasUnread = t.unreadCount > 0
+                                MotionReveal(index = idx.coerceAtMost(6), delayStepMs = 28) {
+                                    BouncyGlowCard(
+                                        cornerRadius = 18.dp,
+                                        containerColor = if (hasUnread) Color(0xFFF6FBF9) else PureWhite,
+                                        borderColor = if (hasUnread) Color(0x40156156) else HairlineBorder,
+                                        onClick = {
+                                            onSelectThread(t.threadKey)
+                                            openedThreadKey = t.threadKey
+                                        }
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                        ) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(46.dp)
+                                                    .clip(CircleShape)
+                                                    .background(avBg),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                Text(
+                                                    text = chatInitials(t.memberName),
+                                                    fontWeight = FontWeight.ExtraBold,
+                                                    fontSize = 15.sp,
+                                                    color = avFg
+                                                )
+                                            }
+                                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                                Row(
+                                                    modifier = Modifier.fillMaxWidth(),
+                                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                                    verticalAlignment = Alignment.CenterVertically
+                                                ) {
+                                                    Text(
+                                                        text = t.memberName,
+                                                        fontWeight = FontWeight.ExtraBold,
+                                                        fontSize = 14.5.sp,
+                                                        color = InkPrimary,
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis,
+                                                        modifier = Modifier.weight(1f)
+                                                    )
+                                                    Spacer(Modifier.width(8.dp))
+                                                    Text(
+                                                        text = formatChatTimeShort(t.lastAt),
+                                                        fontSize = 11.sp,
+                                                        fontWeight = if (hasUnread) FontWeight.ExtraBold else FontWeight.Medium,
+                                                        color = if (hasUnread) Terracotta else InkMuted
+                                                    )
+                                                }
+                                                Row(
+                                                    modifier = Modifier.fillMaxWidth(),
+                                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                                    verticalAlignment = Alignment.CenterVertically
+                                                ) {
+                                                    Text(
+                                                        text = t.lastMessage.ifBlank { "Belum ada pesan" },
+                                                        fontSize = 12.5.sp,
+                                                        fontWeight = if (hasUnread) FontWeight.Bold else FontWeight.Normal,
+                                                        color = if (hasUnread) InkPrimary else InkSecondary,
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis,
+                                                        modifier = Modifier.weight(1f)
+                                                    )
+                                                    Spacer(Modifier.width(8.dp))
+                                                    if (hasUnread) {
+                                                        Box(
+                                                            modifier = Modifier
+                                                                .defaultMinSize(minWidth = 22.dp, minHeight = 22.dp)
+                                                                .clip(CircleShape)
+                                                                .background(Terracotta)
+                                                                .padding(horizontal = 6.dp),
+                                                            contentAlignment = Alignment.Center
+                                                        ) {
+                                                            Text(
+                                                                text = if (t.unreadCount > 99) "99+" else t.unreadCount.toString(),
+                                                                color = PureWhite,
+                                                                fontSize = 11.sp,
+                                                                fontWeight = FontWeight.ExtraBold
+                                                            )
+                                                        }
+                                                    } else {
+                                                        Icon(Icons.Default.ChevronRight, null, tint = InkMuted, modifier = Modifier.size(18.dp))
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
-                HorizontalDivider(color = HairlineBorder, thickness = 0.8.dp)
-            }
-            LazyRow(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                items(state.chatThreads) { t ->
-                    FilterChip(
-                        selected = state.activeThreadKey == t.threadKey,
-                        onClick = { onSelectThread(t.threadKey) },
-                        label = { Text("${t.memberName}${if (t.unreadCount > 0) " (${t.unreadCount})" else ""}") }
+            } else {
+                // SCREEN 2: SHOPEE-STYLE CUSTOMER CHAT ROOM
+                val custName = activeThread?.memberName ?: "Pelanggan"
+                val (avBg, avFg) = chatAvatarColors(custName)
+                Column(Modifier.fillMaxSize().imePadding()) {
+                    Column(Modifier.fillMaxWidth().background(Color(0xF5FFFFFF))) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 11.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Surface(
+                                modifier = Modifier
+                                    .size(40.dp)
+                                    .clip(CircleShape)
+                                    .clickable { openedThreadKey = null },
+                                shape = CircleShape,
+                                color = WarmAlabaster,
+                                border = BorderStroke(1.dp, HairlineBorder)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(Icons.AutoMirrored.Filled.ArrowBack, "Daftar Chat", tint = InkPrimary, modifier = Modifier.size(19.dp))
+                                }
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .size(40.dp)
+                                    .clip(CircleShape)
+                                    .background(avBg),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(chatInitials(custName), fontWeight = FontWeight.ExtraBold, fontSize = 14.sp, color = avFg)
+                            }
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                                Text(custName, fontWeight = FontWeight.ExtraBold, fontSize = 15.5.sp, color = InkPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                    PulsingLiveDot(color = StatusSuccess, size = 6.dp)
+                                    Text("Pelanggan LaundryKu", fontSize = 11.5.sp, color = InkMuted)
+                                }
+                            }
+                        }
+                        HorizontalDivider(color = HairlineBorder, thickness = 0.8.dp)
+                    }
+
+                    LazyColumn(
+                        state = listState,
+                        modifier = Modifier.weight(1f).fillMaxWidth(),
+                        contentPadding = PaddingValues(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        if (state.outletChatMessages.isEmpty()) {
+                            item {
+                                EmptyModuleCard(
+                                    icon = Icons.Default.Forum,
+                                    title = "Mulai balas $custName",
+                                    subtitle = "Gunakan balasan cepat di bawah atau ketik pesan Anda."
+                                )
+                            }
+                        } else {
+                            itemsIndexed(state.outletChatMessages, key = { idx, m -> m.id.ifBlank { "out-$idx" } }) { idx, m ->
+                                val outletSide = m.senderRole != "member"
+                                MotionReveal(index = idx.coerceAtMost(4), delayStepMs = 20) {
+                                    ModernChatBubble(
+                                        body = m.body,
+                                        senderName = m.senderName,
+                                        createdAt = m.createdAt,
+                                        isMine = outletSide,
+                                        showSender = true
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    LazyRow(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        items(quickReplies) { qr ->
+                            Surface(
+                                onClick = { onSendReply(qr) },
+                                shape = RoundedCornerShape(99.dp),
+                                color = Color(0xEBFFFFFF),
+                                border = BorderStroke(1.dp, HairlineBorder)
+                            ) {
+                                Text(
+                                    text = qr,
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = ForestTeal,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
+                                )
+                            }
+                        }
+                    }
+
+                    ModernChatComposer(
+                        draft = draft,
+                        onDraftChange = { draft = it },
+                        onSend = {
+                            val clean = draft.trim()
+                            if (clean.isNotBlank()) {
+                                onSendReply(clean)
+                                draft = ""
+                            }
+                        },
+                        placeholder = "Balas $custName..."
                     )
                 }
             }
-            LazyColumn(
-                state = listState,
-                modifier = Modifier.weight(1f).fillMaxWidth(),
-                contentPadding = PaddingValues(16.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                itemsIndexed(state.outletChatMessages, key = { idx, m -> m.id.ifBlank { "out-$idx" } }) { idx, m ->
-                    val outletSide = m.senderRole != "member"
-                    MotionReveal(index = idx.coerceAtMost(4), delayStepMs = 20) {
-                        ModernChatBubble(
-                            body = m.body,
-                            senderName = m.senderName,
-                            createdAt = m.createdAt,
-                            isMine = outletSide,
-                            showSender = true
-                        )
-                    }
-                }
-            }
-            ModernChatComposer(
-                draft = draft,
-                onDraftChange = { draft = it },
-                onSend = {
-                    val clean = draft.trim()
-                    if (clean.isNotBlank()) {
-                        onSendReply(clean)
-                        draft = ""
-                    }
-                },
-                placeholder = "Balas pesan pelanggan..."
-            )
         }
     }
 }
@@ -852,6 +1222,17 @@ fun ReviewsAdminScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             item { SubPageTopBar("Ulasan & Balasan", onBack) }
+            if (state.reviews.isEmpty()) {
+                item {
+                    EmptyModuleCard(
+                        icon = Icons.Default.Star,
+                        title = "Belum ada ulasan pelanggan",
+                        subtitle = "Ulasan bintang 1–5 dari pelanggan setelah pesanan selesai akan tampil di sini.",
+                        iconBg = StatusWarnBg,
+                        iconFg = StatusWarn
+                    )
+                }
+            }
             itemsIndexed(state.reviews, key = { _, r -> r.id }) { idx, r ->
                 MotionReveal(index = idx.coerceAtMost(5), delayStepMs = 35, modifier = Modifier.animateItem()) {
                 BouncyGlowCard(cornerRadius = 20.dp) {
@@ -916,6 +1297,15 @@ fun ActivityLogsAdminScreen(state: UiState, onBack: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             item { SubPageTopBar("Riwayat Aktivitas Outlet", onBack) }
+            if (state.activityLogs.isEmpty()) {
+                item {
+                    EmptyModuleCard(
+                        icon = Icons.Default.Security,
+                        title = "Belum ada catatan aktivitas",
+                        subtitle = "Seluruh aktivitas operasional outlet akan tercatat otomatis di sini."
+                    )
+                }
+            }
             itemsIndexed(state.activityLogs) { idx, l ->
                 MotionReveal(index = idx.coerceAtMost(6), delayStepMs = 30) {
                 BouncyGlowCard(cornerRadius = 16.dp) {

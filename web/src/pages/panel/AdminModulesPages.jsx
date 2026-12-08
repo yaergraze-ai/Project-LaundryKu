@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState, useCallback } from 'react';
-import { Plus, Trash2, Send, Star, MessageCircle, Pencil, KeyRound, ShieldOff, Search } from 'lucide-react';
+import { Plus, Trash2, Send, Star, MessageCircle, Pencil, KeyRound, ShieldOff, Search, ArrowLeft, CheckCheck } from 'lucide-react';
 import { PageTransition, SpringButton, BottomSheetModal, EmptyState, SkeletonBlock } from '../../components/MotionPrimitives.jsx';
 import { api } from '../../lib/api.js';
 import { useAuth } from '../../context/AuthContext.jsx';
@@ -526,13 +526,66 @@ export function UsersPage() {
   );
 }
 
+function formatChatClock(iso) {
+  if (!iso) return '';
+  try {
+    const d = new Date(iso);
+    const now = new Date();
+    const sameDay =
+      d.getFullYear() === now.getFullYear() &&
+      d.getMonth() === now.getMonth() &&
+      d.getDate() === now.getDate();
+    if (sameDay) {
+      return new Intl.DateTimeFormat('id-ID', { hour: '2-digit', minute: '2-digit' }).format(d);
+    }
+    return new Intl.DateTimeFormat('id-ID', { day: '2-digit', month: 'short' }).format(d);
+  } catch {
+    return '';
+  }
+}
+
+function chatAvatarStyle(name = '') {
+  const palette = [
+    ['#E6F2EF', '#156156'],
+    ['#FAEDE7', '#C86438'],
+    ['#E7F0FD', '#1266D4'],
+    ['#FDF3E3', '#A85E12'],
+    ['#EFE9FA', '#6B3FA0'],
+  ];
+  let hash = 0;
+  for (let i = 0; i < name.length; i += 1) hash = (hash * 31 + name.charCodeAt(i)) % 997;
+  const [bg, fg] = palette[Math.abs(hash) % palette.length];
+  return { background: bg, color: fg };
+}
+
+function getInitials(name = 'P') {
+  return String(name || 'P')
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((p) => p[0]?.toUpperCase() || '')
+    .join('') || 'P';
+}
+
+const OUTLET_QUICK_REPLIES = [
+  'Siap kak, segera kami proses ya!',
+  'Kurir sedang menuju lokasi jemput.',
+  'Cucian sudah selesai & siap diantar.',
+  'Terima kasih kak telah memakai LaundryKu!',
+];
+
 export function ChatInboxPage() {
   const { showToast } = useToast();
   const [threads, setThreads] = useState([]);
   const [loading, setLoading] = useState(true);
   const [activeKey, setActiveKey] = useState('');
+  const [mobileRoomOpen, setMobileRoomOpen] = useState(false);
+  const [search, setSearch] = useState('');
+  const [filterMode, setFilterMode] = useState('all');
   const [messages, setMessages] = useState([]);
   const [reply, setReply] = useState('');
+  const [sending, setSending] = useState(false);
+  const bottomRef = useRef(null);
 
   const activeKeyRef = useRef('');
   activeKeyRef.current = activeKey;
@@ -568,93 +621,325 @@ export function ChatInboxPage() {
     return () => clearInterval(timer);
   }, [activeKey]);
 
-  const sendReply = async (e) => {
-    e.preventDefault();
-    if (!reply.trim() || !activeKey) return;
+  useEffect(() => {
+    bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
+  }, [messages.length, activeKey]);
+
+  const sendReplyText = async (text) => {
+    const clean = String(text || '').trim();
+    if (!clean || !activeKey || sending) return;
+    setSending(true);
     try {
-      const res = await api.post('/api/chat/messages', { threadKey: activeKey, body: reply.trim() });
+      const res = await api.post('/api/chat/messages', { threadKey: activeKey, body: clean });
       setMessages((prev) => [...prev, res.data]);
       setReply('');
       loadThreads().catch(() => {});
     } catch (err) {
       showToast(err.message, 'error');
+    } finally {
+      setSending(false);
     }
   };
 
+  const sendReply = (e) => {
+    e.preventDefault();
+    sendReplyText(reply);
+  };
+
+  const unreadTotal = threads.reduce((acc, t) => acc + Number(t.unreadCount || 0), 0);
+  const filteredThreads = threads.filter((t) => {
+    if (filterMode === 'unread' && !(t.unreadCount > 0)) return false;
+    if (search.trim()) {
+      const q = search.trim().toLowerCase();
+      return (
+        String(t.memberName || '').toLowerCase().includes(q) ||
+        String(t.lastMessage || '').toLowerCase().includes(q)
+      );
+    }
+    return true;
+  });
+
+  const activeThread = threads.find((t) => t.threadKey === activeKey) || null;
+
   return (
     <PageTransition>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-        <h1 style={{ margin: 0, fontSize: 24, fontWeight: 800 }}>Chat Pelanggan Outlet</h1>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
+          <div>
+            <h1 style={{ margin: 0, fontSize: 24, fontWeight: 800 }}>Chat Pelanggan Outlet</h1>
+            <p style={{ margin: '3px 0 0', fontSize: 13, color: 'var(--ink-secondary)' }}>
+              Pilih pelanggan dari daftar untuk membalas pesan secara real-time.
+            </p>
+          </div>
+          {unreadTotal > 0 && (
+            <span className="badge badge-terracotta" style={{ fontSize: 12, padding: '6px 12px' }}>
+              {unreadTotal} pesan belum dibaca
+            </span>
+          )}
+        </div>
+
         {loading ? (
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 290px), 1fr))', gap: 16 }}>
-            <div className="surface-card-sm" style={{ padding: 14, display: 'flex', flexDirection: 'column', gap: 10 }}>
-              <SkeletonBlock height={58} radius={14} />
-              <SkeletonBlock height={58} radius={14} />
-              <SkeletonBlock height={58} radius={14} />
+          <div className="surface-card shopee-chat-shell" style={{ padding: 16, gap: 16 }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+              <SkeletonBlock height={40} radius={12} />
+              <SkeletonBlock height={62} radius={14} />
+              <SkeletonBlock height={62} radius={14} />
+              <SkeletonBlock height={62} radius={14} />
             </div>
-            <div className="surface-card-sm" style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 12, height: 320 }}>
-              <SkeletonBlock height={44} width="72%" radius={16} />
-              <SkeletonBlock height={44} width="64%" radius={16} style={{ alignSelf: 'flex-end' }} />
-              <SkeletonBlock height={44} width="58%" radius={16} />
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+              <SkeletonBlock height={52} radius={14} />
+              <SkeletonBlock height={44} width="68%" radius={16} />
+              <SkeletonBlock height={44} width="58%" radius={16} style={{ alignSelf: 'flex-end' }} />
             </div>
           </div>
         ) : threads.length === 0 ? (
           <EmptyState icon={MessageCircle} title="Belum ada pesan masuk" description="Pesan dari pelanggan melalui aplikasi Web maupun Android akan tampil di sini." />
         ) : (
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 290px), 1fr))', gap: 16 }}>
-            <div className="surface-card-sm" style={{ padding: 12, display: 'flex', flexDirection: 'column', gap: 8 }}>
-              {threads.map((t) => (
-                <button
-                  key={t.threadKey}
-                  type="button"
-                  onClick={() => setActiveKey(t.threadKey)}
-                  style={{
-                    border: 'none',
-                    borderRadius: 14,
-                    padding: 12,
-                    textAlign: 'left',
-                    cursor: 'pointer',
-                    background: activeKey === t.threadKey ? 'var(--brand-tint)' : 'var(--bg-subtle)',
-                  }}
-                >
-                  <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                    <strong style={{ fontSize: 14 }}>{t.memberName}</strong>
-                    {t.unreadCount > 0 && <span className="badge badge-terracotta">{t.unreadCount} baru</span>}
+          <div className={`surface-card shopee-chat-shell ${mobileRoomOpen ? 'mobile-room-open' : ''}`}>
+            {/* Left Sidebar: Shopee-style Searchable Customer Conversation List */}
+            <div className="shopee-chat-sidebar">
+              <div style={{ padding: 12, borderBottom: '1px solid var(--border-hairline)', display: 'flex', flexDirection: 'column', gap: 8 }}>
+                <div style={{ position: 'relative' }}>
+                  <Search size={14} style={{ position: 'absolute', left: 11, top: '50%', transform: 'translateY(-50%)', color: 'var(--ink-muted)' }} />
+                  <input
+                    className="field-input"
+                    style={{ padding: '8px 12px 8px 32px', fontSize: 13, borderRadius: 12 }}
+                    placeholder="Cari nama pelanggan / pesan..."
+                    value={search}
+                    onChange={(e) => setSearch(e.target.value)}
+                  />
+                </div>
+                <div style={{ display: 'flex', gap: 6 }}>
+                  <button
+                    type="button"
+                    className={`btn btn-sm ${filterMode === 'all' ? 'btn-primary' : 'btn-soft'}`}
+                    style={{ flex: 1, fontSize: 12 }}
+                    onClick={() => setFilterMode('all')}
+                  >
+                    Semua ({threads.length})
+                  </button>
+                  <button
+                    type="button"
+                    className={`btn btn-sm ${filterMode === 'unread' ? 'btn-primary' : 'btn-soft'}`}
+                    style={{ flex: 1, fontSize: 12 }}
+                    onClick={() => setFilterMode('unread')}
+                  >
+                    Belum Dibaca ({threads.filter((t) => t.unreadCount > 0).length})
+                  </button>
+                </div>
+              </div>
+
+              <div className="shopee-chat-list">
+                {filteredThreads.length === 0 ? (
+                  <div style={{ padding: 24, textAlign: 'center', fontSize: 13, color: 'var(--ink-muted)' }}>
+                    Tidak ada percakapan yang cocok.
                   </div>
-                  <div style={{ fontSize: 12.5, color: 'var(--ink-secondary)', marginTop: 3, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                    {t.lastMessage}
-                  </div>
-                </button>
-              ))}
+                ) : (
+                  filteredThreads.map((t) => {
+                    const isSelected = activeKey === t.threadKey;
+                    const av = chatAvatarStyle(t.memberName);
+                    return (
+                      <button
+                        key={t.threadKey}
+                        type="button"
+                        className={`shopee-chat-row ${isSelected ? 'active' : ''}`}
+                        onClick={() => {
+                          setActiveKey(t.threadKey);
+                          setMobileRoomOpen(true);
+                        }}
+                      >
+                        <div
+                          style={{
+                            width: 42,
+                            height: 42,
+                            borderRadius: 999,
+                            ...av,
+                            fontWeight: 800,
+                            fontSize: 13.5,
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            flexShrink: 0,
+                          }}
+                        >
+                          {getInitials(t.memberName)}
+                        </div>
+                        <div style={{ flex: 1, minWidth: 0 }}>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
+                            <strong style={{ fontSize: 13.5, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', color: 'var(--ink-primary)' }}>
+                              {t.memberName}
+                            </strong>
+                            <span style={{ fontSize: 11, color: t.unreadCount > 0 ? 'var(--accent-terracotta)' : 'var(--ink-muted)', fontWeight: t.unreadCount > 0 ? 700 : 500, flexShrink: 0 }}>
+                              {formatChatClock(t.lastAt)}
+                            </span>
+                          </div>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginTop: 3 }}>
+                            <span
+                              style={{
+                                fontSize: 12.5,
+                                color: t.unreadCount > 0 ? 'var(--ink-primary)' : 'var(--ink-secondary)',
+                                fontWeight: t.unreadCount > 0 ? 700 : 400,
+                                whiteSpace: 'nowrap',
+                                overflow: 'hidden',
+                                textOverflow: 'ellipsis',
+                              }}
+                            >
+                              {t.lastMessage || 'Belum ada pesan'}
+                            </span>
+                            {t.unreadCount > 0 && (
+                              <span
+                                style={{
+                                  minWidth: 20,
+                                  height: 20,
+                                  padding: '0 6px',
+                                  borderRadius: 99,
+                                  background: 'var(--accent-terracotta)',
+                                  color: '#fff',
+                                  fontSize: 11,
+                                  fontWeight: 800,
+                                  display: 'inline-flex',
+                                  alignItems: 'center',
+                                  justifyContent: 'center',
+                                  flexShrink: 0,
+                                }}
+                              >
+                                {t.unreadCount > 99 ? '99+' : t.unreadCount}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      </button>
+                    );
+                  })
+                )}
+              </div>
             </div>
 
-            <div className="surface-card-sm" style={{ display: 'flex', flexDirection: 'column', height: 480, overflow: 'hidden' }}>
-              <div style={{ flex: 1, overflowY: 'auto', padding: 16, display: 'flex', flexDirection: 'column', gap: 10, background: 'var(--bg-subtle)' }}>
-                {messages.map((m) => {
-                  const outletSide = m.senderRole !== 'member';
-                  return (
+            {/* Right Pane: Shopee-style Active Chat Room */}
+            <div className="shopee-chat-room">
+              {activeThread ? (
+                <>
+                  <div
+                    style={{
+                      padding: '12px 16px',
+                      background: 'var(--bg-surface)',
+                      borderBottom: '1px solid var(--border-hairline)',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 10,
+                    }}
+                  >
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-sm shopee-chat-back-btn"
+                      style={{ padding: 6 }}
+                      onClick={() => setMobileRoomOpen(false)}
+                      aria-label="Kembali ke daftar chat"
+                    >
+                      <ArrowLeft size={18} />
+                    </button>
                     <div
-                      key={m._id}
                       style={{
-                        alignSelf: outletSide ? 'flex-end' : 'flex-start',
-                        maxWidth: '82%',
-                        padding: '10px 14px',
-                        borderRadius: 16,
-                        background: outletSide ? 'var(--brand-primary)' : '#fff',
-                        color: outletSide ? '#fff' : 'var(--ink-primary)',
-                        border: outletSide ? 'none' : '1px solid var(--border-hairline)',
+                        width: 38,
+                        height: 38,
+                        borderRadius: 999,
+                        ...chatAvatarStyle(activeThread.memberName),
+                        fontWeight: 800,
+                        fontSize: 13,
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        flexShrink: 0,
                       }}
                     >
-                      <div style={{ fontSize: 13.5 }}>{m.body}</div>
-                      <div style={{ fontSize: 10.5, opacity: 0.72, marginTop: 4 }}>{m.senderName} · {formatDateTime(m.createdAt)}</div>
+                      {getInitials(activeThread.memberName)}
                     </div>
-                  );
-                })}
-              </div>
-              <form onSubmit={sendReply} style={{ padding: 12, borderTop: '1px solid var(--border-hairline)', display: 'flex', gap: 8 }}>
-                <input className="field-input" placeholder="Balas pesan pelanggan..." value={reply} onChange={(e) => setReply(e.target.value)} />
-                <SpringButton type="submit" className="btn btn-primary btn-sm"><Send size={15} /> Balas</SpringButton>
-              </form>
+                    <div style={{ minWidth: 0, flex: 1 }}>
+                      <div style={{ fontWeight: 800, fontSize: 14.5, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                        {activeThread.memberName}
+                      </div>
+                      <div style={{ fontSize: 11.5, color: 'var(--brand-primary)', fontWeight: 600 }}>
+                        ● Pelanggan LaundryKu
+                      </div>
+                    </div>
+                  </div>
+
+                  <div style={{ flex: 1, overflowY: 'auto', padding: 16, display: 'flex', flexDirection: 'column', gap: 10 }}>
+                    {messages.map((m) => {
+                      const outletSide = m.senderRole !== 'member';
+                      return (
+                        <div
+                          key={m._id}
+                          style={{
+                            alignSelf: outletSide ? 'flex-end' : 'flex-start',
+                            maxWidth: '80%',
+                            padding: '10px 14px',
+                            borderRadius: outletSide ? '18px 18px 4px 18px' : '18px 18px 18px 4px',
+                            background: outletSide ? 'linear-gradient(135deg, #1E8272 0%, #156156 100%)' : '#fff',
+                            color: outletSide ? '#fff' : 'var(--ink-primary)',
+                            border: outletSide ? 'none' : '1px solid var(--border-hairline)',
+                            boxShadow: 'var(--shadow-xs)',
+                          }}
+                        >
+                          <div style={{ fontSize: 11, fontWeight: 700, opacity: outletSide ? 0.85 : 1, color: outletSide ? '#B6F5E8' : 'var(--brand-primary)', marginBottom: 3 }}>
+                            {m.senderName}
+                          </div>
+                          <div style={{ fontSize: 13.5, lineHeight: 1.5, whiteSpace: 'pre-wrap' }}>{m.body}</div>
+                          <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: 4, fontSize: 10.5, opacity: 0.78, marginTop: 4 }}>
+                            <span>{formatChatClock(m.createdAt)}</span>
+                            {outletSide && <CheckCheck size={13} />}
+                          </div>
+                        </div>
+                      );
+                    })}
+                    <div ref={bottomRef} />
+                  </div>
+
+                  {/* Quick-Reply Chips */}
+                  <div style={{ padding: '8px 12px 4px', background: 'var(--bg-surface)', borderTop: '1px solid var(--border-hairline)', display: 'flex', gap: 6, overflowX: 'auto' }}>
+                    {OUTLET_QUICK_REPLIES.map((q) => (
+                      <button
+                        key={q}
+                        type="button"
+                        onClick={() => sendReplyText(q)}
+                        disabled={sending}
+                        style={{
+                          border: '1px solid var(--border-hairline)',
+                          background: 'var(--bg-subtle)',
+                          color: 'var(--brand-primary)',
+                          borderRadius: 99,
+                          padding: '5px 11px',
+                          fontSize: 11.5,
+                          fontWeight: 700,
+                          whiteSpace: 'nowrap',
+                          cursor: 'pointer',
+                        }}
+                      >
+                        {q}
+                      </button>
+                    ))}
+                  </div>
+
+                  <form onSubmit={sendReply} style={{ padding: '8px 12px 12px', background: 'var(--bg-surface)', display: 'flex', gap: 8, alignItems: 'center' }}>
+                    <input
+                      className="field-input"
+                      style={{ borderRadius: 99, padding: '10px 16px' }}
+                      placeholder={`Balas ${activeThread.memberName}...`}
+                      value={reply}
+                      onChange={(e) => setReply(e.target.value)}
+                    />
+                    <SpringButton type="submit" disabled={sending || !reply.trim()} className="btn btn-primary btn-sm" style={{ borderRadius: 99, padding: '10px 16px' }}>
+                      <Send size={15} /> Kirim
+                    </SpringButton>
+                  </form>
+                </>
+              ) : (
+                <div style={{ margin: 'auto', padding: 24, textAlign: 'center', color: 'var(--ink-muted)' }}>
+                  <MessageCircle size={36} style={{ opacity: 0.4, marginBottom: 8 }} />
+                  <div style={{ fontWeight: 700, color: 'var(--ink-secondary)' }}>Pilih pelanggan di sebelah kiri</div>
+                  <div style={{ fontSize: 13, marginTop: 4 }}>Semua riwayat percakapan akan tampil di sini.</div>
+                </div>
+              )}
             </div>
           </div>
         )}
