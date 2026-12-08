@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Link, NavLink } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Menu, X, MapPin, Clock, Phone, Plus, ArrowRight } from 'lucide-react';
-import { AnimatedOutlet, BrandMark, SpringButton, SPRING_BOUNCY, SPRING_GENTLE } from '../components/MotionPrimitives.jsx';
+import { AnimatedOutlet, BrandMark, ScrollProgressBar, SpringButton, SPRING_BOUNCY, SPRING_GENTLE } from '../components/MotionPrimitives.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 import { roleHomePath } from '../lib/format.js';
 
@@ -19,6 +19,7 @@ export function PublicLayout() {
 
   return (
     <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
+      <ScrollProgressBar />
       {/* FigCraft Floating Capsule Header (Page 02 Desktop & Page 09 Mobile) */}
       <header className="public-header-outer no-print">
         <div className="public-header-pill">

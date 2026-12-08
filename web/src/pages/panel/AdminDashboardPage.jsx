@@ -15,6 +15,7 @@ import {
   OrderStatusBadge,
   PaymentStatusBadge,
   SpringButton,
+  DashboardSkeleton,
 } from '../../components/MotionPrimitives.jsx';
 import { api } from '../../lib/api.js';
 import { useAuth } from '../../context/AuthContext.jsx';
@@ -77,7 +78,7 @@ export function AdminDashboardPage() {
     }
   };
 
-  if (loading) return <div className="surface-card" style={{ padding: 28 }}>Memuat ringkasan operasional...</div>;
+  if (loading) return <DashboardSkeleton cards={4} />;
   if (error || !stats) {
     return (
       <div className="surface-card" style={{ padding: 28, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>

@@ -10,6 +10,7 @@ import {
   OrderStatusBadge,
   PaymentStatusBadge,
   EmptyState,
+  SkeletonBlock,
   SPRING_SNAPPY,
 } from '../../components/MotionPrimitives.jsx';
 import { useAuth } from '../../context/AuthContext.jsx';
@@ -128,6 +129,7 @@ export function MemberDashboard() {
             <AnimatedCard
               key={svc._id}
               delay={Math.min(idx * 0.04, 0.2)}
+              hoverable
               className="card-glow"
               style={{
                 position: 'relative',
@@ -246,7 +248,16 @@ export function MemberDashboard() {
             </Link>
           </div>
           {loading ? (
-            <div className="surface-card-sm" style={{ padding: 22 }}>Memuat pesanan...</div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 14 }}>
+              {[1, 2, 3].map((i) => (
+                <div key={i} className="surface-card-sm" style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 10 }}>
+                  <SkeletonBlock height={14} width="45%" />
+                  <SkeletonBlock height={18} width="82%" />
+                  <SkeletonBlock height={22} width="50%" />
+                  <SkeletonBlock height={36} width="100%" radius={99} />
+                </div>
+              ))}
+            </div>
           ) : orders.length === 0 ? (
             <EmptyState
               icon={Package}
@@ -254,13 +265,14 @@ export function MemberDashboard() {
               description="Buat pesanan pertama Anda dan nikmati layanan jemput-antar LaundryKu."
             />
           ) : (
-            <div className="grid-2">
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: 14 }}>
               {orders.slice(0, 4).map((o, idx) => (
                 <AnimatedCard
                   key={o._id}
                   delay={idx * 0.04}
+                  hoverable
                   className="surface-card-sm card-glow"
-                  style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 10 }}
+                  style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 10, height: '100%' }}
                 >
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
                     <span style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--ink-muted)' }}>{o.ticketCode}</span>

@@ -17,9 +17,7 @@ import {
   SwipeCarousel,
   SpringButton,
   SPRING_GENTLE,
-  SPRING_SNAPPY,
 } from '../../components/MotionPrimitives.jsx';
-import { PaymentLogo } from '../../components/PaymentLogo.jsx';
 import { api } from '../../lib/api.js';
 import { CATEGORY_LABELS, formatRupiah } from '../../lib/format.js';
 import { useAuth } from '../../context/AuthContext.jsx';
@@ -136,9 +134,9 @@ export function HomePage() {
                 </div>
                 <div className="hero-metric-item">
                   <div className="tabular font-display" style={{ fontSize: 'clamp(15px, 2vw, 22px)', fontWeight: 800, whiteSpace: 'nowrap' }}>
-                    14 Kanal
+                    Gratis Ongkir
                   </div>
-                  <div style={{ fontSize: 11.5, color: 'var(--ink-muted)', fontWeight: 600 }}>Midtrans</div>
+                  <div style={{ fontSize: 11.5, color: 'var(--ink-muted)', fontWeight: 600 }}>Mulai Rp 50rb</div>
                 </div>
               </div>
             </motion.div>
@@ -247,6 +245,7 @@ export function HomePage() {
               <AnimatedCard
                 key={svc._id}
                 delay={Math.min(idx * 0.05, 0.25)}
+                hoverable
                 className="service-photo-card card-glow"
               >
                 <div className="service-photo-cover">
@@ -315,81 +314,109 @@ export function HomePage() {
         </div>
       </section>
 
-      {/* REAL OFFICIAL PAYMENT LOGOS STRIP */}
-      <section style={{ padding: '6px 0 34px' }}>
-        <div className="container">
-          <AnimatedCard className="surface-card-sm card-glow" style={{ padding: '22px 24px', textAlign: 'center' }}>
-            <div style={{ fontSize: 11.5, fontWeight: 800, color: 'var(--brand-primary)', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 4 }}>
-              METODE PEMBAYARAN AMAN & LENGKAP
-            </div>
-            <div style={{ fontSize: 13, color: 'var(--ink-muted)', marginBottom: 16 }}>
-              Didukung QRIS, E-Wallet, Virtual Account Bank Nasional, Gerai Retail, PayLater & COD Tunai
-            </div>
-            <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: 9 }}>
-              {[
-                'qris', 'dana', 'gopay', 'ovo', 'shopeepay',
-                'va_bca', 'va_mandiri', 'va_bni', 'va_bri', 'va_permata', 'va_cimb', 'va_bsi',
-                'alfamart', 'indomaret', 'akulaku', 'kredivo', 'cod',
-              ].map((ch) => (
-                <motion.div key={ch} whileHover={{ y: -3, scale: 1.05 }} transition={SPRING_SNAPPY}>
-                  <PaymentLogo channel={ch} size="sm" />
-                </motion.div>
-              ))}
-            </div>
-          </AnimatedCard>
-        </div>
-      </section>
-
-      {/* PUBLISHED REVIEWS — Swipeable Carousel + Admin Replies */}
+      {/* PUBLISHED REVIEWS — Balanced Grid for <= 3 reviews, SwipeCarousel when > 3 */}
       {reviews.length > 0 && (
         <section style={{ padding: '6px 0 18px' }}>
           <div className="container">
-            <SwipeCarousel
-              subtitle="TESTIMONI TERVERIFIKASI"
-              title="Ulasan Pelanggan LaundryKu"
-              itemMinWidth={300}
-            >
-              {reviews.map((rev, idx) => (
-                <AnimatedCard
-                  key={rev._id}
-                  delay={Math.min(idx * 0.05, 0.2)}
-                  className="surface-card-sm card-glow"
-                  style={{ padding: 20, display: 'flex', flexDirection: 'column', gap: 10 }}
-                >
-                  <div style={{ display: 'flex', gap: 3 }}>
-                    {Array.from({ length: rev.rating }).map((_, starIdx) => (
-                      <Star key={starIdx} size={15} fill="#D99B26" color="#D99B26" />
-                    ))}
+            {reviews.length <= 3 ? (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+                <div>
+                  <div style={{ fontSize: 11, fontWeight: 800, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--brand-primary)', marginBottom: 4 }}>
+                    TESTIMONI TERVERIFIKASI
                   </div>
-                  <p style={{ margin: 0, fontSize: 14, color: 'var(--ink-primary)', lineHeight: 1.6, flex: 1 }}>
-                    “{rev.comment}”
-                  </p>
-                  {rev.adminReply && (
-                    <div
-                      style={{
-                        padding: '10px 12px',
-                        borderRadius: 13,
-                        background: 'var(--brand-tint)',
-                        fontSize: 12.5,
-                        color: 'var(--ink-primary)',
-                        lineHeight: 1.45,
-                      }}
+                  <h2 style={{ margin: 0, fontSize: 'clamp(20px, 2.8vw, 28px)', fontWeight: 800 }}>Ulasan Pelanggan LaundryKu</h2>
+                </div>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(290px, 1fr))', gap: 16 }}>
+                  {reviews.map((rev, idx) => (
+                    <AnimatedCard
+                      key={rev._id}
+                      delay={Math.min(idx * 0.05, 0.2)}
+                      className="surface-card-sm card-glow"
+                      style={{ padding: 20, display: 'flex', flexDirection: 'column', gap: 10, height: '100%' }}
                     >
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 5, fontWeight: 800, color: 'var(--brand-primary)', fontSize: 11.5, marginBottom: 3 }}>
-                        <MessageSquareText size={13} /> Balasan Outlet LaundryKu
+                      <div style={{ display: 'flex', gap: 3 }}>
+                        {Array.from({ length: rev.rating }).map((_, starIdx) => (
+                          <Star key={starIdx} size={15} fill="#D99B26" color="#D99B26" />
+                        ))}
                       </div>
-                      {rev.adminReply}
+                      <p style={{ margin: 0, fontSize: 14, color: 'var(--ink-primary)', lineHeight: 1.6, flex: 1 }}>
+                        “{rev.comment}”
+                      </p>
+                      {rev.adminReply && (
+                        <div
+                          style={{
+                            padding: '10px 12px',
+                            borderRadius: 13,
+                            background: 'var(--brand-tint)',
+                            fontSize: 12.5,
+                            color: 'var(--ink-primary)',
+                            lineHeight: 1.45,
+                          }}
+                        >
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 5, fontWeight: 800, color: 'var(--brand-primary)', fontSize: 11.5, marginBottom: 3 }}>
+                            <MessageSquareText size={13} /> Balasan Outlet LaundryKu
+                          </div>
+                          {rev.adminReply}
+                        </div>
+                      )}
+                      <div style={{ paddingTop: 6, borderTop: '1px solid var(--border-hairline)' }}>
+                        <div style={{ fontSize: 13.5, fontWeight: 700 }}>{rev.customerName}</div>
+                        {rev.serviceSummary && (
+                          <div style={{ fontSize: 12, color: 'var(--ink-muted)' }}>{rev.serviceSummary}</div>
+                        )}
+                      </div>
+                    </AnimatedCard>
+                  ))}
+                </div>
+              </div>
+            ) : (
+              <SwipeCarousel
+                subtitle="TESTIMONI TERVERIFIKASI"
+                title="Ulasan Pelanggan LaundryKu"
+                itemMinWidth={300}
+              >
+                {reviews.map((rev, idx) => (
+                  <AnimatedCard
+                    key={rev._id}
+                    delay={Math.min(idx * 0.05, 0.2)}
+                    className="surface-card-sm card-glow"
+                    style={{ padding: 20, display: 'flex', flexDirection: 'column', gap: 10 }}
+                  >
+                    <div style={{ display: 'flex', gap: 3 }}>
+                      {Array.from({ length: rev.rating }).map((_, starIdx) => (
+                        <Star key={starIdx} size={15} fill="#D99B26" color="#D99B26" />
+                      ))}
                     </div>
-                  )}
-                  <div style={{ paddingTop: 6, borderTop: '1px solid var(--border-hairline)' }}>
-                    <div style={{ fontSize: 13.5, fontWeight: 700 }}>{rev.customerName}</div>
-                    {rev.serviceSummary && (
-                      <div style={{ fontSize: 12, color: 'var(--ink-muted)' }}>{rev.serviceSummary}</div>
+                    <p style={{ margin: 0, fontSize: 14, color: 'var(--ink-primary)', lineHeight: 1.6, flex: 1 }}>
+                      “{rev.comment}”
+                    </p>
+                    {rev.adminReply && (
+                      <div
+                        style={{
+                          padding: '10px 12px',
+                          borderRadius: 13,
+                          background: 'var(--brand-tint)',
+                          fontSize: 12.5,
+                          color: 'var(--ink-primary)',
+                          lineHeight: 1.45,
+                        }}
+                      >
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 5, fontWeight: 800, color: 'var(--brand-primary)', fontSize: 11.5, marginBottom: 3 }}>
+                          <MessageSquareText size={13} /> Balasan Outlet LaundryKu
+                        </div>
+                        {rev.adminReply}
+                      </div>
                     )}
-                  </div>
-                </AnimatedCard>
-              ))}
-            </SwipeCarousel>
+                    <div style={{ paddingTop: 6, borderTop: '1px solid var(--border-hairline)' }}>
+                      <div style={{ fontSize: 13.5, fontWeight: 700 }}>{rev.customerName}</div>
+                      {rev.serviceSummary && (
+                        <div style={{ fontSize: 12, color: 'var(--ink-muted)' }}>{rev.serviceSummary}</div>
+                      )}
+                    </div>
+                  </AnimatedCard>
+                ))}
+              </SwipeCarousel>
+            )}
           </div>
         </section>
       )}

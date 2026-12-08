@@ -96,28 +96,28 @@ fun MemberHomeScreen(
     var notifDialogOpen by remember { mutableStateOf(false) }
 
     AmbientMeshContainer {
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(horizontal = 18.dp, vertical = 18.dp),
-            verticalArrangement = Arrangement.spacedBy(18.dp)
-        ) {
-            // Apple Large Header + Notification Bell
-            item {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column {
-                        Text(
-                            "Selamat datang, ${user?.name?.split(" ")?.firstOrNull() ?: "Member"}",
-                            fontSize = 13.5.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = InkMuted
-                        )
-                        Text("Beranda", fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, color = InkPrimary)
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+        PullRefreshContainer(isSyncing = state.isSyncing, onRefresh = onRefresh) {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(horizontal = 18.dp, vertical = 18.dp),
+                verticalArrangement = Arrangement.spacedBy(18.dp)
+            ) {
+                // Apple Large Header + Notification Bell
+                item {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column {
+                            Text(
+                                "Selamat datang, ${user?.name?.split(" ")?.firstOrNull() ?: "Member"}",
+                                fontSize = 13.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = InkMuted
+                            )
+                            Text("Beranda", fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, color = InkPrimary)
+                        }
                         Box {
                             IconButton(
                                 onClick = { notifDialogOpen = true },
@@ -136,15 +136,8 @@ fun MemberHomeScreen(
                                 )
                             }
                         }
-                        IconButton(
-                            onClick = onRefresh,
-                            modifier = Modifier.clip(CircleShape).background(PureWhite)
-                        ) {
-                            Icon(Icons.Default.Refresh, "Muat ulang", tint = ForestTeal)
-                        }
                     }
                 }
-            }
 
             // Full-Width Forest Teal LIVE Activity Hero Card (or Rewards Pass)
             item {
@@ -238,19 +231,17 @@ fun MemberHomeScreen(
                                 val svc = state.services[page]
                                 val signedOffset = (pagerState.currentPage - page) + pagerState.currentPageOffsetFraction
                                 val pageOffset = signedOffset.absoluteValue.coerceIn(0f, 1f)
-                                val scale = 1f - (pageOffset * 0.10f)
-                                val alpha = 1f - (pageOffset * 0.22f)
+                                val scale = 1f - (pageOffset * 0.06f)
+                                val alpha = 1f - (pageOffset * 0.14f)
 
                                 Box(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .height(216.dp)
                                         .graphicsLayer {
-                                            cameraDistance = 14f * density
                                             scaleX = scale
                                             scaleY = scale
-                                            rotationY = signedOffset.coerceIn(-1f, 1f) * -13f
-                                            translationY = pageOffset * 16f
+                                            translationY = pageOffset * 8f
                                             this.alpha = alpha
                                         }
                                         .clip(RoundedCornerShape(24.dp))
@@ -369,20 +360,6 @@ fun MemberHomeScreen(
                 }
             }
 
-            // Official PNG Payment Partners Strip
-            item {
-                BouncyGlowCard(cornerRadius = 20.dp) {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text("14 KANAL MIDTRANS RESMI + COD", fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, color = ForestTeal)
-                        LazyRow(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                            items(ALL_PAYMENT_LOGO_KEYS) { key ->
-                                PaymentLogoPill(channel = key, width = 62.dp, height = 30.dp)
-                            }
-                        }
-                    }
-                }
-            }
-
             // Recent Orders
             item {
                 Text("Pesanan Terbaru", fontSize = 19.sp, fontWeight = FontWeight.ExtraBold)
@@ -422,6 +399,7 @@ fun MemberHomeScreen(
                         }
                     }
                 }
+            }
             }
         }
     }
@@ -1053,41 +1031,41 @@ fun MemberOrdersScreen(
     onOpenOrderDetail: (String) -> Unit
 ) {
     AmbientMeshContainer {
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(18.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            item {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Text("Pesanan Saya (${state.orders.size})", fontSize = 24.sp, fontWeight = FontWeight.ExtraBold)
-                    IconButton(onClick = onRefresh, modifier = Modifier.clip(CircleShape).background(PureWhite)) {
-                        Icon(Icons.Default.Refresh, null, tint = ForestTeal)
+        PullRefreshContainer(isSyncing = state.isSyncing, onRefresh = onRefresh) {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(18.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                item {
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text("Pesanan Saya (${state.orders.size})", fontSize = 24.sp, fontWeight = FontWeight.ExtraBold)
+                        Text("Tarik ke bawah untuk memperbarui status terbaru", fontSize = 12.sp, color = InkMuted)
                     }
                 }
-            }
-            itemsIndexed(state.orders) { idx, o ->
-                MotionReveal(index = idx.coerceAtMost(6), delayStepMs = 35) {
-                    BouncyGlowCard(cornerRadius = 20.dp, onClick = { onOpenOrderDetail(o.id) }) {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                            Text(o.ticketCode, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
-                            Text(formatRupiah(if (o.grandTotal > 0) o.grandTotal else o.totalAmount), fontWeight = FontWeight.ExtraBold, color = ForestTeal, fontSize = 16.sp)
-                        }
-                        Text(o.items.joinToString(" · ") { "${it.serviceName} ×${if (it.qty % 1.0 == 0.0) it.qty.toInt() else it.qty}" }, fontSize = 13.sp, color = InkSecondary)
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                            StatusPill(statusLabel(o.status), ForestTealTint, ForestTeal)
-                            StatusPill(
-                                paymentStatusLabel(o.paymentStatus),
-                                if (o.paymentStatus == "lunas") StatusSuccessBg else StatusWarnBg,
-                                if (o.paymentStatus == "lunas") StatusSuccess else StatusWarn
-                            )
-                            o.payment?.channel?.let { ch ->
-                                Spacer(Modifier.weight(1f))
-                                PaymentLogoPill(channel = ch, width = 52.dp, height = 24.dp)
+                itemsIndexed(state.orders) { idx, o ->
+                    MotionReveal(index = idx.coerceAtMost(6), delayStepMs = 35) {
+                        BouncyGlowCard(cornerRadius = 20.dp, onClick = { onOpenOrderDetail(o.id) }) {
+                            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                    Text(o.ticketCode, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
+                                    Text(formatRupiah(if (o.grandTotal > 0) o.grandTotal else o.totalAmount), fontWeight = FontWeight.ExtraBold, color = ForestTeal, fontSize = 16.sp)
+                                }
+                                Text(o.items.joinToString(" · ") { "${it.serviceName} ×${if (it.qty % 1.0 == 0.0) it.qty.toInt() else it.qty}" }, fontSize = 13.sp, color = InkSecondary)
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    StatusPill(statusLabel(o.status), ForestTealTint, ForestTeal)
+                                    StatusPill(
+                                        paymentStatusLabel(o.paymentStatus),
+                                        if (o.paymentStatus == "lunas") StatusSuccessBg else StatusWarnBg,
+                                        if (o.paymentStatus == "lunas") StatusSuccess else StatusWarn
+                                    )
+                                    o.payment?.channel?.let { ch ->
+                                        Spacer(Modifier.weight(1f))
+                                        PaymentLogoPill(channel = ch, width = 52.dp, height = 24.dp)
+                                    }
+                                }
                             }
                         }
-                    }
                     }
                 }
             }

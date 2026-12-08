@@ -16,6 +16,7 @@ import retrofit2.Response
 data class UiState(
     val user: UserDto? = null,
     val isLoading: Boolean = false,
+    val isSyncing: Boolean = false,
     val message: String? = null,
     val isError: Boolean = false,
     val pendingOtpEmail: String? = null,
@@ -55,6 +56,17 @@ class LaundryViewModel(application: Application) : AndroidViewModel(application)
     private val session = SessionManager(application)
     private val api = RetrofitClient.create(session)
     private val gson = Gson()
+    private var activeSyncs = 0
+
+    private fun beginSync() {
+        activeSyncs++
+        _state.update { it.copy(isSyncing = true) }
+    }
+
+    private fun endSync() {
+        activeSyncs = (activeSyncs - 1).coerceAtLeast(0)
+        if (activeSyncs == 0) _state.update { it.copy(isSyncing = false) }
+    }
 
     private val _state = MutableStateFlow(
         UiState(
@@ -582,97 +594,102 @@ class LaundryViewModel(application: Application) : AndroidViewModel(application)
     /* ================= SYNC ALL ================= */
     fun refreshAll() {
         viewModelScope.launch {
-            runCatching { api.me() }.onSuccess { r ->
-                if (r.code() == 401 || r.code() == 403) {
-                    logout()
-                    showNotice("Sesi telah berakhir. Silakan masuk kembali.", true)
-                    return@launch
+            beginSync()
+            try {
+                runCatching { api.me() }.onSuccess { r ->
+                    if (r.code() == 401 || r.code() == 403) {
+                        logout()
+                        showNotice("Sesi telah berakhir. Silakan masuk kembali.", true)
+                        return@launch
+                    }
+                    val u = r.body()?.data
+                    if (u != null) {
+                        session.getToken()?.let { session.saveSession(it, u) }
+                        _state.update { it.copy(user = u) }
+                    }
                 }
-                val u = r.body()?.data
-                if (u != null) {
-                    session.getToken()?.let { session.saveSession(it, u) }
-                    _state.update { it.copy(user = u) }
-                }
-            }
 
-            val role = _state.value.user?.role ?: "member"
-            val isAdmin = role == "admin" || role == "superadmin"
-            val isOutlet = isAdmin || role == "staf"
+                val role = _state.value.user?.role ?: "member"
+                val isAdmin = role == "admin" || role == "superadmin"
+                val isOutlet = isAdmin || role == "staf"
 
-            // Run independent fetches concurrently instead of sequential waterfall
-            coroutineScope {
-                launch {
-                    runCatching { api.getServices(if (isOutlet) "true" else null) }
-                        .onSuccess { r -> r.body()?.data?.let { list -> _state.update { it.copy(services = list) } } }
-                }
-                launch {
-                    runCatching { api.getOrderAddons() }
-                        .onSuccess { r -> r.body()?.data?.let { list -> _state.update { it.copy(addons = list) } } }
-                }
-                launch {
-                    runCatching { if (isOutlet) api.getAllOutlets() else api.getOutlets() }
-                        .onSuccess { r -> r.body()?.data?.let { list -> _state.update { it.copy(outlets = list) } } }
-                }
-                launch {
-                    runCatching { api.getVouchers(if (isOutlet) "true" else null) }
-                        .onSuccess { r -> r.body()?.data?.let { list -> _state.update { it.copy(vouchers = list) } } }
-                }
-                launch {
-                    runCatching { api.getPaymentChannels() }
-                        .onSuccess { r ->
-                            r.body()?.data?.let { data ->
-                                _state.update { it.copy(channels = data.channels, codChannel = data.cod) }
-                            }
-                        }
-                }
-                launch {
-                    runCatching { api.getOrders() }
-                        .onSuccess { r -> r.body()?.data?.let { list -> _state.update { it.copy(orders = list) } } }
-                }
-                launch {
-                    runCatching { api.getNotifications() }
-                        .onSuccess { r ->
-                            val body = r.body()
-                            if (body?.data != null) {
-                                _state.update {
-                                    it.copy(
-                                        notifications = body.data,
-                                        unreadNotifications = body.unreadCount ?: body.data.count { n -> !n.isRead }
-                                    )
+                // Run independent fetches concurrently instead of sequential waterfall
+                coroutineScope {
+                    launch {
+                        runCatching { api.getServices(if (isOutlet) "true" else null) }
+                            .onSuccess { r -> r.body()?.data?.let { list -> _state.update { it.copy(services = list) } } }
+                    }
+                    launch {
+                        runCatching { api.getOrderAddons() }
+                            .onSuccess { r -> r.body()?.data?.let { list -> _state.update { it.copy(addons = list) } } }
+                    }
+                    launch {
+                        runCatching { if (isOutlet) api.getAllOutlets() else api.getOutlets() }
+                            .onSuccess { r -> r.body()?.data?.let { list -> _state.update { it.copy(outlets = list) } } }
+                    }
+                    launch {
+                        runCatching { api.getVouchers(if (isOutlet) "true" else null) }
+                            .onSuccess { r -> r.body()?.data?.let { list -> _state.update { it.copy(vouchers = list) } } }
+                    }
+                    launch {
+                        runCatching { api.getPaymentChannels() }
+                            .onSuccess { r ->
+                                r.body()?.data?.let { data ->
+                                    _state.update { it.copy(channels = data.channels, codChannel = data.cod) }
                                 }
                             }
+                    }
+                    launch {
+                        runCatching { api.getOrders() }
+                            .onSuccess { r -> r.body()?.data?.let { list -> _state.update { it.copy(orders = list) } } }
+                    }
+                    launch {
+                        runCatching { api.getNotifications() }
+                            .onSuccess { r ->
+                                val body = r.body()
+                                if (body?.data != null) {
+                                    _state.update {
+                                        it.copy(
+                                            notifications = body.data,
+                                            unreadNotifications = body.unreadCount ?: body.data.count { n -> !n.isRead }
+                                        )
+                                    }
+                                }
+                            }
+                    }
+                    if (role == "member" || isOutlet) {
+                        launch {
+                            runCatching { api.getComplaints() }
+                                .onSuccess { r -> r.body()?.data?.let { list -> _state.update { it.copy(complaints = list) } } }
                         }
-                }
-                if (role == "member" || isOutlet) {
-                    launch {
-                        runCatching { api.getComplaints() }
-                            .onSuccess { r -> r.body()?.data?.let { list -> _state.update { it.copy(complaints = list) } } }
+                    }
+                    if (role == "member") {
+                        loadChat()
+                        loadPoints()
+                    }
+                    if (isOutlet || role == "kurir") {
+                        launch {
+                            runCatching { api.getDashboardStats() }
+                                .onSuccess { r -> r.body()?.data?.let { st -> _state.update { it.copy(stats = st) } } }
+                        }
+                        launch {
+                            runCatching { api.getCourierCodSummary() }
+                                .onSuccess { r -> r.body()?.data?.let { cod -> _state.update { it.copy(codSummary = cod) } } }
+                        }
+                    }
+                    if (isOutlet) {
+                        loadInventory()
+                        loadExpenses()
+                        loadReviews()
+                        loadActivityLogs()
+                        loadOutletChatThreads()
+                        if (isAdmin) {
+                            loadManagedUsers()
+                        }
                     }
                 }
-                if (role == "member") {
-                    loadChat()
-                    loadPoints()
-                }
-                if (isOutlet || role == "kurir") {
-                    launch {
-                        runCatching { api.getDashboardStats() }
-                            .onSuccess { r -> r.body()?.data?.let { st -> _state.update { it.copy(stats = st) } } }
-                    }
-                    launch {
-                        runCatching { api.getCourierCodSummary() }
-                            .onSuccess { r -> r.body()?.data?.let { cod -> _state.update { it.copy(codSummary = cod) } } }
-                    }
-                }
-                if (isOutlet) {
-                    loadInventory()
-                    loadExpenses()
-                    loadReviews()
-                    loadActivityLogs()
-                    loadOutletChatThreads()
-                    if (isAdmin) {
-                        loadManagedUsers()
-                    }
-                }
+            } finally {
+                endSync()
             }
         }
     }
@@ -1164,8 +1181,13 @@ class LaundryViewModel(application: Application) : AndroidViewModel(application)
     fun loadChat() {
         val uid = _state.value.user?.id ?: return
         viewModelScope.launch {
-            runCatching { api.getChatMessages("member:$uid") }
-                .onSuccess { r -> r.body()?.data?.let { list -> _state.update { it.copy(chatMessages = list) } } }
+            beginSync()
+            try {
+                runCatching { api.getChatMessages("member:$uid") }
+                    .onSuccess { r -> r.body()?.data?.let { list -> _state.update { it.copy(chatMessages = list) } } }
+            } finally {
+                endSync()
+            }
         }
     }
 

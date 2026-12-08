@@ -40,7 +40,7 @@ function PasswordStrengthHints({ password }) {
 /* FigCraft Page 08 Desktop Editorial Split-Card + Page 05 Mobile 1-Viewport Card */
 function AuthSplitLayout({ title, subtitle, children }) {
   return (
-    <PageTransition>
+    <PageTransition standalone>
       <div className="split-auth">
         <div className="split-auth-inner">
           {/* Left Rounded Editorial Photo Card (Desktop >= 900px, FigCraft Page 08) */}
@@ -68,7 +68,7 @@ function AuthSplitLayout({ title, subtitle, children }) {
               style={{
                 position: 'absolute',
                 inset: 0,
-                background: 'linear-gradient(180deg, rgba(17,24,28,0.22) 0%, rgba(17,24,28,0.08) 40%, rgba(17,24,28,0.84) 100%)',
+                background: 'linear-gradient(180deg, rgba(15,22,20,0.16) 0%, rgba(15,22,20,0.08) 32%, rgba(15,22,20,0.66) 64%, rgba(15,22,20,0.92) 100%)',
               }}
             />
             <div style={{ position: 'relative', zIndex: 1 }}>

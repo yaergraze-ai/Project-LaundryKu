@@ -1,7 +1,8 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Search, CheckCircle2, ShieldCheck } from 'lucide-react';
-import { PageTransition, SpringButton } from '../../components/MotionPrimitives.jsx';
+import { AnimatePresence, motion } from 'framer-motion';
+import { Search, CheckCircle2, ShieldCheck, ReceiptText, Truck, Sparkles } from 'lucide-react';
+import { PageTransition, SpringButton, AnimatedCard, EASE_SILKY } from '../../components/MotionPrimitives.jsx';
 import { api } from '../../lib/api.js';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { formatDateTime, formatRupiah, ORDER_STATUS_META, PAYMENT_STATUS_META, roleHomePath } from '../../lib/format.js';
@@ -79,6 +80,44 @@ export function TrackOrderPage() {
             {error}
           </div>
         )}
+
+        <AnimatePresence mode="wait">
+          {!order && !error && !loading && (
+            <motion.div
+              key="track-guide"
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -8 }}
+              transition={{ duration: 0.28, ease: EASE_SILKY }}
+              style={{ display: 'flex', flexDirection: 'column', gap: 14 }}
+            >
+              <AnimatedCard className="surface-card" style={{ padding: 22 }}>
+                <div style={{ fontSize: 11.5, fontWeight: 800, letterSpacing: '0.07em', textTransform: 'uppercase', color: 'var(--brand-primary)', marginBottom: 6 }}>
+                  CARA MELACAK PESANAN
+                </div>
+                <div className="grid-3" style={{ gap: 14, marginTop: 12 }}>
+                  {[
+                    [ReceiptText, '1. Ambil Kode Resi', 'Cek kode berawalan LDR- di nota digital, WhatsApp, atau menu Pesanan.'],
+                    [Sparkles, '2. Pantau Tiap Tahap', 'Lihat progres mulai dari jemput kurir, cuci uap, setrika, hingga siap antar.'],
+                    [Truck, '3. Privasi Tetap Aman', 'Nomor telepon disamarkan & alamat pribadi tidak ditampilkan di halaman publik.'],
+                  ].map(([Icon, title, desc]) => (
+                    <div key={title} className="surface-card-sm" style={{ padding: 14, background: 'var(--bg-subtle)' }}>
+                      <div style={{ width: 34, height: 34, borderRadius: 11, background: 'var(--brand-tint)', color: 'var(--brand-primary)', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: 9 }}>
+                        <Icon size={17} />
+                      </div>
+                      <div style={{ fontWeight: 700, fontSize: 13.5, marginBottom: 4 }}>{title}</div>
+                      <div style={{ fontSize: 12.5, color: 'var(--ink-secondary)', lineHeight: 1.5 }}>{desc}</div>
+                    </div>
+                  ))}
+                </div>
+              </AnimatedCard>
+
+              <div style={{ padding: '12px 16px', borderRadius: 999, background: 'var(--brand-tint)', color: 'var(--brand-primary)', fontSize: 12.5, fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, textAlign: 'center' }}>
+                <ShieldCheck size={16} /> Privasi Terjaga · Data email & alamat pribadi pelanggan disembunyikan
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
 
         {order && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>

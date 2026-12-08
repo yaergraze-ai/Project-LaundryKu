@@ -1,30 +1,72 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useLocation, useOutlet } from 'react-router-dom';
-import { motion, AnimatePresence, useMotionValue, useSpring } from 'framer-motion';
+import { motion, AnimatePresence, useScroll, useSpring } from 'framer-motion';
 import { X, ChevronLeft, ChevronRight } from 'lucide-react';
 import { ORDER_STATUS_META, PAYMENT_STATUS_META } from '../lib/format.js';
 
 export const SPRING_SNAPPY = { type: 'spring', stiffness: 460, damping: 28, mass: 0.85 };
 export const SPRING_GENTLE = { type: 'spring', stiffness: 280, damping: 24, mass: 0.95 };
 export const SPRING_BOUNCY = { type: 'spring', stiffness: 390, damping: 22, mass: 0.8 };
+export const EASE_SILKY = [0.22, 1, 0.36, 1];
 
-/* Expressive blur-scale-glide page transition (far richer than plain fade) */
-export function PageTransition({ children, className = '' }) {
+/* Smooth Top Reading Progress Indicator (Apple / Linear Style) */
+export function ScrollProgressBar() {
+  const { scrollYProgress } = useScroll();
+  const scaleX = useSpring(scrollYProgress, { stiffness: 260, damping: 32, restDelta: 0.001 });
+  return <motion.div className="scroll-progress-bar no-print" style={{ scaleX }} aria-hidden="true" />;
+}
+
+/* Shimmer Loading Skeletons */
+export function SkeletonBlock({ height = 18, width = '100%', radius = 12, style }) {
+  return <div className="skeleton-shimmer" style={{ height, width, borderRadius: radius, ...style }} aria-hidden="true" />;
+}
+
+export function DashboardSkeleton({ cards = 4 }) {
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+      <div className="grid-4">
+        {Array.from({ length: cards }).map((_, i) => (
+          <div key={i} className="surface-card" style={{ padding: 20, display: 'flex', flexDirection: 'column', gap: 12 }}>
+            <SkeletonBlock height={11} width="46%" radius={99} />
+            <SkeletonBlock height={28} width="68%" radius={10} />
+            <SkeletonBlock height={11} width="54%" radius={99} />
+          </div>
+        ))}
+      </div>
+      <div className="grid-2">
+        <div className="surface-card" style={{ padding: 22, display: 'flex', flexDirection: 'column', gap: 12 }}>
+          <SkeletonBlock height={18} width="40%" />
+          <SkeletonBlock height={156} width="100%" radius={16} />
+        </div>
+        <div className="surface-card" style={{ padding: 22, display: 'flex', flexDirection: 'column', gap: 12 }}>
+          <SkeletonBlock height={18} width="46%" />
+          <SkeletonBlock height={44} width="100%" radius={14} />
+          <SkeletonBlock height={44} width="100%" radius={14} />
+          <SkeletonBlock height={44} width="100%" radius={14} />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* Single-layer page wrapper: passthrough inside AnimatedOutlet, smooth fade-slide when standalone */
+export function PageTransition({ children, className = '', standalone = false }) {
+  if (!standalone) {
+    return <div className={className}>{children}</div>;
+  }
   return (
     <motion.div
       className={className}
-      initial={{ opacity: 0, y: 26, scale: 0.978, filter: 'blur(6px)' }}
-      animate={{ opacity: 1, y: 0, scale: 1, filter: 'blur(0px)' }}
-      exit={{ opacity: 0, y: -14, scale: 0.988, filter: 'blur(4px)' }}
-      transition={{ duration: 0.42, ease: [0.16, 1, 0.3, 1] }}
-      style={{ willChange: 'transform, opacity, filter' }}
+      initial={{ opacity: 0, y: 12 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.28, ease: EASE_SILKY }}
     >
       {children}
     </motion.div>
   );
 }
 
-/* Route-aware AnimatePresence Outlet so BOTH exit & enter transitions play cleanly */
+/* Single-layer Route-aware AnimatePresence Outlet: crisp, zero blur, silky glide */
 export function AnimatedOutlet() {
   const location = useLocation();
   const outlet = useOutlet();
@@ -32,10 +74,10 @@ export function AnimatedOutlet() {
     <AnimatePresence mode="wait" initial={false}>
       <motion.div
         key={location.pathname}
-        initial={{ opacity: 0, y: 18, scale: 0.985 }}
-        animate={{ opacity: 1, y: 0, scale: 1 }}
-        exit={{ opacity: 0, y: -12, scale: 0.99 }}
-        transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+        initial={{ opacity: 0, y: 12 }}
+        animate={{ opacity: 1, y: 0 }}
+        exit={{ opacity: 0, y: -8 }}
+        transition={{ duration: 0.24, ease: EASE_SILKY }}
       >
         {outlet}
       </motion.div>
@@ -43,64 +85,30 @@ export function AnimatedOutlet() {
   );
 }
 
-/* Interactive 3D Perspective Tilt + Real-Time Cursor Spotlight Card (Zero React re-renders on hover!) */
+/* Refined Scroll-Reveal Card: calm upward entrance, clean hover lift ONLY on interactive cards, zero 3D wobble or cursor blotch */
 export function AnimatedCard({
   children,
   className = 'surface-card card-glow',
   delay = 0,
   style,
   onClick,
-  tilt = true,
+  hoverable = false,
 }) {
-  const cardRef = useRef(null);
-  const rawRx = useMotionValue(0);
-  const rawRy = useMotionValue(0);
-  const rotateX = useSpring(rawRx, { stiffness: 280, damping: 22 });
-  const rotateY = useSpring(rawRy, { stiffness: 280, damping: 22 });
-
-  const handleMouseMove = (e) => {
-    const el = cardRef.current;
-    if (!el) return;
-    const rect = el.getBoundingClientRect();
-    const x = e.clientX - rect.left;
-    const y = e.clientY - rect.top;
-    el.style.setProperty('--mx', `${x}px`);
-    el.style.setProperty('--my', `${y}px`);
-    if (tilt) {
-      const px = x / rect.width - 0.5;
-      const py = y / rect.height - 0.5;
-      rawRx.set(-py * 5.5);
-      rawRy.set(px * 5.5);
-    }
-  };
-
-  const handleMouseLeave = () => {
-    rawRx.set(0);
-    rawRy.set(0);
-  };
-
+  const interactive = Boolean(onClick || hoverable);
   return (
     <motion.div
-      ref={cardRef}
-      className={`${className} card-spotlight`}
-      style={{
-        transformPerspective: 950,
-        rotateX: tilt ? rotateX : 0,
-        rotateY: tilt ? rotateY : 0,
-        ...style,
-      }}
+      className={className}
+      style={style}
       onClick={onClick}
-      onMouseMove={handleMouseMove}
-      onMouseLeave={handleMouseLeave}
-      initial={{ opacity: 0, y: 26, scale: 0.955 }}
-      animate={{ opacity: 1, y: 0, scale: 1 }}
-      whileHover={{ y: -5, transition: SPRING_SNAPPY }}
-      whileTap={onClick ? { scale: 0.972, y: -1 } : undefined}
+      initial={{ opacity: 0, y: 16 }}
+      whileInView={{ opacity: 1, y: 0 }}
+      viewport={{ once: true, amount: 0.08 }}
+      whileHover={interactive ? { y: -3, transition: SPRING_SNAPPY } : undefined}
+      whileTap={onClick ? { scale: 0.985, y: 0 } : undefined}
       transition={{
-        type: 'spring',
-        stiffness: 270,
-        damping: 23,
-        delay: Math.min(delay, 0.28),
+        duration: 0.36,
+        ease: EASE_SILKY,
+        delay: Math.min(delay, 0.22),
       }}
     >
       {children}
@@ -150,46 +158,50 @@ export function SwipeCarousel({ children, title, subtitle, action, itemMinWidth 
             {title && <h2 style={{ margin: 0, fontSize: 'clamp(20px, 2.8vw, 28px)', fontWeight: 800 }}>{title}</h2>}
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <div style={{ display: 'inline-flex', gap: 6 }}>
-              <motion.button
-                type="button"
-                whileHover={canPrev ? { scale: 1.08 } : undefined}
-                whileTap={{ scale: 0.88 }}
-                transition={SPRING_BOUNCY}
-                onClick={() => scrollByCard(-1)}
-                disabled={!canPrev}
-                className="btn btn-secondary btn-sm"
-                style={{ padding: 8, opacity: canPrev ? 1 : 0.4 }}
-                aria-label="Geser kiri"
-              >
-                <ChevronLeft size={16} />
-              </motion.button>
-              <motion.button
-                type="button"
-                whileHover={canNext ? { scale: 1.08 } : undefined}
-                whileTap={{ scale: 0.88 }}
-                transition={SPRING_BOUNCY}
-                onClick={() => scrollByCard(1)}
-                disabled={!canNext}
-                className="btn btn-secondary btn-sm"
-                style={{ padding: 8, opacity: canNext ? 1 : 0.4 }}
-                aria-label="Geser kanan"
-              >
-                <ChevronRight size={16} />
-              </motion.button>
-            </div>
+            {(canPrev || canNext) && (
+              <div style={{ display: 'inline-flex', gap: 6 }}>
+                <motion.button
+                  type="button"
+                  whileHover={canPrev ? { scale: 1.06 } : undefined}
+                  whileTap={{ scale: 0.9 }}
+                  transition={SPRING_SNAPPY}
+                  onClick={() => scrollByCard(-1)}
+                  disabled={!canPrev}
+                  className="btn btn-secondary btn-sm"
+                  style={{ padding: 8, opacity: canPrev ? 1 : 0.35 }}
+                  aria-label="Geser kiri"
+                >
+                  <ChevronLeft size={16} />
+                </motion.button>
+                <motion.button
+                  type="button"
+                  whileHover={canNext ? { scale: 1.06 } : undefined}
+                  whileTap={{ scale: 0.9 }}
+                  transition={SPRING_SNAPPY}
+                  onClick={() => scrollByCard(1)}
+                  disabled={!canNext}
+                  className="btn btn-secondary btn-sm"
+                  style={{ padding: 8, opacity: canNext ? 1 : 0.35 }}
+                  aria-label="Geser kanan"
+                >
+                  <ChevronRight size={16} />
+                </motion.button>
+              </div>
+            )}
             {action}
           </div>
         </div>
       )}
 
-      <div
-        ref={trackRef}
-        onScroll={updateEdges}
-        className="swipe-track"
-        style={{ '--swipe-card-w': `${itemMinWidth}px` }}
-      >
-        {children}
+      <div className={`swipe-wrap ${canPrev ? 'has-prev' : ''} ${canNext ? 'has-next' : ''}`}>
+        <div
+          ref={trackRef}
+          onScroll={updateEdges}
+          className="swipe-track"
+          style={{ '--swipe-card-w': `${itemMinWidth}px` }}
+        >
+          {children}
+        </div>
       </div>
     </div>
   );
@@ -290,10 +302,10 @@ export function BottomSheetModal({ open, onClose, title, subtitle, children, max
             }}
           />
           <motion.div
-            initial={{ opacity: 0, y: 46, scale: 0.91, filter: 'blur(5px)' }}
-            animate={{ opacity: 1, y: 0, scale: 1, filter: 'blur(0px)' }}
-            exit={{ opacity: 0, y: 28, scale: 0.94, filter: 'blur(3px)' }}
-            transition={SPRING_BOUNCY}
+            initial={{ opacity: 0, y: 28, scale: 0.96 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 18, scale: 0.97 }}
+            transition={SPRING_SNAPPY}
             className="surface-card modal-sheet-card"
             style={{
               position: 'relative',
@@ -395,15 +407,15 @@ export function BrandMark({ size = 36, showWordmark = true, subtitle, light = fa
   );
 }
 
-export function EmptyState({ icon: Icon, title, description, action }) {
+export function EmptyState({ icon: Icon, title, description, action, borderless = false }) {
   return (
     <motion.div
-      initial={{ opacity: 0, y: 18, scale: 0.97 }}
+      initial={{ opacity: 0, y: 14, scale: 0.98 }}
       animate={{ opacity: 1, y: 0, scale: 1 }}
       transition={SPRING_GENTLE}
-      className="surface-card-sm"
+      className={borderless ? '' : 'surface-card-sm'}
       style={{
-        padding: '44px 24px',
+        padding: borderless ? '28px 16px' : '44px 24px',
         textAlign: 'center',
         display: 'flex',
         flexDirection: 'column',

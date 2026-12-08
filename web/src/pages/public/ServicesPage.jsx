@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Search, Sparkles, Calculator, Plus, Minus } from 'lucide-react';
-import { PageTransition, SegmentedControl, SpringButton, EmptyState, AnimatedCard } from '../../components/MotionPrimitives.jsx';
+import { Search, Sparkles, Calculator, Plus, Minus, Check, Truck } from 'lucide-react';
+import { PageTransition, SegmentedControl, SpringButton, EmptyState, AnimatedCard, SkeletonBlock } from '../../components/MotionPrimitives.jsx';
 import { api } from '../../lib/api.js';
 import { CATEGORY_LABELS, formatRupiah } from '../../lib/format.js';
 import { useAuth } from '../../context/AuthContext.jsx';
@@ -135,14 +135,26 @@ export function ServicesPage() {
                   </div>
                 </div>
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-                  <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 13, cursor: 'pointer' }}>
-                    <input type="checkbox" checked={calcPickup === 'pickup_courier'} onChange={(e) => setCalcPickup(e.target.checked ? 'pickup_courier' : 'dropoff')} />
+                  <button
+                    type="button"
+                    onClick={() => setCalcPickup((p) => (p === 'pickup_courier' ? 'dropoff' : 'pickup_courier'))}
+                    className={`btn btn-sm ${calcPickup === 'pickup_courier' ? 'btn-primary' : 'btn-secondary'}`}
+                    style={{ fontSize: 12.5 }}
+                    aria-pressed={calcPickup === 'pickup_courier'}
+                  >
+                    {calcPickup === 'pickup_courier' ? <Check size={14} strokeWidth={2.6} /> : <Truck size={14} />}
                     Jemput Kurir
-                  </label>
-                  <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 13, cursor: 'pointer' }}>
-                    <input type="checkbox" checked={calcDelivery === 'deliver_courier'} onChange={(e) => setCalcDelivery(e.target.checked ? 'deliver_courier' : 'self_pickup')} />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setCalcDelivery((d) => (d === 'deliver_courier' ? 'self_pickup' : 'deliver_courier'))}
+                    className={`btn btn-sm ${calcDelivery === 'deliver_courier' ? 'btn-primary' : 'btn-secondary'}`}
+                    style={{ fontSize: 12.5 }}
+                    aria-pressed={calcDelivery === 'deliver_courier'}
+                  >
+                    {calcDelivery === 'deliver_courier' ? <Check size={14} strokeWidth={2.6} /> : <Truck size={14} />}
                     Antar Kurir
-                  </label>
+                  </button>
                 </div>
                 {addons.length > 0 && (
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
@@ -153,9 +165,11 @@ export function ServicesPage() {
                           key={a.code}
                           type="button"
                           onClick={() => toggleCalcAddon(a.code)}
-                          className={`btn btn-sm ${active ? 'btn-primary' : 'btn-soft'}`}
+                          className={`btn btn-sm ${active ? 'btn-primary' : 'btn-secondary'}`}
                           style={{ fontSize: 12 }}
+                          aria-pressed={active}
                         >
+                          {active && <Check size={13} strokeWidth={2.6} />}
                           {a.name} (+{formatRupiah(a.price)})
                         </button>
                       );
@@ -207,7 +221,12 @@ export function ServicesPage() {
         {loading ? (
           <div className="grid-3">
             {[1, 2, 3].map((i) => (
-              <div key={i} className="surface-card-sm" style={{ height: 290, opacity: 0.5 }} />
+              <div key={i} className="surface-card-sm" style={{ padding: 14, display: 'flex', flexDirection: 'column', gap: 12 }}>
+                <SkeletonBlock height={164} radius={16} />
+                <SkeletonBlock height={16} width="72%" />
+                <SkeletonBlock height={13} width="92%" />
+                <SkeletonBlock height={34} width="46%" radius={99} />
+              </div>
             ))}
           </div>
         ) : services.length === 0 ? (
@@ -218,8 +237,8 @@ export function ServicesPage() {
           />
         ) : (
           <div className="grid-3">
-            {services.map((svc) => (
-              <div key={svc._id} className="service-photo-card">
+            {services.map((svc, idx) => (
+              <AnimatedCard key={svc._id} delay={Math.min(idx * 0.04, 0.2)} hoverable className="service-photo-card card-glow">
                 <div className="service-photo-cover" style={{ height: 174 }}>
                   <img src={`/images/${svc.imageKey || 'service-express-shirt.jpg'}`} alt={svc.name} />
                   <div className="service-photo-scrim">
@@ -241,7 +260,7 @@ export function ServicesPage() {
                     </Link>
                   </div>
                 </div>
-              </div>
+              </AnimatedCard>
             ))}
           </div>
         )}

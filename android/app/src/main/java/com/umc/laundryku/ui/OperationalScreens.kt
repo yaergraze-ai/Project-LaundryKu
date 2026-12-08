@@ -48,22 +48,18 @@ fun CourierTasksScreen(
     var releaseReason by remember { mutableStateOf("Pelanggan belum dapat dihubungi") }
 
     AmbientMeshContainer {
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(18.dp, 18.dp, 18.dp, 100.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            item {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
+        PullRefreshContainer(isSyncing = state.isSyncing, onRefresh = onRefresh) {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(18.dp, 18.dp, 18.dp, 100.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                item {
+                    Column(Modifier.fillMaxWidth()) {
                         Text("Tugas Kurir", fontSize = 24.sp, fontWeight = FontWeight.ExtraBold)
                         Text("Jemput, serahkan ke outlet, antar & terima COD", fontSize = 12.5.sp, color = InkSecondary)
                     }
-                    IconButton(onClick = onRefresh, modifier = Modifier.clip(CircleShape).background(PureWhite)) {
-                        Icon(Icons.Default.Refresh, null, tint = ForestTeal)
-                    }
                 }
-            }
             if (state.user?.role == "kurir") {
                 item {
                     BouncyGlowCard(cornerRadius = 18.dp) {
@@ -150,26 +146,34 @@ fun CourierTasksScreen(
                     }
                 }
             }
+            }
         }
     }
 
     releaseTarget?.let { target ->
-        AlertDialog(
-            onDismissRequest = { releaseTarget = null },
-            title = { Text("Lepas Tugas ${target.ticketCode}", fontWeight = FontWeight.ExtraBold) },
-            text = {
-                OutlinedTextField(
-                    value = releaseReason,
-                    onValueChange = { releaseReason = it },
-                    label = { Text("Alasan kendala di lapangan") },
-                    minLines = 2
-                )
-            },
-            confirmButton = {
-                Button(onClick = { onReleaseTask(target.id, releaseReason); releaseTarget = null }) { Text("Kembalikan ke Antrean") }
-            },
-            dismissButton = { TextButton(onClick = { releaseTarget = null }) { Text("Batal") } }
-        )
+        PremiumBottomSheet(onDismissRequest = { releaseTarget = null }) {
+            SecurityHeroBanner(
+                icon = Icons.Default.LocalShipping,
+                title = "Lepas Tugas ${target.ticketCode}",
+                subtitle = "Kembalikan pesanan ini ke antrean kurir lain dengan alasan kendala",
+                tone = HeroTone.AMBER
+            )
+            OutlinedTextField(
+                value = releaseReason,
+                onValueChange = { releaseReason = it },
+                label = { Text("Alasan kendala di lapangan") },
+                shape = RoundedCornerShape(16.dp),
+                minLines = 2,
+                modifier = Modifier.fillMaxWidth()
+            )
+            Button(
+                onClick = { onReleaseTask(target.id, releaseReason); releaseTarget = null },
+                shape = RoundedCornerShape(99.dp),
+                modifier = Modifier.fillMaxWidth().height(50.dp)
+            ) {
+                Text("Kembalikan ke Antrean", fontWeight = FontWeight.ExtraBold)
+            }
+        }
     }
 }
 
@@ -222,27 +226,23 @@ fun OrdersQueueScreen(
 
     AmbientMeshContainer {
         Box(Modifier.fillMaxSize()) {
-            LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(18.dp, 18.dp, 18.dp, 90.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                item {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text("Antrean Cucian (${visibleOrders.size})", fontSize = 23.sp, fontWeight = FontWeight.ExtraBold)
-                            Text("Kelola tahapan cucian, timbang aktual & kasir outlet", fontSize = 12.5.sp, color = InkSecondary)
-                        }
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            PullRefreshContainer(isSyncing = state.isSyncing, onRefresh = onRefresh) {
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(18.dp, 18.dp, 18.dp, 90.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    item {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text("Antrean Cucian (${visibleOrders.size})", fontSize = 23.sp, fontWeight = FontWeight.ExtraBold)
+                                Text("Kelola tahapan cucian, timbang aktual & kasir outlet", fontSize = 12.5.sp, color = InkSecondary)
+                            }
                             IconButton(onClick = { qrLookupOpen = true }, modifier = Modifier.clip(CircleShape).background(PureWhite)) {
                                 Icon(Icons.Default.QrCodeScanner, "Cari QR Tiket", tint = ForestTeal)
                             }
-                            IconButton(onClick = onRefresh, modifier = Modifier.clip(CircleShape).background(PureWhite)) {
-                                Icon(Icons.Default.Refresh, null, tint = ForestTeal)
-                            }
                         }
                     }
-                }
 
                 // Swipeable Kanban Stage Pills with live order counts
                 item {
@@ -330,6 +330,7 @@ fun OrdersQueueScreen(
                     }
                 }
             }
+            }
 
             ExtendedFloatingActionButton(
                 onClick = { walkInOpen = true },
@@ -343,70 +344,93 @@ fun OrdersQueueScreen(
     }
 
     if (qrLookupOpen) {
-        AlertDialog(
-            onDismissRequest = { qrLookupOpen = false },
-            title = { Text("Cari / Pindai Kode Tiket", fontWeight = FontWeight.ExtraBold) },
-            text = {
-                OutlinedTextField(
-                    value = searchCode,
-                    onValueChange = { searchCode = it },
-                    label = { Text("Kode Resi / Nama Pelanggan") },
-                    placeholder = { Text("LDR-...") },
-                    singleLine = true
-                )
-            },
-            confirmButton = { Button(onClick = { qrLookupOpen = false }) { Text("Terapkan") } },
-            dismissButton = { TextButton(onClick = { searchCode = ""; qrLookupOpen = false }) { Text("Reset") } }
-        )
+        PremiumBottomSheet(onDismissRequest = { qrLookupOpen = false }) {
+            SecurityHeroBanner(
+                icon = Icons.Default.QrCodeScanner,
+                title = "Cari / Pindai Kode Tiket",
+                subtitle = "Filter antrean cepat berdasarkan kode resi, nama, atau nomor HP",
+                tone = HeroTone.EMERALD
+            )
+            OutlinedTextField(
+                value = searchCode,
+                onValueChange = { searchCode = it },
+                label = { Text("Kode Resi / Nama Pelanggan") },
+                placeholder = { Text("LDR-...") },
+                shape = RoundedCornerShape(16.dp),
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedButton(
+                    onClick = { searchCode = ""; qrLookupOpen = false },
+                    shape = RoundedCornerShape(99.dp),
+                    modifier = Modifier.weight(1f).height(48.dp)
+                ) { Text("Reset", fontWeight = FontWeight.Bold) }
+                Button(
+                    onClick = { qrLookupOpen = false },
+                    shape = RoundedCornerShape(99.dp),
+                    modifier = Modifier.weight(1f).height(48.dp)
+                ) { Text("Terapkan", fontWeight = FontWeight.ExtraBold) }
+            }
+        }
     }
 
     labelOrder?.let { lblOrd ->
-        AlertDialog(
-            onDismissRequest = { labelOrder = null },
-            title = { Text("Label Kantong Cucian", fontWeight = FontWeight.ExtraBold) },
-            text = {
-                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    QrTicketImage(content = "LAUNDRYKU:${lblOrd.ticketCode}", size = 140.dp)
-                    Text(lblOrd.ticketCode, fontWeight = FontWeight.ExtraBold, fontSize = 18.sp)
-                    Text("${lblOrd.customerName} · ${lblOrd.customerPhone}", fontWeight = FontWeight.Bold, fontSize = 13.5.sp)
-                    Text(lblOrd.items.joinToString(", ") { "${it.serviceName} (${it.qty} ${it.unit})" }, fontSize = 12.5.sp, color = InkSecondary)
-                    lblOrd.actualWeightKg?.let { Text("Berat Aktual: $it kg", fontWeight = FontWeight.Bold, color = ForestTeal) }
-                }
-            },
-            confirmButton = { Button(onClick = { labelOrder = null }) { Text("Tutup") } }
-        )
+        PremiumBottomSheet(onDismissRequest = { labelOrder = null }) {
+            SecurityHeroBanner(
+                icon = Icons.Default.QrCode2,
+                title = "Label Kantong Cucian",
+                subtitle = "Tempel atau pindai QR tiket saat proses cuci & serah terima",
+                tone = HeroTone.SAPPHIRE
+            )
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                QrTicketImage(content = "LAUNDRYKU:${lblOrd.ticketCode}", size = 152.dp)
+                Text(lblOrd.ticketCode, fontWeight = FontWeight.ExtraBold, fontSize = 19.sp)
+                Text("${lblOrd.customerName} · ${lblOrd.customerPhone}", fontWeight = FontWeight.Bold, fontSize = 13.5.sp)
+                Text(lblOrd.items.joinToString(", ") { "${it.serviceName} (${it.qty} ${it.unit})" }, fontSize = 12.5.sp, color = InkSecondary)
+                lblOrd.actualWeightKg?.let { Text("Berat Aktual: $it kg", fontWeight = FontWeight.Bold, color = ForestTeal) }
+            }
+            Button(
+                onClick = { labelOrder = null },
+                shape = RoundedCornerShape(99.dp),
+                modifier = Modifier.fillMaxWidth().height(48.dp)
+            ) { Text("Tutup Label", fontWeight = FontWeight.ExtraBold) }
+        }
     }
 
     if (walkInOpen) {
-        AlertDialog(
-            onDismissRequest = { walkInOpen = false },
-            title = { Text("Terima Cucian Langsung", fontWeight = FontWeight.ExtraBold) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    OutlinedTextField(value = guestName, onValueChange = { guestName = it }, label = { Text("Nama Pelanggan Tamu") }, singleLine = true)
-                    OutlinedTextField(value = guestPhone, onValueChange = { guestPhone = it }, label = { Text("No. WhatsApp / HP") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone), singleLine = true)
-                    Text("Pilih Layanan:", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = InkMuted)
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        items(state.services) { svc ->
-                            FilterChip(selected = selectedSvcId == svc.id, onClick = { selectedSvcId = svc.id }, label = { Text(svc.name, fontSize = 11.5.sp) })
-                        }
-                    }
-                    OutlinedTextField(value = qtyText, onValueChange = { qtyText = it }, label = { Text("Jumlah (kg / pcs)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true)
-                    OutlinedTextField(value = walkInNote, onValueChange = { walkInNote = it }, label = { Text("Catatan (Opsional)") }, singleLine = true)
+        PremiumBottomSheet(onDismissRequest = { walkInOpen = false }) {
+            SecurityHeroBanner(
+                icon = Icons.Default.PointOfSale,
+                title = "Terima Cucian Langsung",
+                subtitle = "Input cepat pesanan pelanggan walk-in di kasir outlet",
+                tone = HeroTone.EMERALD
+            )
+            OutlinedTextField(value = guestName, onValueChange = { guestName = it }, label = { Text("Nama Pelanggan Tamu") }, shape = RoundedCornerShape(16.dp), singleLine = true, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(value = guestPhone, onValueChange = { guestPhone = it }, label = { Text("No. WhatsApp / HP") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone), shape = RoundedCornerShape(16.dp), singleLine = true, modifier = Modifier.fillMaxWidth())
+            Text("Pilih Layanan:", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = InkMuted)
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                items(state.services) { svc ->
+                    FilterChip(selected = selectedSvcId == svc.id, onClick = { selectedSvcId = svc.id }, label = { Text(svc.name, fontSize = 11.5.sp) })
                 }
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        onCreateWalkIn(guestName, guestPhone, selectedSvcId, qtyText.toDoubleOrNull() ?: 2.0, walkInNote) {
-                            walkInOpen = false; guestName = ""; guestPhone = ""; qtyText = "2"; walkInNote = ""
-                        }
-                    },
-                    enabled = guestName.isNotBlank() && guestPhone.isNotBlank() && selectedSvcId.isNotBlank()
-                ) { Text("Simpan Pesanan") }
-            },
-            dismissButton = { TextButton(onClick = { walkInOpen = false }) { Text("Batal") } }
-        )
+            }
+            OutlinedTextField(value = qtyText, onValueChange = { qtyText = it }, label = { Text("Jumlah (kg / pcs)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), shape = RoundedCornerShape(16.dp), singleLine = true, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(value = walkInNote, onValueChange = { walkInNote = it }, label = { Text("Catatan (Opsional)") }, shape = RoundedCornerShape(16.dp), singleLine = true, modifier = Modifier.fillMaxWidth())
+            Button(
+                onClick = {
+                    onCreateWalkIn(guestName, guestPhone, selectedSvcId, qtyText.toDoubleOrNull() ?: 2.0, walkInNote) {
+                        walkInOpen = false; guestName = ""; guestPhone = ""; qtyText = "2"; walkInNote = ""
+                    }
+                },
+                enabled = guestName.isNotBlank() && guestPhone.isNotBlank() && selectedSvcId.isNotBlank(),
+                shape = RoundedCornerShape(99.dp),
+                modifier = Modifier.fillMaxWidth().height(50.dp)
+            ) { Text("Simpan Pesanan Kasir", fontWeight = FontWeight.ExtraBold) }
+        }
     }
 }
 
@@ -440,22 +464,18 @@ fun ManageServicesScreen(
 
     AmbientMeshContainer {
         Box(Modifier.fillMaxSize()) {
-            LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(18.dp, 18.dp, 18.dp, 88.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                item {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Column {
+            PullRefreshContainer(isSyncing = state.isSyncing, onRefresh = onRefresh) {
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(18.dp, 18.dp, 18.dp, 88.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    item {
+                        Column(Modifier.fillMaxWidth()) {
                             Text("Daftar Layanan", fontSize = 23.sp, fontWeight = FontWeight.ExtraBold)
                             Text("Atur paket, estimasi pengerjaan & harga outlet", fontSize = 12.5.sp, color = InkSecondary)
                         }
-                        IconButton(onClick = onRefresh, modifier = Modifier.clip(CircleShape).background(PureWhite)) {
-                            Icon(Icons.Default.Refresh, null, tint = ForestTeal)
-                        }
                     }
-                }
                 items(state.services) { svc ->
                     BouncyGlowCard(cornerRadius = 20.dp) {
                         Row(Modifier.fillMaxWidth().padding(14.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -482,6 +502,7 @@ fun ManageServicesScreen(
                     }
                 }
             }
+            }
 
             FloatingActionButton(
                 onClick = { openModal(null) },
@@ -495,20 +516,20 @@ fun ManageServicesScreen(
     }
 
     if (showDialog) {
-        AlertDialog(
-            onDismissRequest = { showDialog = false },
-            title = { Text(if (editing == null) "Tambah Layanan Baru" else "Ubah Layanan", fontWeight = FontWeight.ExtraBold) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Nama Layanan") }, singleLine = true)
-                    OutlinedTextField(value = price, onValueChange = { price = it.filter(Char::isDigit) }, label = { Text("Harga (Rp)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true)
-                    OutlinedTextField(value = unit, onValueChange = { unit = it }, label = { Text("Satuan (kg / pcs / pasang)") }, singleLine = true)
-                    OutlinedTextField(value = etaHours, onValueChange = { etaHours = it.filter(Char::isDigit) }, label = { Text("Estimasi Jam") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true)
-                    OutlinedTextField(value = desc, onValueChange = { desc = it }, label = { Text("Deskripsi") })
-                }
-            },
-            confirmButton = {
-                Button(onClick = {
+        PremiumBottomSheet(onDismissRequest = { showDialog = false }) {
+            SecurityHeroBanner(
+                icon = Icons.Default.LocalLaundryService,
+                title = if (editing == null) "Tambah Layanan Baru" else "Ubah Layanan",
+                subtitle = "Perbarui nama paket, tarif per satuan, dan estimasi pengerjaan",
+                tone = HeroTone.EMERALD
+            )
+            OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Nama Layanan") }, shape = RoundedCornerShape(16.dp), singleLine = true, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(value = price, onValueChange = { price = it.filter(Char::isDigit) }, label = { Text("Harga (Rp)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), shape = RoundedCornerShape(16.dp), singleLine = true, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(value = unit, onValueChange = { unit = it }, label = { Text("Satuan (kg / pcs / pasang)") }, shape = RoundedCornerShape(16.dp), singleLine = true, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(value = etaHours, onValueChange = { etaHours = it.filter(Char::isDigit) }, label = { Text("Estimasi Jam") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), shape = RoundedCornerShape(16.dp), singleLine = true, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(value = desc, onValueChange = { desc = it }, label = { Text("Deskripsi") }, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth())
+            Button(
+                onClick = {
                     val payload = ServicePayload(
                         name = name.trim(),
                         category = editing?.category ?: "kiloan",
@@ -520,10 +541,12 @@ fun ManageServicesScreen(
                         isActive = editing?.isActive ?: true
                     )
                     onSaveService(editing?.id, payload) { showDialog = false }
-                }) { Text("Simpan") }
-            },
-            dismissButton = { TextButton(onClick = { showDialog = false }) { Text("Batal") } }
-        )
+                },
+                enabled = name.isNotBlank(),
+                shape = RoundedCornerShape(99.dp),
+                modifier = Modifier.fillMaxWidth().height(50.dp)
+            ) { Text("Simpan Layanan", fontWeight = FontWeight.ExtraBold) }
+        }
     }
 }
 
@@ -563,22 +586,18 @@ fun StatsScreen(
     }
 
     AmbientMeshContainer {
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(18.dp, 18.dp, 18.dp, 100.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
-            item {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Column {
+        PullRefreshContainer(isSyncing = state.isSyncing, onRefresh = onRefresh) {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(18.dp, 18.dp, 18.dp, 100.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                item {
+                    Column(Modifier.fillMaxWidth()) {
                         Text("Panel Operasional", fontSize = 25.sp, fontWeight = FontWeight.ExtraBold)
                         Text("Ringkasan pemasukan & operasional outlet", fontSize = 12.5.sp, color = InkSecondary)
                     }
-                    IconButton(onClick = onRefresh, modifier = Modifier.clip(CircleShape).background(PureWhite)) {
-                        Icon(Icons.Default.Refresh, null, tint = ForestTeal)
-                    }
                 }
-            }
 
             if (stats != null) {
                 item {
@@ -637,6 +656,7 @@ fun StatsScreen(
                     }
                     if (row.size == 1) Spacer(Modifier.weight(1f))
                 }
+            }
             }
         }
     }

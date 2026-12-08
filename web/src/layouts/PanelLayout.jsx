@@ -119,15 +119,15 @@ export function PanelLayout() {
 
   const renderSidebarContent = (onItemClick) => (
     <>
-      <div style={{ padding: '2px 8px 10px' }}>
-        <BrandMark size={36} subtitle="Panel Operasional" />
+      <div style={{ padding: '2px 8px 8px', flexShrink: 0 }}>
+        <BrandMark size={34} subtitle="Panel Operasional" />
       </div>
 
-      <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 2 }}>
+      <div className="panel-nav-scroll">
         {groups.map((grp) => (
           <div key={grp.label}>
             <div className="panel-section-label">{grp.label}</div>
-            <nav style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
+            <nav style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
               {grp.items.map((item) => {
                 const Icon = item.icon;
                 return (
@@ -159,8 +159,8 @@ export function PanelLayout() {
         ))}
       </div>
 
-      {/* Bottom User Card (FigCraft Page 02 & 09) */}
-      <div style={{ marginTop: 14, paddingTop: 12, borderTop: '1px solid var(--border-hairline)', display: 'flex', flexDirection: 'column', gap: 8 }}>
+      {/* Bottom User Card (Always pinned & visible) */}
+      <div style={{ flexShrink: 0, marginTop: 8, paddingTop: 10, borderTop: '1px solid var(--border-hairline)', display: 'flex', flexDirection: 'column', gap: 6 }}>
         <Link to="/" className="panel-nav-item" style={{ padding: '8px 12px' }} onClick={onItemClick}>
           <ExternalLink size={16} />
           <span>Halaman Publik</span>

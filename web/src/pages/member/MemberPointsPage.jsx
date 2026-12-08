@@ -6,6 +6,7 @@ import {
   AnimatedCard,
   SpringButton,
   EmptyState,
+  SkeletonBlock,
 } from '../../components/MotionPrimitives.jsx';
 import { api } from '../../lib/api.js';
 import { useAuth } from '../../context/AuthContext.jsx';
@@ -129,7 +130,7 @@ export function MemberPointsPage() {
             {(data?.rewards || []).map((r) => {
               const enough = points >= r.pointsCost;
               return (
-                <AnimatedCard key={r.id} className="surface-card-sm card-glow" style={{ padding: 18, display: 'flex', flexDirection: 'column', gap: 10 }}>
+                <AnimatedCard key={r.id} hoverable className="surface-card-sm card-glow" style={{ padding: 18, display: 'flex', flexDirection: 'column', gap: 10, height: '100%' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                     <div style={{ width: 38, height: 38, borderRadius: 12, background: 'var(--brand-tint)', color: 'var(--brand-primary)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                       <Gift size={18} />
@@ -154,9 +155,13 @@ export function MemberPointsPage() {
         <div className="surface-card" style={{ padding: 20 }}>
           <h2 style={{ margin: '0 0 12px', fontSize: 17, fontWeight: 800 }}>Riwayat Poin</h2>
           {loading ? (
-            <div style={{ color: 'var(--ink-muted)', fontSize: 13.5 }}>Memuat riwayat poin...</div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+              <SkeletonBlock height={54} radius={14} />
+              <SkeletonBlock height={54} radius={14} />
+            </div>
           ) : (data?.history || []).length === 0 ? (
             <EmptyState
+              borderless
               icon={Sparkles}
               title="Belum ada riwayat mutasi poin"
               description="Poin otomatis masuk setiap kali pesanan laundry Anda selesai dibayar."

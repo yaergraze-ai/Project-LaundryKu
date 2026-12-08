@@ -11,7 +11,7 @@ import {
   LogOut,
   CheckCheck,
 } from 'lucide-react';
-import { AnimatedOutlet, BrandMark, SPRING_BOUNCY, SPRING_SNAPPY } from '../components/MotionPrimitives.jsx';
+import { AnimatedOutlet, BrandMark, ScrollProgressBar, SPRING_BOUNCY, SPRING_SNAPPY } from '../components/MotionPrimitives.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 import { api } from '../lib/api.js';
 import { formatDateTime } from '../lib/format.js';
@@ -77,8 +77,11 @@ export function MemberLayout() {
     { to: '/member/profil', label: 'Profil' },
   ];
 
+  const isPaymentRoute = location.pathname.startsWith('/member/bayar');
+
   return (
     <div className="member-shell">
+      <ScrollProgressBar />
       {/* FigCraft Page 08 Floating White Capsule Topbar */}
       <header className="member-topbar-outer no-print">
         <div className="member-topbar-pill">
@@ -92,20 +95,26 @@ export function MemberLayout() {
                 key={item.to}
                 to={item.to}
                 end={item.end}
-                className={({ isActive }) => `nav-link nav-has-pill ${isActive ? 'active' : ''}`}
+                className={({ isActive }) => {
+                  const active = isActive || (item.to === '/member/pesanan' && isPaymentRoute);
+                  return `nav-link nav-has-pill ${active ? 'active' : ''}`;
+                }}
               >
-                {({ isActive }) => (
-                  <>
-                    {isActive && (
-                      <motion.span
-                        layoutId="member-nav-pill"
-                        className="nav-liquid-pill"
-                        transition={SPRING_BOUNCY}
-                      />
-                    )}
-                    <span>{item.label}</span>
-                  </>
-                )}
+                {({ isActive }) => {
+                  const active = isActive || (item.to === '/member/pesanan' && isPaymentRoute);
+                  return (
+                    <>
+                      {active && (
+                        <motion.span
+                          layoutId="member-nav-pill"
+                          className="nav-liquid-pill"
+                          transition={SPRING_BOUNCY}
+                        />
+                      )}
+                      <span>{item.label}</span>
+                    </>
+                  );
+                }}
               </NavLink>
             ))}
           </nav>
@@ -135,18 +144,7 @@ export function MemberLayout() {
               )}
             </button>
 
-            <Link
-              to="/member/profil"
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 9,
-                padding: '4px 10px 4px 4px',
-                borderRadius: 999,
-                background: 'var(--bg-subtle)',
-                border: '1px solid var(--border-hairline)',
-              }}
-            >
+            <Link to="/member/profil" className="member-avatar-pill">
               {user?.avatarUrl ? (
                 <img
                   src={user.avatarUrl}
@@ -279,14 +277,20 @@ export function MemberLayout() {
               </>
             )}
           </NavLink>
-          <NavLink to="/member/pesanan" className={({ isActive }) => `dock-item nav-has-pill ${isActive ? 'active' : ''}`}>
-            {({ isActive }) => (
-              <>
-                {isActive && <motion.span layoutId="member-dock-pill" className="dock-liquid-pill" transition={SPRING_BOUNCY} />}
-                <motion.span animate={isActive ? { y: -2, scale: 1.12 } : { y: 0, scale: 1 }} transition={SPRING_BOUNCY}><ShoppingBag size={19} /></motion.span>
-                <span>Pesanan</span>
-              </>
-            )}
+          <NavLink
+            to="/member/pesanan"
+            className={({ isActive }) => `dock-item nav-has-pill ${isActive || isPaymentRoute ? 'active' : ''}`}
+          >
+            {({ isActive }) => {
+              const active = isActive || isPaymentRoute;
+              return (
+                <>
+                  {active && <motion.span layoutId="member-dock-pill" className="dock-liquid-pill" transition={SPRING_BOUNCY} />}
+                  <motion.span animate={active ? { y: -2, scale: 1.12 } : { y: 0, scale: 1 }} transition={SPRING_BOUNCY}><ShoppingBag size={19} /></motion.span>
+                  <span>Pesanan</span>
+                </>
+              );
+            }}
           </NavLink>
           <Link to="/member/pesan" className="dock-item" style={{ color: 'var(--brand-primary)', background: 'transparent' }} aria-label="Pesan Laundry Baru">
             <motion.div whileHover={{ rotate: 90, scale: 1.08 }} whileTap={{ scale: 0.88 }} transition={SPRING_BOUNCY} className="dock-orb">

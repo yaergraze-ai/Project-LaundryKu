@@ -61,6 +61,9 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -251,22 +254,69 @@ fun AmbientMeshContainer(
     }
 }
 
-/* Staggered GPU-only 3D Perspective Card-Deal Spring Entrance */
+/* Native Material 3 Pull-to-Refresh Container with Forest Teal Spinner (zero phantom spinners!) */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun PullRefreshContainer(
+    isSyncing: Boolean,
+    onRefresh: () -> Unit,
+    modifier: Modifier = Modifier.fillMaxSize(),
+    content: @Composable BoxScope.() -> Unit
+) {
+    var userPulled by remember { mutableStateOf(false) }
+    val refreshState = rememberPullToRefreshState()
+
+    LaunchedEffect(userPulled, isSyncing) {
+        if (userPulled) {
+            delay(450)
+            var waited = 0
+            while (isSyncing && waited < 3500) {
+                delay(150)
+                waited += 150
+            }
+            userPulled = false
+        }
+    }
+
+    PullToRefreshBox(
+        isRefreshing = userPulled,
+        onRefresh = {
+            if (!userPulled) {
+                userPulled = true
+                onRefresh()
+            }
+        },
+        state = refreshState,
+        modifier = modifier,
+        indicator = {
+            PullToRefreshDefaults.Indicator(
+                state = refreshState,
+                isRefreshing = userPulled,
+                containerColor = PureWhite,
+                color = ForestTeal,
+                modifier = Modifier.align(Alignment.TopCenter)
+            )
+        },
+        content = content
+    )
+}
+
+/* Staggered GPU-only Smooth Upward Glide Entrance (calm, refined, zero 3D wobble) */
 @Composable
 fun MotionReveal(
     index: Int = 0,
-    delayStepMs: Int = 55,
+    delayStepMs: Int = 40,
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit
 ) {
     val progress = remember { Animatable(0f) }
     LaunchedEffect(Unit) {
-        if (index > 0) delay((index.coerceAtMost(7) * delayStepMs).toLong())
+        if (index > 0) delay((index.coerceAtMost(6) * delayStepMs).toLong())
         progress.animateTo(
             targetValue = 1f,
             animationSpec = spring(
-                dampingRatio = 0.72f,
-                stiffness = 290f
+                dampingRatio = 0.86f,
+                stiffness = 360f
             )
         )
     }
@@ -274,11 +324,9 @@ fun MotionReveal(
         modifier = modifier.graphicsLayer {
             val p = progress.value
             val clamped = p.coerceIn(0f, 1f)
-            cameraDistance = 14f * density
             alpha = clamped
-            translationY = (1f - p) * 92f
-            rotationX = (1f - p) * 14f
-            val s = 0.89f + (0.11f * p)
+            translationY = (1f - p) * 38f
+            val s = 0.968f + (0.032f * p)
             scaleX = s
             scaleY = s
         }
@@ -791,7 +839,7 @@ fun PremiumBottomSheet(
     }
 }
 
-/* Spring-bouncy 3D Tactile Elevated Glow Card */
+/* Refined Tactile Spring Card (crisp press feedback without dizzying 3D tilt) */
 @Composable
 fun BouncyGlowCard(
     modifier: Modifier = Modifier.fillMaxWidth(),
@@ -805,18 +853,13 @@ fun BouncyGlowCard(
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
-        targetValue = if (pressed) 0.956f else 1f,
-        animationSpec = spring(dampingRatio = 0.58f, stiffness = Spring.StiffnessMedium),
+        targetValue = if (pressed && onClick != null) 0.976f else 1f,
+        animationSpec = spring(dampingRatio = 0.78f, stiffness = Spring.StiffnessMediumLow),
         label = "card-spring"
     )
-    val tiltX by animateFloatAsState(
-        targetValue = if (pressed) 3.2f else 0f,
-        animationSpec = spring(dampingRatio = 0.65f, stiffness = Spring.StiffnessMedium),
-        label = "card-tilt"
-    )
     val activeBorder by animateColorAsState(
-        targetValue = if (pressed && onClick != null) ForestTealBright.copy(alpha = 0.55f) else borderColor,
-        animationSpec = tween(160),
+        targetValue = if (pressed && onClick != null) ForestTealBright.copy(alpha = 0.5f) else borderColor,
+        animationSpec = tween(150),
         label = "card-border"
     )
 
@@ -832,16 +875,14 @@ fun BouncyGlowCard(
     Column(
         modifier = modifier
             .graphicsLayer {
-                cameraDistance = 14f * density
                 scaleX = scale
                 scaleY = scale
-                rotationX = tiltX
             }
             .shadow(
-                elevation = if (pressed) 2.dp else 10.dp,
+                elevation = if (pressed && onClick != null) 3.dp else 9.dp,
                 shape = RoundedCornerShape(cornerRadius),
-                ambientColor = Color(0x26156156),
-                spotColor = Color(0x2211181C)
+                ambientColor = Color(0x22156156),
+                spotColor = Color(0x1E11181C)
             )
             .clip(RoundedCornerShape(cornerRadius))
             .background(containerColor)
@@ -851,7 +892,7 @@ fun BouncyGlowCard(
     )
 }
 
-/* Apple Wallet Metallic Pass Card (Emerald / Sapphire / Obsidian / Retail) with specular glow */
+/* Apple Wallet Metallic Pass Card (Emerald / Sapphire / Obsidian / Retail) with specular sheen */
 enum class PassVariant { EMERALD, SAPPHIRE, OBSIDIAN, RETAIL }
 
 @Composable
@@ -870,14 +911,9 @@ fun MetallicWalletPass(
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
-        targetValue = if (pressed) 0.958f else 1f,
-        animationSpec = spring(dampingRatio = 0.58f, stiffness = Spring.StiffnessMedium),
+        targetValue = if (pressed && onClick != null) 0.976f else 1f,
+        animationSpec = spring(dampingRatio = 0.78f, stiffness = Spring.StiffnessMediumLow),
         label = "pass-spring"
-    )
-    val tiltX by animateFloatAsState(
-        targetValue = if (pressed) 3.5f else 0f,
-        animationSpec = spring(dampingRatio = 0.65f, stiffness = Spring.StiffnessMedium),
-        label = "pass-tilt"
     )
     val clickMod = if (onClick != null) {
         Modifier.clickable(interactionSource = interactionSource, indication = null, onClick = onClick)
@@ -916,16 +952,14 @@ fun MetallicWalletPass(
         modifier = modifier
             .fillMaxWidth()
             .graphicsLayer {
-                cameraDistance = 14f * density
                 scaleX = scale
                 scaleY = scale
-                rotationX = tiltX
             }
             .shadow(
-                elevation = if (pressed) 6.dp else 16.dp,
+                elevation = if (pressed && onClick != null) 7.dp else 15.dp,
                 shape = RoundedCornerShape(26.dp),
-                ambientColor = colors.first().copy(alpha = 0.45f),
-                spotColor = colors.last().copy(alpha = 0.42f)
+                ambientColor = colors.first().copy(alpha = 0.42f),
+                spotColor = colors.last().copy(alpha = 0.38f)
             )
             .clip(RoundedCornerShape(26.dp))
             .background(Brush.linearGradient(colors))
@@ -1311,25 +1345,18 @@ fun AnimatedFloatingBottomBar(
                     items.forEach { item ->
                         val isSelected = item.key == selectedKey
                         val iconScale by animateFloatAsState(
-                            targetValue = if (isSelected) 1.24f else 0.92f,
+                            targetValue = if (isSelected) 1.12f else 0.96f,
                             animationSpec = spring(
-                                dampingRatio = 0.52f,
+                                dampingRatio = 0.78f,
                                 stiffness = Spring.StiffnessMedium
                             ),
                             label = "icon-scale-${item.key}"
                         )
                         val iconLift by animateDpAsState(
-                            targetValue = if (isSelected) (-3).dp else 1.dp,
-                            animationSpec = spring(dampingRatio = 0.55f, stiffness = Spring.StiffnessMedium),
+                            targetValue = if (isSelected) (-2).dp else 0.dp,
+                            animationSpec = spring(dampingRatio = 0.8f, stiffness = Spring.StiffnessMedium),
                             label = "icon-lift-${item.key}"
                         )
-                        val wiggle = remember { Animatable(0f) }
-                        LaunchedEffect(isSelected) {
-                            if (isSelected) {
-                                wiggle.snapTo(-14f)
-                                wiggle.animateTo(0f, spring(dampingRatio = 0.42f, stiffness = 420f))
-                            }
-                        }
                         val tint by animateColorAsState(
                             targetValue = if (isSelected) PureWhite else InkMuted,
                             animationSpec = tween(220),
@@ -1362,7 +1389,6 @@ fun AnimatedFloatingBottomBar(
                                         .graphicsLayer {
                                             scaleX = iconScale
                                             scaleY = iconScale
-                                            rotationZ = wiggle.value
                                         }
                                 )
                                 if (item.badgeCount > 0) {

@@ -75,68 +75,73 @@ fun MemberChatScreen(state: UiState, onRefresh: () -> Unit, onSend: (String) -> 
                         Text("Terhubung langsung dengan admin & kasir outlet", fontSize = 11.5.sp, color = InkMuted)
                     }
                 }
-                IconButton(onClick = onRefresh) { Icon(Icons.Default.Refresh, null, tint = ForestTeal) }
             }
         }
-        LazyColumn(
-            modifier = Modifier.weight(1f).fillMaxWidth(),
-            contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+        PullRefreshContainer(
+            isSyncing = state.isSyncing,
+            onRefresh = onRefresh,
+            modifier = Modifier.weight(1f).fillMaxWidth()
         ) {
-            if (state.chatMessages.isEmpty()) {
-                item {
-                    MotionReveal(index = 0) {
-                        BouncyGlowCard(cornerRadius = 22.dp) {
-                            Column(
-                                Modifier.fillMaxWidth().padding(24.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                Icon(Icons.Default.Forum, null, tint = ForestTeal, modifier = Modifier.size(34.dp))
-                                Text("Mulai Percakapan", fontWeight = FontWeight.ExtraBold, fontSize = 15.5.sp)
-                                Text("Tanyakan jadwal kurir, jenis parfum, atau status pesanan Anda di sini.", fontSize = 12.5.sp, color = InkMuted, textAlign = TextAlign.Center)
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                if (state.chatMessages.isEmpty()) {
+                    item {
+                        MotionReveal(index = 0) {
+                            BouncyGlowCard(cornerRadius = 22.dp) {
+                                Column(
+                                    Modifier.fillMaxWidth().padding(24.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Icon(Icons.Default.Forum, null, tint = ForestTeal, modifier = Modifier.size(34.dp))
+                                    Text("Mulai Percakapan", fontWeight = FontWeight.ExtraBold, fontSize = 15.5.sp)
+                                    Text("Tanyakan jadwal kurir, jenis parfum, atau status pesanan Anda di sini.", fontSize = 12.5.sp, color = InkMuted, textAlign = TextAlign.Center)
+                                }
                             }
                         }
                     }
-                }
-            } else {
-                itemsIndexed(state.chatMessages) { idx, m ->
-                    val mine = m.senderRole == "member"
-                    MotionReveal(index = idx.coerceAtMost(5), delayStepMs = 20) {
-                        Column(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalAlignment = if (mine) Alignment.End else Alignment.Start
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .widthIn(max = 290.dp)
-                                    .clip(
-                                        RoundedCornerShape(
-                                            topStart = 18.dp,
-                                            topEnd = 18.dp,
-                                            bottomStart = if (mine) 18.dp else 4.dp,
-                                            bottomEnd = if (mine) 4.dp else 18.dp
-                                        )
-                                    )
-                                    .background(
-                                        if (mine) Brush.linearGradient(listOf(ForestTealBright, ForestTeal))
-                                        else Brush.linearGradient(listOf(PureWhite, PureWhite))
-                                    )
-                                    .border(
-                                        1.dp,
-                                        if (mine) Color.Transparent else HairlineBorder,
-                                        RoundedCornerShape(
-                                            topStart = 18.dp,
-                                            topEnd = 18.dp,
-                                            bottomStart = if (mine) 18.dp else 4.dp,
-                                            bottomEnd = if (mine) 4.dp else 18.dp
-                                        )
-                                    )
-                                    .padding(horizontal = 14.dp, vertical = 10.dp)
+                } else {
+                    itemsIndexed(state.chatMessages) { idx, m ->
+                        val mine = m.senderRole == "member"
+                        MotionReveal(index = idx.coerceAtMost(5), delayStepMs = 20) {
+                            Column(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalAlignment = if (mine) Alignment.End else Alignment.Start
                             ) {
-                                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                    if (!mine) Text(m.senderName, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, color = ForestTeal)
-                                    Text(m.body, color = if (mine) PureWhite else InkPrimary, fontSize = 14.sp)
+                                Box(
+                                    modifier = Modifier
+                                        .widthIn(max = 290.dp)
+                                        .clip(
+                                            RoundedCornerShape(
+                                                topStart = 18.dp,
+                                                topEnd = 18.dp,
+                                                bottomStart = if (mine) 18.dp else 4.dp,
+                                                bottomEnd = if (mine) 4.dp else 18.dp
+                                            )
+                                        )
+                                        .background(
+                                            if (mine) Brush.linearGradient(listOf(ForestTealBright, ForestTeal))
+                                            else Brush.linearGradient(listOf(PureWhite, PureWhite))
+                                        )
+                                        .border(
+                                            1.dp,
+                                            if (mine) Color.Transparent else HairlineBorder,
+                                            RoundedCornerShape(
+                                                topStart = 18.dp,
+                                                topEnd = 18.dp,
+                                                bottomStart = if (mine) 18.dp else 4.dp,
+                                                bottomEnd = if (mine) 4.dp else 18.dp
+                                            )
+                                        )
+                                        .padding(horizontal = 14.dp, vertical = 10.dp)
+                                ) {
+                                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        if (!mine) Text(m.senderName, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, color = ForestTeal)
+                                        Text(m.body, color = if (mine) PureWhite else InkPrimary, fontSize = 14.sp)
+                                    }
                                 }
                             }
                         }

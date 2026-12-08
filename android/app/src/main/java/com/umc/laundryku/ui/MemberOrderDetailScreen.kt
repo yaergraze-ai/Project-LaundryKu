@@ -534,66 +534,83 @@ fun OrderDetailScreen(
         }
     }
 
-    // Switch Payment Channel Dialog with Official PNG Logos
+    // Switch Payment Channel Bottom Sheet with Official PNG Logos
     if (switchDialogOpen) {
-        AlertDialog(
-            onDismissRequest = { switchDialogOpen = false },
-            title = { Text("Ganti Kanal Pembayaran", fontWeight = FontWeight.ExtraBold) },
-            text = {
-                LazyColumn(modifier = Modifier.heightIn(max = 360.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(allChannels) { ch ->
-                        val fee = computeFeeFromChannel(ch, order.totalAmount)
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(WarmAlabaster)
-                                .clickable {
-                                    switchDialogOpen = false
-                                    onSwitchChannel(order.id, ch.id)
-                                }
-                                .padding(10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            PaymentLogoPill(channel = ch.id, width = 58.dp, height = 28.dp)
-                            Column(Modifier.weight(1f)) {
-                                Text(ch.shortLabel.ifBlank { ch.label }, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                                Text(if (fee == 0) "Gratis" else "+${formatRupiah(fee)}", fontSize = 11.5.sp, color = InkMuted)
+        PremiumBottomSheet(onDismissRequest = { switchDialogOpen = false }) {
+            SecurityHeroBanner(
+                icon = Icons.Default.CreditCard,
+                title = "Ganti Kanal Pembayaran",
+                subtitle = "Pilih metode pembayaran baru untuk ${order.ticketCode}",
+                tone = HeroTone.SAPPHIRE
+            )
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                allChannels.forEach { ch ->
+                    val fee = computeFeeFromChannel(ch, order.totalAmount)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(Color(0xFFF6F5F1))
+                            .border(1.dp, HairlineBorder, RoundedCornerShape(16.dp))
+                            .clickable {
+                                switchDialogOpen = false
+                                onSwitchChannel(order.id, ch.id)
                             }
+                            .padding(horizontal = 12.dp, vertical = 11.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        PaymentLogoPill(channel = ch.id, width = 60.dp, height = 30.dp)
+                        Column(Modifier.weight(1f)) {
+                            Text(ch.shortLabel.ifBlank { ch.label }, fontWeight = FontWeight.Bold, fontSize = 13.5.sp, color = InkPrimary)
+                            Text(if (fee == 0) "Bebas biaya admin" else "Biaya admin +${formatRupiah(fee)}", fontSize = 11.5.sp, color = InkMuted)
                         }
+                        Icon(Icons.Default.ChevronRight, null, tint = InkMuted, modifier = Modifier.size(18.dp))
                     }
                 }
-            },
-            confirmButton = { TextButton(onClick = { switchDialogOpen = false }) { Text("Tutup") } }
-        )
+            }
+        }
     }
 
-    // Complaint / Warranty Dialog
+    // Complaint / Warranty Bottom Sheet
     if (complaintDialogOpen) {
-        AlertDialog(
-            onDismissRequest = { complaintDialogOpen = false },
-            title = { Text("Komplain & Garansi", fontWeight = FontWeight.ExtraBold) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("Pesanan ${order.ticketCode}", fontSize = 12.5.sp, color = ForestTeal, fontWeight = FontWeight.Bold)
-                    OutlinedTextField(value = complaintSubject, onValueChange = { complaintSubject = it }, label = { Text("Judul Kendala") }, modifier = Modifier.fillMaxWidth())
-                    OutlinedTextField(value = complaintDesc, onValueChange = { complaintDesc = it }, label = { Text("Uraian Detail") }, minLines = 3, modifier = Modifier.fillMaxWidth())
-                }
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        onSubmitComplaint(order.id, order.ticketCode, complaintSubject, complaintDesc) {
-                            complaintDialogOpen = false
-                            complaintDesc = ""
-                        }
-                    },
-                    enabled = complaintSubject.isNotBlank() && complaintDesc.isNotBlank()
-                ) { Text("Kirim Tiket") }
-            },
-            dismissButton = { TextButton(onClick = { complaintDialogOpen = false }) { Text("Batal") } }
-        )
+        PremiumBottomSheet(onDismissRequest = { complaintDialogOpen = false }) {
+            SecurityHeroBanner(
+                icon = Icons.Default.VerifiedUser,
+                title = "Komplain & Garansi",
+                subtitle = "Pesanan ${order.ticketCode} · Tim outlet segera menindaklanjuti",
+                tone = HeroTone.AMBER
+            )
+            OutlinedTextField(
+                value = complaintSubject,
+                onValueChange = { complaintSubject = it },
+                label = { Text("Judul Kendala") },
+                shape = RoundedCornerShape(16.dp),
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+            OutlinedTextField(
+                value = complaintDesc,
+                onValueChange = { complaintDesc = it },
+                label = { Text("Uraian Detail") },
+                shape = RoundedCornerShape(16.dp),
+                minLines = 3,
+                modifier = Modifier.fillMaxWidth()
+            )
+            Button(
+                onClick = {
+                    onSubmitComplaint(order.id, order.ticketCode, complaintSubject, complaintDesc) {
+                        complaintDialogOpen = false
+                        complaintDesc = ""
+                    }
+                },
+                enabled = complaintSubject.isNotBlank() && complaintDesc.isNotBlank(),
+                shape = RoundedCornerShape(99.dp),
+                modifier = Modifier.fillMaxWidth().height(50.dp)
+            ) {
+                Text("Kirim Tiket Garansi", fontWeight = FontWeight.ExtraBold)
+            }
+        }
     }
 }
 

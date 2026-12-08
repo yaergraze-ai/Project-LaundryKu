@@ -351,23 +351,6 @@ fun LoginScreen(
                     }
                 }
             }
-
-            // Official PNG Payment Partners Strip
-            MotionReveal(index = 4) {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        "METODE PEMBAYARAN YANG DIDUKUNG",
-                        fontSize = 10.5.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = InkMuted
-                    )
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                        items(ALL_PAYMENT_LOGO_KEYS) { key ->
-                            PaymentLogoPill(channel = key, width = 62.dp, height = 30.dp)
-                        }
-                    }
-                }
-            }
         }
     }
 
