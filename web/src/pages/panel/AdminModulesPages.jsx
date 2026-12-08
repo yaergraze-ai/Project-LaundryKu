@@ -895,25 +895,22 @@ export function ChatInboxPage() {
                     <div ref={bottomRef} />
                   </div>
 
-                  {/* Quick-Reply Chips */}
-                  <div style={{ padding: '8px 12px 4px', background: 'var(--bg-surface)', borderTop: '1px solid var(--border-hairline)', display: 'flex', gap: 6, overflowX: 'auto' }}>
+                  {/* Quick-Reply Chips (zero ugly Windows scrollbar, wheel-scrollable) */}
+                  <div
+                    className="chat-quick-strip"
+                    onWheel={(e) => {
+                      if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+                        e.currentTarget.scrollLeft += e.deltaY;
+                      }
+                    }}
+                  >
                     {OUTLET_QUICK_REPLIES.map((q) => (
                       <button
                         key={q}
                         type="button"
+                        className="chat-quick-chip"
                         onClick={() => sendReplyText(q)}
                         disabled={sending}
-                        style={{
-                          border: '1px solid var(--border-hairline)',
-                          background: 'var(--bg-subtle)',
-                          color: 'var(--brand-primary)',
-                          borderRadius: 99,
-                          padding: '5px 11px',
-                          fontSize: 11.5,
-                          fontWeight: 700,
-                          whiteSpace: 'nowrap',
-                          cursor: 'pointer',
-                        }}
                       >
                         {q}
                       </button>

@@ -122,24 +122,21 @@ export function MemberChatPage() {
           <div ref={bottomRef} />
         </div>
 
-        <div style={{ padding: '8px 14px 2px', borderTop: '1px solid var(--border-hairline)', background: 'var(--bg-surface)', display: 'flex', gap: 6, overflowX: 'auto' }}>
+        <div
+          className="chat-quick-strip"
+          onWheel={(e) => {
+            if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+              e.currentTarget.scrollLeft += e.deltaY;
+            }
+          }}
+        >
           {MEMBER_QUICK_REPLIES.map((q) => (
             <button
               key={q}
               type="button"
+              className="chat-quick-chip"
               onClick={() => sendText(q)}
               disabled={sending}
-              style={{
-                border: '1px solid var(--border-hairline)',
-                background: 'var(--bg-subtle)',
-                color: 'var(--brand-primary)',
-                borderRadius: 99,
-                padding: '5px 11px',
-                fontSize: 11.5,
-                fontWeight: 700,
-                whiteSpace: 'nowrap',
-                cursor: 'pointer',
-              }}
             >
               {q}
             </button>

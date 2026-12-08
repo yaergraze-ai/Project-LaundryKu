@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Link, NavLink } from 'react-router-dom';
+import { Link, NavLink, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Menu, X, MapPin, Clock, Phone, Plus, ArrowRight } from 'lucide-react';
 import { AnimatedOutlet, BrandMark, ScrollProgressBar, SpringButton, SPRING_BOUNCY, SPRING_GENTLE } from '../components/MotionPrimitives.jsx';
@@ -8,9 +8,18 @@ import { roleHomePath } from '../lib/format.js';
 
 export function PublicLayout() {
   const { isAuthenticated, user } = useAuth();
+  const navigate = useNavigate();
   const [menuOpen, setMenuOpen] = useState(false);
 
+  const initials = (user?.name || 'LK')
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((w) => w[0]?.toUpperCase() || '')
+    .join('') || 'LK';
+
   const links = [
+    { to: '/', label: 'Beranda', end: true },
     { to: '/layanan', label: 'Layanan' },
     { to: '/#cara-kerja', label: 'Cara Kerja', hash: true },
     { to: '/lacak', label: 'Lacak Resi' },
@@ -23,20 +32,21 @@ export function PublicLayout() {
       {/* FigCraft Floating Capsule Header (Page 02 Desktop & Page 09 Mobile) */}
       <header className="public-header-outer no-print">
         <div className="public-header-pill">
-          <Link to="/" onClick={() => setMenuOpen(false)}>
+          <Link to="/" className="public-header-brand" onClick={() => setMenuOpen(false)}>
             <BrandMark size={34} />
           </Link>
 
-          <nav className="nav-links pub-desktop-only" aria-label="Navigasi utama">
+          <nav className="nav-links public-nav-tray pub-desktop-only" aria-label="Navigasi utama">
             {links.map((item) =>
               item.hash ? (
-                <a key={item.to} href={item.to} className="nav-link">
+                <Link key={item.to} to={item.to} className="nav-link">
                   {item.label}
-                </a>
+                </Link>
               ) : (
                 <NavLink
                   key={item.to}
                   to={item.to}
+                  end={item.end}
                   className={({ isActive }) => `nav-link nav-has-pill ${isActive ? 'active' : ''}`}
                 >
                   {({ isActive }) => (
@@ -56,34 +66,41 @@ export function PublicLayout() {
             )}
           </nav>
 
-          <div className="pub-desktop-only" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <div className="public-header-actions pub-desktop-only">
             {isAuthenticated ? (
-              <Link to={roleHomePath(user.role)}>
-                <SpringButton className="btn btn-primary btn-sm">
-                  Portal ({user.name.split(' ')[0]})
-                  <ArrowRight size={14} />
-                </SpringButton>
-              </Link>
+              <button
+                type="button"
+                className="portal-cta-btn btn-sheen"
+                onClick={() => navigate(roleHomePath(user.role))}
+              >
+                <span className="portal-cta-avatar">{initials}</span>
+                <span>Portal ({user.name.split(' ')[0]})</span>
+                <ArrowRight size={14} />
+              </button>
             ) : (
               <>
-                <Link to="/masuk">
-                  <SpringButton className="btn btn-secondary btn-sm">Masuk</SpringButton>
-                </Link>
-                <Link to="/daftar">
-                  <SpringButton className="btn btn-primary btn-sm">
-                    <Plus size={14} strokeWidth={2.6} /> Pesan Laundry
-                  </SpringButton>
-                </Link>
+                <SpringButton className="btn btn-secondary btn-sm" onClick={() => navigate('/masuk')}>
+                  Masuk
+                </SpringButton>
+                <SpringButton className="btn btn-primary btn-sm" onClick={() => navigate('/daftar')}>
+                  <Plus size={14} strokeWidth={2.6} /> Pesan Laundry
+                </SpringButton>
               </>
             )}
           </div>
 
           <div className="pub-mobile-actions">
-            <Link to={isAuthenticated ? roleHomePath(user.role) : '/masuk'} onClick={() => setMenuOpen(false)}>
-              <span className="btn btn-soft btn-sm" style={{ padding: '7px 13px' }}>
-                {isAuthenticated ? 'Portal' : 'Masuk'}
-              </span>
-            </Link>
+            <button
+              type="button"
+              className="btn btn-soft btn-sm"
+              style={{ padding: '7px 13px' }}
+              onClick={() => {
+                setMenuOpen(false);
+                navigate(isAuthenticated ? roleHomePath(user.role) : '/masuk');
+              }}
+            >
+              {isAuthenticated ? 'Portal' : 'Masuk'}
+            </button>
             <button
               type="button"
               className="btn btn-ghost btn-sm"
@@ -114,30 +131,22 @@ export function PublicLayout() {
                 gap: 4,
               }}
             >
-              <NavLink
-                to="/"
-                end
-                onClick={() => setMenuOpen(false)}
-                className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}
-                style={{ display: 'block', padding: '11px 14px' }}
-              >
-                Beranda
-              </NavLink>
               {links.map((item) =>
                 item.hash ? (
-                  <a
+                  <Link
                     key={item.to}
-                    href={item.to}
+                    to={item.to}
                     onClick={() => setMenuOpen(false)}
                     className="nav-link"
                     style={{ display: 'block', padding: '11px 14px' }}
                   >
                     {item.label}
-                  </a>
+                  </Link>
                 ) : (
                   <NavLink
                     key={item.to}
                     to={item.to}
+                    end={item.end}
                     onClick={() => setMenuOpen(false)}
                     className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}
                     style={{ display: 'block', padding: '11px 14px' }}
@@ -148,17 +157,36 @@ export function PublicLayout() {
               )}
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginTop: 10 }}>
                 {isAuthenticated ? (
-                  <Link to={roleHomePath(user.role)} style={{ gridColumn: '1 / -1' }} onClick={() => setMenuOpen(false)}>
-                    <SpringButton className="btn btn-primary btn-block">Buka Portal Saya</SpringButton>
-                  </Link>
+                  <SpringButton
+                    className="btn btn-primary btn-block"
+                    style={{ gridColumn: '1 / -1' }}
+                    onClick={() => {
+                      setMenuOpen(false);
+                      navigate(roleHomePath(user.role));
+                    }}
+                  >
+                    Buka Portal Saya
+                  </SpringButton>
                 ) : (
                   <>
-                    <Link to="/masuk" onClick={() => setMenuOpen(false)}>
-                      <SpringButton className="btn btn-secondary btn-block">Masuk</SpringButton>
-                    </Link>
-                    <Link to="/daftar" onClick={() => setMenuOpen(false)}>
-                      <SpringButton className="btn btn-primary btn-block">Daftar</SpringButton>
-                    </Link>
+                    <SpringButton
+                      className="btn btn-secondary btn-block"
+                      onClick={() => {
+                        setMenuOpen(false);
+                        navigate('/masuk');
+                      }}
+                    >
+                      Masuk
+                    </SpringButton>
+                    <SpringButton
+                      className="btn btn-primary btn-block"
+                      onClick={() => {
+                        setMenuOpen(false);
+                        navigate('/daftar');
+                      }}
+                    >
+                      Daftar
+                    </SpringButton>
                   </>
                 )}
               </div>
