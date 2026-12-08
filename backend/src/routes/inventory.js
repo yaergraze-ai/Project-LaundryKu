@@ -58,23 +58,42 @@ inventoryRouter.put('/:id', async (req, res, next) => {
     if (!mongoose.isValidObjectId(req.params.id)) {
       return res.status(400).json({ sukses: false, pesan: 'ID stok tidak valid.' });
     }
-    const item = await InventoryItem.findById(req.params.id);
-    if (!item) return res.status(404).json({ sukses: false, pesan: 'Item stok tidak ditemukan.' });
-
     const body = req.body || {};
-    if (body.delta !== undefined) {
-      item.stock = Math.max(0, Number((item.stock + Number(body.delta)).toFixed(2)));
-    } else if (body.stock !== undefined) {
-      item.stock = Math.max(0, Number(body.stock));
-    }
-    if (body.name !== undefined) item.name = String(body.name).trim();
-    if (body.category !== undefined) item.category = body.category;
-    if (body.minStock !== undefined) item.minStock = Math.max(0, Number(body.minStock));
-    if (body.unit !== undefined) item.unit = String(body.unit).trim();
-    if (body.costPerUnit !== undefined) item.costPerUnit = Math.max(0, Number(body.costPerUnit));
-    item.updatedBy = req.user.name;
+    const setFields = { updatedBy: req.user.name };
+    if (body.name !== undefined) setFields.name = String(body.name).trim();
+    if (body.category !== undefined) setFields.category = body.category;
+    if (body.minStock !== undefined) setFields.minStock = Math.max(0, Number(body.minStock));
+    if (body.unit !== undefined) setFields.unit = String(body.unit).trim();
+    if (body.costPerUnit !== undefined) setFields.costPerUnit = Math.max(0, Number(body.costPerUnit));
 
-    await item.save();
+    let item;
+    if (body.delta !== undefined) {
+      const delta = Number(body.delta);
+      if (Number.isNaN(delta)) {
+        return res.status(400).json({ sukses: false, pesan: 'Nilai perubahan stok tidak valid.' });
+      }
+      // Atomic update pipeline prevents lost-update races when two staff adjust stock concurrently
+      item = await InventoryItem.findByIdAndUpdate(
+        req.params.id,
+        [
+          {
+            $set: {
+              ...setFields,
+              stock: { $max: [0, { $round: [{ $add: ['$stock', delta] }, 2] }] },
+            },
+          },
+        ],
+        { new: true }
+      );
+    } else {
+      if (body.stock !== undefined) setFields.stock = Math.max(0, Number(body.stock));
+      item = await InventoryItem.findByIdAndUpdate(
+        req.params.id,
+        { $set: setFields },
+        { new: true, runValidators: true }
+      );
+    }
+    if (!item) return res.status(404).json({ sukses: false, pesan: 'Item stok tidak ditemukan.' });
     await ActivityLog.create({
       actorId: req.user._id,
       actorName: req.user.name,

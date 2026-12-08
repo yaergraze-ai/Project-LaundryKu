@@ -5,7 +5,7 @@ import { Voucher } from '../models/Voucher.js';
 import { Review } from '../models/Review.js';
 import { Outlet } from '../models/Outlet.js';
 import { ActivityLog } from '../models/ActivityLog.js';
-import { requireAuth, requireRole } from '../middleware/auth.js';
+import { requireAuth, optionalAuth, requireRole } from '../middleware/auth.js';
 import { AppError } from '../middleware/errorHandler.js';
 import { normalizePhone } from '../utils/phone.js';
 import {
@@ -32,7 +32,7 @@ ordersRouter.get('/addons', (_req, res) => {
 });
 
 // Public price & shipping estimator
-ordersRouter.post('/estimate', async (req, res, next) => {
+ordersRouter.post('/estimate', optionalAuth, async (req, res, next) => {
   try {
     const body = req.body || {};
     const pricing = await computeOrderPricing({
@@ -41,6 +41,7 @@ ordersRouter.post('/estimate', async (req, res, next) => {
       pickupType: body.pickupType || 'pickup_courier',
       deliveryType: body.deliveryType || 'deliver_courier',
       voucherCode: body.voucherCode,
+      userId: req.user?._id || null,
     });
     return res.json({
       sukses: true,
@@ -272,6 +273,15 @@ ordersRouter.get('/:id', requireAuth, async (req, res, next) => {
     if (req.user.role === 'member' && String(order.memberId) !== String(req.user._id)) {
       return res.status(403).json({ sukses: false, pesan: 'Anda tidak berhak melihat pesanan ini.' });
     }
+    if (req.user.role === 'kurir') {
+      const canSee =
+        (order.courierId && String(order.courierId) === String(req.user._id)) ||
+        (order.status === 'menunggu_jemput' && order.pickupType === 'pickup_courier') ||
+        (order.status === 'siap_antar' && order.deliveryType === 'deliver_courier');
+      if (!canSee) {
+        return res.status(403).json({ sukses: false, pesan: 'Kurir hanya dapat melihat detail tugas penjemputan/pengantaran miliknya.' });
+      }
+    }
 
     const review = order.hasReview ? await Review.findOne({ orderId: order._id }).lean() : null;
     const result = order.toObject();
@@ -304,6 +314,7 @@ ordersRouter.post('/', requireAuth, async (req, res, next) => {
       pickupType,
       deliveryType,
       voucherCode: body.voucherCode,
+      userId: isStaffWalkIn ? null : req.user._id,
     });
 
     const customerName = isStaffWalkIn
@@ -920,15 +931,18 @@ ordersRouter.delete('/:id', requireAuth, async (req, res, next) => {
       return res.status(403).json({ sukses: false, pesan: 'Hanya admin atau pemilik pesanan awal yang dapat menghapus pesanan.' });
     }
 
-    // Refund voucher quota if deleting an uncancelled order that consumed a voucher
-    if (order.voucherCode && order.status !== 'dibatalkan') {
+    // Atomic delete prevents concurrent DELETE requests from refunding voucher quota twice
+    const deleted = await Order.findOneAndDelete({ _id: order._id });
+    if (!deleted) {
+      return res.status(404).json({ sukses: false, pesan: 'Pesanan sudah dihapus sebelumnya.' });
+    }
+
+    if (deleted.voucherCode && deleted.status !== 'dibatalkan') {
       await Voucher.updateOne(
-        { code: order.voucherCode, usedCount: { $gt: 0 } },
+        { code: deleted.voucherCode, usedCount: { $gt: 0 } },
         { $inc: { usedCount: -1 } }
       );
     }
-
-    await order.deleteOne();
 
     await ActivityLog.create({
       actorId: req.user._id,

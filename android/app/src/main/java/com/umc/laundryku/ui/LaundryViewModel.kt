@@ -123,12 +123,6 @@ class LaundryViewModel(application: Application) : AndroidViewModel(application)
         )
     }
 
-    private fun extractErrorEmail(resp: Response<*>): String? {
-        val obj = parseErrorJson(resp) ?: return null
-        val dataObj = obj.getAsJsonObject("data") ?: return null
-        return dataObj.get("email")?.takeIf { !it.isJsonNull }?.asString
-    }
-
     /* ================= AUTH ================= */
     fun login(identifier: String, password: String, onNeedOtp: (String) -> Unit) {
         viewModelScope.launch {
@@ -148,15 +142,19 @@ class LaundryViewModel(application: Application) : AndroidViewModel(application)
                         showNotice("Selamat datang, ${auth.user.name}!")
                         refreshAll()
                     } else {
-                        val errBody = parseError(resp)
+                        // Read errorBody stream exactly once so data.email is never lost
+                        val errJson = parseErrorJson(resp)
+                        val errMsg = errJson?.get("pesan")?.takeIf { !it.isJsonNull }?.asString
+                        val needsVerify = errJson?.get("needsVerification")?.takeIf { !it.isJsonNull }?.asBoolean == true
+                        val errEmail = errJson?.getAsJsonObject("data")?.get("email")?.takeIf { !it.isJsonNull }?.asString
                         _state.update { it.copy(isLoading = false) }
-                        if (resp.code() == 403 && errBody?.needsVerification == true) {
-                            val email = extractErrorEmail(resp) ?: identifier.trim()
+                        if (resp.code() == 403 && needsVerify) {
+                            val email = errEmail ?: identifier.trim()
                             _state.update { it.copy(pendingOtpEmail = email) }
                             showNotice("Email belum diverifikasi. Masukkan kode OTP Anda.")
                             onNeedOtp(email)
                         } else {
-                            showNotice(errBody?.pesan ?: "Masuk gagal. Periksa email & kata sandi.", true)
+                            showNotice(errMsg ?: "Masuk gagal. Periksa email & kata sandi.", true)
                         }
                     }
                 }
@@ -201,16 +199,24 @@ class LaundryViewModel(application: Application) : AndroidViewModel(application)
             _state.update { it.copy(isLoading = true) }
             runCatching { api.loginGoogle(GoogleLoginRequest(idToken)) }
                 .onSuccess { resp ->
-                    val auth = resp.body()?.data
-                    if (resp.isSuccessful && auth != null && auth.token.isNotBlank()) {
-                        session.saveSession(auth.token, auth.user)
-                        _state.update { it.copy(user = auth.user, isLoading = false, appUnlocked = true) }
-                        showNotice("Berhasil masuk dengan Google sebagai ${auth.user.name}!")
-                        refreshAll()
-                    } else {
-                        _state.update { it.copy(isLoading = false) }
-                        showNotice(parseError(resp)?.pesan ?: "Masuk dengan Google gagal.", true)
+                    val body = resp.body()
+                    val auth = body?.data
+                    if (resp.isSuccessful && auth != null) {
+                        if (body.requires2FA == true || auth.requires2FA) {
+                            _state.update { it.copy(isLoading = false, twoFaChallenge = auth) }
+                            showNotice(body.pesan ?: "Masukkan kode verifikasi 2 langkah.")
+                            return@onSuccess
+                        }
+                        if (auth.token.isNotBlank()) {
+                            session.saveSession(auth.token, auth.user)
+                            _state.update { it.copy(user = auth.user, isLoading = false, twoFaChallenge = null, appUnlocked = true) }
+                            showNotice("Berhasil masuk dengan Google sebagai ${auth.user.name}!")
+                            refreshAll()
+                            return@onSuccess
+                        }
                     }
+                    _state.update { it.copy(isLoading = false) }
+                    showNotice(parseError(resp)?.pesan ?: "Masuk dengan Google gagal.", true)
                 }
                 .onFailure {
                     _state.update { it.copy(isLoading = false) }
@@ -258,12 +264,12 @@ class LaundryViewModel(application: Application) : AndroidViewModel(application)
 
     fun register(name: String, email: String, phone: String, password: String, onSuccess: (String) -> Unit) {
         viewModelScope.launch {
-            _state.value = _state.value.copy(isLoading = true)
+            _state.update { it.copy(isLoading = true) }
             runCatching { api.register(RegisterRequest(name.trim(), email.trim(), phone.trim(), password)) }
                 .onSuccess { resp ->
-                    _state.value = _state.value.copy(isLoading = false)
+                    _state.update { it.copy(isLoading = false) }
                     if (resp.isSuccessful) {
-                        _state.value = _state.value.copy(pendingOtpEmail = email.trim())
+                        _state.update { it.copy(pendingOtpEmail = email.trim()) }
                         showNotice(resp.body()?.pesan ?: "Kode OTP telah dikirim ke email Anda.")
                         onSuccess(email.trim())
                     } else {
@@ -271,7 +277,7 @@ class LaundryViewModel(application: Application) : AndroidViewModel(application)
                     }
                 }
                 .onFailure {
-                    _state.value = _state.value.copy(isLoading = false)
+                    _state.update { it.copy(isLoading = false) }
                     showNotice("Koneksi gagal: ${it.localizedMessage}", true)
                 }
         }
@@ -279,23 +285,23 @@ class LaundryViewModel(application: Application) : AndroidViewModel(application)
 
     fun verifyOtp(email: String, code: String, onVerified: () -> Unit) {
         viewModelScope.launch {
-            _state.value = _state.value.copy(isLoading = true)
+            _state.update { it.copy(isLoading = true) }
             runCatching { api.verifyOtp(VerifyOtpRequest(email.trim(), code.trim())) }
                 .onSuccess { resp ->
                     if (resp.isSuccessful && resp.body()?.data != null) {
                         val auth = resp.body()!!.data!!
                         session.saveSession(auth.token, auth.user)
-                        _state.value = _state.value.copy(user = auth.user, isLoading = false, pendingOtpEmail = null)
+                        _state.update { it.copy(user = auth.user, isLoading = false, pendingOtpEmail = null) }
                         showNotice("Verifikasi berhasil!")
                         refreshAll()
                         onVerified()
                     } else {
-                        _state.value = _state.value.copy(isLoading = false)
+                        _state.update { it.copy(isLoading = false) }
                         showNotice(parseError(resp)?.pesan ?: "Kode OTP tidak valid.", true)
                     }
                 }
                 .onFailure {
-                    _state.value = _state.value.copy(isLoading = false)
+                    _state.update { it.copy(isLoading = false) }
                     showNotice("Gagal verifikasi OTP: ${it.localizedMessage}", true)
                 }
         }
@@ -314,10 +320,10 @@ class LaundryViewModel(application: Application) : AndroidViewModel(application)
 
     fun forgotPassword(email: String, onSent: () -> Unit) {
         viewModelScope.launch {
-            _state.value = _state.value.copy(isLoading = true)
+            _state.update { it.copy(isLoading = true) }
             runCatching { api.forgotPassword(ForgotPasswordRequest(email.trim())) }
                 .onSuccess { resp ->
-                    _state.value = _state.value.copy(isLoading = false)
+                    _state.update { it.copy(isLoading = false) }
                     if (resp.isSuccessful) {
                         showNotice(resp.body()?.pesan ?: "Kode reset telah dikirim ke email Anda.")
                         onSent()
@@ -326,7 +332,7 @@ class LaundryViewModel(application: Application) : AndroidViewModel(application)
                     }
                 }
                 .onFailure {
-                    _state.value = _state.value.copy(isLoading = false)
+                    _state.update { it.copy(isLoading = false) }
                     showNotice("Koneksi gagal.", true)
                 }
         }
@@ -334,10 +340,10 @@ class LaundryViewModel(application: Application) : AndroidViewModel(application)
 
     fun resetPassword(email: String, code: String, newPassword: String, onDone: () -> Unit) {
         viewModelScope.launch {
-            _state.value = _state.value.copy(isLoading = true)
+            _state.update { it.copy(isLoading = true) }
             runCatching { api.resetPassword(ResetPasswordRequest(email.trim(), code.trim(), newPassword)) }
                 .onSuccess { resp ->
-                    _state.value = _state.value.copy(isLoading = false)
+                    _state.update { it.copy(isLoading = false) }
                     if (resp.isSuccessful) {
                         showNotice(resp.body()?.pesan ?: "Kata sandi berhasil diperbarui! Silakan masuk.")
                         onDone()
@@ -346,7 +352,7 @@ class LaundryViewModel(application: Application) : AndroidViewModel(application)
                     }
                 }
                 .onFailure {
-                    _state.value = _state.value.copy(isLoading = false)
+                    _state.update { it.copy(isLoading = false) }
                     showNotice("Koneksi gagal.", true)
                 }
         }

@@ -251,31 +251,34 @@ fun AmbientMeshContainer(
     }
 }
 
-/* Staggered GPU-only spring entrance reveal (zero recomposition per frame) */
+/* Staggered GPU-only 3D Perspective Card-Deal Spring Entrance */
 @Composable
 fun MotionReveal(
     index: Int = 0,
-    delayStepMs: Int = 45,
+    delayStepMs: Int = 55,
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit
 ) {
     val progress = remember { Animatable(0f) }
     LaunchedEffect(Unit) {
-        if (index > 0) delay((index.coerceAtMost(8) * delayStepMs).toLong())
+        if (index > 0) delay((index.coerceAtMost(7) * delayStepMs).toLong())
         progress.animateTo(
             targetValue = 1f,
             animationSpec = spring(
-                dampingRatio = 0.84f,
-                stiffness = Spring.StiffnessMediumLow
+                dampingRatio = 0.72f,
+                stiffness = 290f
             )
         )
     }
     Box(
         modifier = modifier.graphicsLayer {
             val p = progress.value
-            alpha = p.coerceIn(0f, 1f)
-            translationY = (1f - p) * 28f
-            val s = 0.968f + (0.032f * p)
+            val clamped = p.coerceIn(0f, 1f)
+            cameraDistance = 14f * density
+            alpha = clamped
+            translationY = (1f - p) * 92f
+            rotationX = (1f - p) * 14f
+            val s = 0.89f + (0.11f * p)
             scaleX = s
             scaleY = s
         }
@@ -788,7 +791,7 @@ fun PremiumBottomSheet(
     }
 }
 
-/* Spring-bouncy Elevated Glow Card matching Web AnimatedCard */
+/* Spring-bouncy 3D Tactile Elevated Glow Card */
 @Composable
 fun BouncyGlowCard(
     modifier: Modifier = Modifier.fillMaxWidth(),
@@ -798,16 +801,30 @@ fun BouncyGlowCard(
     onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
+    val haptic = LocalHapticFeedback.current
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
-        targetValue = if (pressed) 0.975f else 1f,
-        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
+        targetValue = if (pressed) 0.956f else 1f,
+        animationSpec = spring(dampingRatio = 0.58f, stiffness = Spring.StiffnessMedium),
         label = "card-spring"
+    )
+    val tiltX by animateFloatAsState(
+        targetValue = if (pressed) 3.2f else 0f,
+        animationSpec = spring(dampingRatio = 0.65f, stiffness = Spring.StiffnessMedium),
+        label = "card-tilt"
+    )
+    val activeBorder by animateColorAsState(
+        targetValue = if (pressed && onClick != null) ForestTealBright.copy(alpha = 0.55f) else borderColor,
+        animationSpec = tween(160),
+        label = "card-border"
     )
 
     val clickMod = if (onClick != null) {
-        Modifier.clickable(interactionSource = interactionSource, indication = null, onClick = onClick)
+        Modifier.clickable(interactionSource = interactionSource, indication = null) {
+            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            onClick()
+        }
     } else {
         Modifier
     }
@@ -815,18 +832,20 @@ fun BouncyGlowCard(
     Column(
         modifier = modifier
             .graphicsLayer {
+                cameraDistance = 14f * density
                 scaleX = scale
                 scaleY = scale
+                rotationX = tiltX
             }
             .shadow(
-                elevation = if (pressed) 2.dp else 8.dp,
+                elevation = if (pressed) 2.dp else 10.dp,
                 shape = RoundedCornerShape(cornerRadius),
-                ambientColor = Color(0x20156156),
-                spotColor = Color(0x1A11181C)
+                ambientColor = Color(0x26156156),
+                spotColor = Color(0x2211181C)
             )
             .clip(RoundedCornerShape(cornerRadius))
             .background(containerColor)
-            .border(1.dp, borderColor, RoundedCornerShape(cornerRadius))
+            .border(1.1.dp, activeBorder, RoundedCornerShape(cornerRadius))
             .then(clickMod),
         content = content
     )
@@ -851,9 +870,14 @@ fun MetallicWalletPass(
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
-        targetValue = if (pressed) 0.98f else 1f,
-        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
+        targetValue = if (pressed) 0.958f else 1f,
+        animationSpec = spring(dampingRatio = 0.58f, stiffness = Spring.StiffnessMedium),
         label = "pass-spring"
+    )
+    val tiltX by animateFloatAsState(
+        targetValue = if (pressed) 3.5f else 0f,
+        animationSpec = spring(dampingRatio = 0.65f, stiffness = Spring.StiffnessMedium),
+        label = "pass-tilt"
     )
     val clickMod = if (onClick != null) {
         Modifier.clickable(interactionSource = interactionSource, indication = null, onClick = onClick)
@@ -863,19 +887,28 @@ fun MetallicWalletPass(
 
     val sheenTransition = rememberInfiniteTransition(label = "pass-sheen")
     val sheenOffset by sheenTransition.animateFloat(
-        initialValue = -520f,
-        targetValue = 1100f,
+        initialValue = -480f,
+        targetValue = 1280f,
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 5200, delayMillis = 1600, easing = LinearEasing),
+            animation = tween(durationMillis = 3600, delayMillis = 900, easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Restart
         ),
         label = "sheen-x"
     )
+    val orbFloat by sheenTransition.animateFloat(
+        initialValue = -10f,
+        targetValue = 14f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 4200, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "orb-float"
+    )
     val sheenBrush = remember {
         Brush.linearGradient(
-            colors = listOf(Color.Transparent, Color(0x18FFFFFF), Color(0x26FFFFFF), Color.Transparent),
+            colors = listOf(Color.Transparent, Color(0x22FFFFFF), Color(0x3DFFFFFF), Color(0x16FFFFFF), Color.Transparent),
             start = Offset(0f, 0f),
-            end = Offset(240f, 320f)
+            end = Offset(260f, 340f)
         )
     }
 
@@ -883,35 +916,41 @@ fun MetallicWalletPass(
         modifier = modifier
             .fillMaxWidth()
             .graphicsLayer {
+                cameraDistance = 14f * density
                 scaleX = scale
                 scaleY = scale
+                rotationX = tiltX
             }
             .shadow(
-                elevation = 14.dp,
+                elevation = if (pressed) 6.dp else 16.dp,
                 shape = RoundedCornerShape(26.dp),
-                ambientColor = colors.first().copy(alpha = 0.4f),
-                spotColor = colors.last().copy(alpha = 0.35f)
+                ambientColor = colors.first().copy(alpha = 0.45f),
+                spotColor = colors.last().copy(alpha = 0.42f)
             )
             .clip(RoundedCornerShape(26.dp))
             .background(Brush.linearGradient(colors))
             .then(clickMod)
     ) {
-        // Subtle GPU metallic light sweep across the pass
+        // Luminous GPU metallic light sweep ribbon across the pass
         Box(
             modifier = Modifier
-                .width(220.dp)
+                .width(240.dp)
                 .fillMaxHeight()
                 .graphicsLayer { translationX = sheenOffset }
                 .background(sheenBrush)
         )
-        // Specular radial sheen circle top-right matching Web .wallet-pass::after
+        // Floating specular radial orb top-right
         Box(
             modifier = Modifier
-                .size(180.dp)
+                .size(190.dp)
                 .align(Alignment.TopEnd)
-                .offset(x = 46.dp, y = (-52).dp)
+                .offset(x = 42.dp, y = (-48).dp)
+                .graphicsLayer {
+                    translationX = orbFloat
+                    translationY = orbFloat * 0.7f
+                }
                 .clip(CircleShape)
-                .background(Brush.radialGradient(listOf(Color(0x2CFFFFFF), Color.Transparent)))
+                .background(Brush.radialGradient(listOf(Color(0x38FFFFFF), Color.Transparent)))
         )
         Column(
             modifier = Modifier.fillMaxWidth().padding(20.dp),
@@ -1243,19 +1282,20 @@ fun AnimatedFloatingBottomBar(
                 val indicatorOffset by animateDpAsState(
                     targetValue = slotWidth * selectedIndex,
                     animationSpec = spring(
-                        dampingRatio = Spring.DampingRatioMediumBouncy,
-                        stiffness = Spring.StiffnessMediumLow
+                        dampingRatio = 0.62f,
+                        stiffness = 340f
                     ),
                     label = "bottombar-slide"
                 )
 
-                // Gliding Spring Active Pill with Teal Gradient Glow
+                // Gliding Elastic Spring Active Pill with Teal Gradient Glow
                 Box(
                     modifier = Modifier
                         .offset(x = indicatorOffset)
                         .width(slotWidth)
                         .fillMaxHeight()
                         .padding(horizontal = 2.dp)
+                        .shadow(8.dp, RoundedCornerShape(24.dp), ambientColor = ForestTeal, spotColor = ForestTeal)
                         .clip(RoundedCornerShape(24.dp))
                         .background(
                             Brush.linearGradient(
@@ -1271,18 +1311,25 @@ fun AnimatedFloatingBottomBar(
                     items.forEach { item ->
                         val isSelected = item.key == selectedKey
                         val iconScale by animateFloatAsState(
-                            targetValue = if (isSelected) 1.16f else 0.95f,
+                            targetValue = if (isSelected) 1.24f else 0.92f,
                             animationSpec = spring(
-                                dampingRatio = Spring.DampingRatioMediumBouncy,
+                                dampingRatio = 0.52f,
                                 stiffness = Spring.StiffnessMedium
                             ),
                             label = "icon-scale-${item.key}"
                         )
                         val iconLift by animateDpAsState(
-                            targetValue = if (isSelected) (-1).dp else 1.dp,
-                            animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
+                            targetValue = if (isSelected) (-3).dp else 1.dp,
+                            animationSpec = spring(dampingRatio = 0.55f, stiffness = Spring.StiffnessMedium),
                             label = "icon-lift-${item.key}"
                         )
+                        val wiggle = remember { Animatable(0f) }
+                        LaunchedEffect(isSelected) {
+                            if (isSelected) {
+                                wiggle.snapTo(-14f)
+                                wiggle.animateTo(0f, spring(dampingRatio = 0.42f, stiffness = 420f))
+                            }
+                        }
                         val tint by animateColorAsState(
                             targetValue = if (isSelected) PureWhite else InkMuted,
                             animationSpec = tween(220),
@@ -1315,6 +1362,7 @@ fun AnimatedFloatingBottomBar(
                                         .graphicsLayer {
                                             scaleX = iconScale
                                             scaleY = iconScale
+                                            rotationZ = wiggle.value
                                         }
                                 )
                                 if (item.badgeCount > 0) {

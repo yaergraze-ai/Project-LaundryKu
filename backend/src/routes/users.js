@@ -157,12 +157,19 @@ usersRouter.put('/:id/unlock', requireAuth, requireRole('admin'), async (req, re
     if (!mongoose.isValidObjectId(req.params.id)) {
       return res.status(400).json({ sukses: false, pesan: 'ID pengguna tidak valid.' });
     }
+    const target = await User.findById(req.params.id);
+    if (!target) return res.status(404).json({ sukses: false, pesan: 'Pengguna tidak ditemukan.' });
+    if (target.role === 'superadmin' && req.user.role !== 'superadmin') {
+      return res.status(403).json({
+        sukses: false,
+        pesan: 'Hanya Superadmin yang dapat membuka kunci akun Superadmin.',
+      });
+    }
     const user = await User.findByIdAndUpdate(
       req.params.id,
-      { $set: { failedLoginAttempts: 0, lockUntil: null, isActive: true } },
+      { $set: { failedLoginAttempts: 0, lockUntil: null, twoFactorFailedAttempts: 0, twoFactorLockUntil: null, isActive: true } },
       { new: true }
     );
-    if (!user) return res.status(404).json({ sukses: false, pesan: 'Pengguna tidak ditemukan.' });
     return res.json({
       sukses: true,
       data: user.toSafeJSON(),

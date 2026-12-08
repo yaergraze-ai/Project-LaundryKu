@@ -48,6 +48,8 @@ const userSchema = new mongoose.Schema(
     tokenVersion: { type: Number, default: 0 },
     failedLoginAttempts: { type: Number, default: 0 },
     lockUntil: { type: Date, default: null },
+    twoFactorFailedAttempts: { type: Number, default: 0 },
+    twoFactorLockUntil: { type: Date, default: null },
     twoFactor: {
       enabled: { type: Boolean, default: false },
       method: { type: String, enum: ['none', 'email', 'totp'], default: 'none' },

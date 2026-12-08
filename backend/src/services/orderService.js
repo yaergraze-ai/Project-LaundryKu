@@ -68,6 +68,7 @@ export async function computeOrderPricing({
   pickupType = 'pickup_courier',
   deliveryType = 'deliver_courier',
   voucherCode,
+  userId = null,
 }) {
   if (!Array.isArray(items) || items.length === 0) {
     throw new AppError('Minimal pilih 1 layanan laundry.', 400);
@@ -120,7 +121,7 @@ export async function computeOrderPricing({
   if (voucherCode && String(voucherCode).trim()) {
     const code = String(voucherCode).trim().toUpperCase();
     const voucher = await Voucher.findOne({ code });
-    const result = calculateVoucherDiscount(voucher, subtotal);
+    const result = calculateVoucherDiscount(voucher, subtotal, userId);
     discountAmount = result.discountAmount;
     appliedVoucher = result.voucher;
   }

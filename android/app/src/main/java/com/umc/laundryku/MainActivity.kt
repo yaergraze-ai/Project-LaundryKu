@@ -140,8 +140,8 @@ fun LaundryKuApp(
             AnimatedContent(
                 targetState = rootStage,
                 transitionSpec = {
-                    (scaleIn(tween(320, easing = FastOutSlowInEasing), initialScale = 0.96f) + fadeIn(tween(280))) togetherWith
-                        (scaleOut(tween(220, easing = FastOutSlowInEasing), targetScale = 1.03f) + fadeOut(tween(200)))
+                    (scaleIn(tween(380, easing = FastOutSlowInEasing), initialScale = 0.88f) + fadeIn(tween(320))) togetherWith
+                        (scaleOut(tween(240, easing = FastOutSlowInEasing), targetScale = 1.08f) + fadeOut(tween(220)))
                 },
                 label = "root-stage-transition"
             ) { stage ->
@@ -152,8 +152,12 @@ fun LaundryKuApp(
                             transitionSpec = {
                                 val goingForward = targetState != "login"
                                 val dir = if (goingForward) 1 else -1
-                                (slideInHorizontally(tween(300, easing = FastOutSlowInEasing)) { dir * it / 3 } + fadeIn(tween(260))) togetherWith
-                                    (slideOutHorizontally(tween(240, easing = FastOutSlowInEasing)) { -dir * it / 4 } + fadeOut(tween(200)))
+                                (slideInHorizontally(tween(340, easing = FastOutSlowInEasing)) { dir * it * 2 / 3 } +
+                                    scaleIn(tween(340, easing = FastOutSlowInEasing), initialScale = 0.93f) +
+                                    fadeIn(tween(280))) togetherWith
+                                    (slideOutHorizontally(tween(260, easing = FastOutSlowInEasing)) { -dir * it / 3 } +
+                                        scaleOut(tween(240), targetScale = 0.93f) +
+                                        fadeOut(tween(210)))
                             },
                             label = "auth-transition"
                         ) { screen ->
@@ -299,13 +303,19 @@ private fun AuthenticatedShell(state: UiState, vm: LaundryViewModel) {
                     val isPushing = (initialState is ShellScreen.Tabs && targetState !is ShellScreen.Tabs) ||
                         (initialState is ShellScreen.Sub && targetState is ShellScreen.Detail)
                     if (isPushing) {
-                        (slideInHorizontally(tween(300, easing = FastOutSlowInEasing)) { it / 3 } + fadeIn(tween(260))) togetherWith
-                            (scaleOut(tween(240, easing = FastOutSlowInEasing), targetScale = 0.95f) + fadeOut(tween(200)))
+                        (slideInHorizontally(tween(340, easing = FastOutSlowInEasing)) { (it * 0.78f).toInt() } +
+                            scaleIn(tween(340, easing = FastOutSlowInEasing), initialScale = 0.94f) +
+                            fadeIn(tween(280))) togetherWith
+                            (slideOutHorizontally(tween(280, easing = FastOutSlowInEasing)) { -(it * 0.22f).toInt() } +
+                                scaleOut(tween(280, easing = FastOutSlowInEasing), targetScale = 0.88f) +
+                                fadeOut(tween(220)))
                     } else {
-                        (slideInHorizontally(tween(280, easing = FastOutSlowInEasing)) { -it / 5 } +
-                            scaleIn(tween(280, easing = FastOutSlowInEasing), initialScale = 0.95f) +
-                            fadeIn(tween(240))) togetherWith
-                            (slideOutHorizontally(tween(240, easing = FastOutSlowInEasing)) { it / 3 } + fadeOut(tween(190)))
+                        (slideInHorizontally(tween(320, easing = FastOutSlowInEasing)) { -(it * 0.24f).toInt() } +
+                            scaleIn(tween(320, easing = FastOutSlowInEasing), initialScale = 0.88f) +
+                            fadeIn(tween(260))) togetherWith
+                            (slideOutHorizontally(tween(280, easing = FastOutSlowInEasing)) { (it * 0.78f).toInt() } +
+                                scaleOut(tween(260, easing = FastOutSlowInEasing), targetScale = 0.94f) +
+                                fadeOut(tween(210)))
                     }
                 },
                 label = "shell-depth-transition"
@@ -436,10 +446,12 @@ private fun AuthenticatedShell(state: UiState, vm: LaundryViewModel) {
                                 val fromIdx = tabs.indexOfFirst { it.key == initialState }.coerceAtLeast(0)
                                 val toIdx = tabs.indexOfFirst { it.key == targetState }.coerceAtLeast(0)
                                 val dir = if (toIdx >= fromIdx) 1 else -1
-                                (slideInHorizontally(tween(260, easing = FastOutSlowInEasing)) { dir * it / 7 } +
-                                    fadeIn(tween(240))) togetherWith
-                                    (slideOutHorizontally(tween(200, easing = FastOutSlowInEasing)) { -dir * it / 8 } +
-                                        fadeOut(tween(180)))
+                                (slideInHorizontally(tween(320, easing = FastOutSlowInEasing)) { dir * it / 3 } +
+                                    scaleIn(tween(320, easing = FastOutSlowInEasing), initialScale = 0.92f) +
+                                    fadeIn(tween(260))) togetherWith
+                                    (slideOutHorizontally(tween(240, easing = FastOutSlowInEasing)) { -dir * it / 3 } +
+                                        scaleOut(tween(220, easing = FastOutSlowInEasing), targetScale = 0.93f) +
+                                        fadeOut(tween(190)))
                             },
                             label = "tab-transition"
                         ) { tab ->

@@ -901,8 +901,150 @@ body {
   transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 260ms ease, border-color 220ms ease;
 }
 .card-glow:hover {
-  border-color: rgba(21, 97, 86, 0.24);
-  box-shadow: 0 20px 44px -12px rgba(21, 97, 86, 0.16), 0 4px 14px rgba(17, 24, 28, 0.05);
+  border-color: rgba(21, 97, 86, 0.28);
+  box-shadow: 0 24px 48px -12px rgba(21, 97, 86, 0.19), 0 6px 16px rgba(17, 24, 28, 0.06);
+}
+
+/* Interactive Cursor Spotlight Glow on AnimatedCard */
+.card-spotlight {
+  position: relative;
+  overflow: hidden;
+  --mx: 50%;
+  --my: 50%;
+}
+.card-spotlight::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border-radius: inherit;
+  opacity: 0;
+  background: radial-gradient(
+    360px circle at var(--mx) var(--my),
+    rgba(21, 97, 86, 0.115),
+    rgba(200, 100, 56, 0.045) 42%,
+    transparent 68%
+  );
+  transition: opacity 280ms ease;
+  z-index: 0;
+}
+.card-spotlight:hover::before {
+  opacity: 1;
+}
+.card-spotlight > * {
+  position: relative;
+  z-index: 1;
+}
+
+/* Shimmering Diagonal Light Sweep on Primary & Terracotta SpringButtons */
+.btn-sheen {
+  position: relative;
+  overflow: hidden;
+}
+.btn-primary.btn-sheen::after,
+.btn-terracotta.btn-sheen::after {
+  content: '';
+  position: absolute;
+  top: -30%;
+  left: -75%;
+  width: 55%;
+  height: 160%;
+  background: linear-gradient(105deg, transparent 20%, rgba(255, 255, 255, 0.36) 50%, transparent 80%);
+  transform: skewX(-20deg);
+  pointer-events: none;
+  transition: left 620ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.btn-primary.btn-sheen:hover:not(:disabled)::after,
+.btn-terracotta.btn-sheen:hover:not(:disabled)::after {
+  left: 135%;
+}
+
+/* Gliding Framer-Motion Liquid Pill Indicators (Topbar, Mobile Dock & Panel Sidebar) */
+.nav-link {
+  position: relative;
+  z-index: 1;
+}
+.nav-link.active.nav-has-pill {
+  background: transparent !important;
+  color: #ffffff !important;
+}
+.nav-liquid-pill {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #1e8a78 0%, #156156 100%);
+  box-shadow: 0 8px 18px -4px rgba(21, 97, 86, 0.42);
+}
+
+.panel-nav-item {
+  position: relative;
+  z-index: 1;
+}
+.panel-nav-item.active.nav-has-pill {
+  background: transparent !important;
+  color: #ffffff !important;
+}
+.panel-nav-pill {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: 13px;
+  background: linear-gradient(135deg, #1e8a78 0%, #156156 100%);
+  box-shadow: 0 8px 18px -5px rgba(21, 97, 86, 0.4);
+}
+
+.dock-item.active.nav-has-pill {
+  background: transparent !important;
+  color: #ffffff !important;
+}
+.dock-liquid-pill {
+  position: absolute;
+  inset: 2px;
+  z-index: -1;
+  border-radius: 20px;
+  background: linear-gradient(135deg, #1e8a78 0%, #156156 100%);
+  box-shadow: 0 8px 18px -4px rgba(21, 97, 86, 0.42);
+}
+
+/* Living Specular Sheen Ribbon across Metallic Wallet Passes */
+@keyframes metallicSheen {
+  0% { transform: translateX(-140%) skewX(-22deg); }
+  45%, 100% { transform: translateX(260%) skewX(-22deg); }
+}
+
+.wallet-pass {
+  transition: transform 320ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 320ms ease;
+}
+.wallet-pass:hover {
+  transform: translateY(-4px) scale(1.008);
+  box-shadow: 0 26px 52px -12px rgba(12, 58, 51, 0.42);
+}
+.wallet-pass::before {
+  content: '';
+  position: absolute;
+  top: -20%;
+  left: 0;
+  width: 44%;
+  height: 150%;
+  background: linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.16) 50%, transparent 100%);
+  pointer-events: none;
+  animation: metallicSheen 5.5s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+@keyframes dockOrbPulse {
+  0%, 100% { box-shadow: 0 12px 26px rgba(21, 97, 86, 0.42), 0 0 0 0 rgba(30, 138, 120, 0.38); }
+  50% { box-shadow: 0 14px 30px rgba(21, 97, 86, 0.5), 0 0 0 9px rgba(30, 138, 120, 0); }
+}
+.dock-orb {
+  animation: dockOrbPulse 2.8s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wallet-pass::before,
+  .dock-orb {
+    animation: none !important;
+  }
 }
 
 /* Smooth Touch & Trackpad Swipeable Carousel */

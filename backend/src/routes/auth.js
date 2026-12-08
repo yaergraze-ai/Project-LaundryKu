@@ -76,12 +76,24 @@ async function verifyAndConsumeOtp({ email, code, purpose }) {
     };
   }
   if (otpDoc.codeHash !== hashOtp(cleanCode)) {
-    otpDoc.attempts += 1;
-    await otpDoc.save();
+    await OtpCode.findOneAndUpdate(
+      { _id: otpDoc._id, usedAt: null },
+      { $inc: { attempts: 1 } }
+    );
     return { ok: false, status: 400, message: 'Kode verifikasi yang Anda masukkan salah.' };
   }
-  otpDoc.usedAt = new Date();
-  await otpDoc.save();
+  const claimed = await OtpCode.findOneAndUpdate(
+    { _id: otpDoc._id, usedAt: null, attempts: { $lt: 5 } },
+    { $set: { usedAt: new Date() } },
+    { new: true }
+  );
+  if (!claimed) {
+    return {
+      ok: false,
+      status: 400,
+      message: 'Kode verifikasi sudah digunakan atau terlalu banyak percobaan salah.',
+    };
+  }
   return { ok: true };
 }
 
@@ -120,12 +132,14 @@ export function createAuthRouter({ verifyGoogleToken = verifyGoogleIdToken } = {
     [
       '/register',
       '/login',
+      '/google',
       '/verify-otp',
       '/verify-2fa',
       '/resend-otp',
       '/forgot-password',
       '/reset-password',
       '/change-email/request',
+      '/change-email/confirm',
       '/request-set-password-otp',
       '/2fa/disable/request-otp',
     ],
@@ -422,8 +436,31 @@ export function createAuthRouter({ verifyGoogleToken = verifyGoogleIdToken } = {
         return res.status(401).json({ sukses: false, pesan: 'Akun tidak ditemukan atau dinonaktifkan.' });
       }
 
+      if (user.twoFactorLockUntil && user.twoFactorLockUntil > new Date()) {
+        const minsLeft = Math.max(1, Math.ceil((user.twoFactorLockUntil.getTime() - Date.now()) / 60000));
+        return res.status(423).json({
+          sukses: false,
+          pesan: `Verifikasi 2 langkah dikunci sementara karena terlalu banyak percobaan salah. Coba lagi dalam ${minsLeft} menit.`,
+        });
+      }
+
       if (payload.method === 'totp') {
         if (!verifyTotpCode(user.twoFactor?.totpSecret, code)) {
+          const updated = await User.findByIdAndUpdate(
+            user._id,
+            { $inc: { twoFactorFailedAttempts: 1 } },
+            { new: true }
+          );
+          if ((updated?.twoFactorFailedAttempts || 0) >= MAX_FAILED_LOGINS) {
+            await User.updateOne(
+              { _id: user._id },
+              { $set: { twoFactorLockUntil: new Date(Date.now() + LOCK_DURATION_MS) } }
+            );
+            return res.status(423).json({
+              sukses: false,
+              pesan: 'Terlalu banyak kode Authenticator salah. Verifikasi 2 langkah dikunci 15 menit.',
+            });
+          }
           return res.status(400).json({ sukses: false, pesan: 'Kode Authenticator tidak sesuai atau sudah kedaluwarsa.' });
         }
       } else {
@@ -431,6 +468,13 @@ export function createAuthRouter({ verifyGoogleToken = verifyGoogleIdToken } = {
         if (!check.ok) {
           return res.status(check.status).json({ sukses: false, pesan: check.message });
         }
+      }
+
+      if (user.twoFactorFailedAttempts > 0 || user.twoFactorLockUntil) {
+        await User.updateOne(
+          { _id: user._id },
+          { $set: { twoFactorFailedAttempts: 0, twoFactorLockUntil: null } }
+        );
       }
 
       await recordLoginSession(user, req);
@@ -494,6 +538,28 @@ export function createAuthRouter({ verifyGoogleToken = verifyGoogleIdToken } = {
           avatarUrl: payload.picture || '',
           role: 'member',
           emailVerifiedAt: new Date(),
+        });
+      }
+
+      if (user.twoFactor?.enabled && user.twoFactor?.method !== 'none') {
+        const method = user.twoFactor.method;
+        if (method === 'email') {
+          await issueOtp({ email: user.email, name: user.name, purpose: 'login_2fa' });
+        }
+        const challengeToken = signChallengeToken(user, method);
+        return res.json({
+          sukses: true,
+          requires2FA: true,
+          data: {
+            requires2FA: true,
+            method,
+            email: user.email,
+            challengeToken,
+          },
+          pesan:
+            method === 'totp'
+              ? 'Masukkan kode 6 digit dari aplikasi Authenticator Anda.'
+              : 'Kode verifikasi 2 langkah telah dikirim ke email Anda.',
         });
       }
 

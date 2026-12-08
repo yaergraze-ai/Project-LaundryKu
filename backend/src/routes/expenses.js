@@ -22,7 +22,7 @@ expensesRouter.get('/', async (_req, res, next) => {
         },
       ]),
       Order.aggregate([
-        { $match: { paymentStatus: 'lunas' } },
+        { $match: { paymentStatus: 'lunas', status: { $ne: 'dibatalkan' } } },
         {
           $group: {
             _id: null,
@@ -76,7 +76,11 @@ expensesRouter.get('/report.csv', async (_req, res, next) => {
     const orders = await Order.find({}).sort({ createdAt: -1 }).limit(300).lean();
     const header = 'TicketCode,Tanggal,Pelanggan,Status,Pembayaran,Kanal,Total,BiayaAdmin,GrandTotal';
     const rows = orders.map((o) => {
-      const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+      const esc = (v) => {
+        const s = String(v ?? '');
+        const safe = /^[=+\-@\t\r]/.test(s) ? `'${s}` : s;
+        return `"${safe.replace(/"/g, '""')}"`;
+      };
       return [
         esc(o.ticketCode),
         esc(getWibDateString(new Date(o.createdAt))),

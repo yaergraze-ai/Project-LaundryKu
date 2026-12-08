@@ -22,7 +22,13 @@ dashboardRouter.get('/stats', requireAuth, requireRole('admin', 'staf', 'kurir')
             _id: null,
             totalOrders: { $sum: 1 },
             omzetLunas: {
-              $sum: { $cond: [{ $eq: ['$paymentStatus', 'lunas'] }, '$totalAmount', 0] },
+              $sum: {
+                $cond: [
+                  { $and: [{ $eq: ['$paymentStatus', 'lunas'] }, { $ne: ['$status', 'dibatalkan'] }] },
+                  '$totalAmount',
+                  0,
+                ],
+              },
             },
             completedOrders: {
               $sum: { $cond: [{ $eq: ['$status', 'selesai'] }, 1, 0] },
@@ -55,7 +61,13 @@ dashboardRouter.get('/stats', requireAuth, requireRole('admin', 'staf', 'kurir')
             },
             count: { $sum: 1 },
             omzet: {
-              $sum: { $cond: [{ $eq: ['$paymentStatus', 'lunas'] }, '$totalAmount', 0] },
+              $sum: {
+                $cond: [
+                  { $and: [{ $eq: ['$paymentStatus', 'lunas'] }, { $ne: ['$status', 'dibatalkan'] }] },
+                  '$totalAmount',
+                  0,
+                ],
+              },
             },
           },
         },

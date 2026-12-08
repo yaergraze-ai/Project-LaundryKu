@@ -70,7 +70,7 @@ chatRouter.get('/messages', async (req, res, next) => {
       filter.memberId = req.user._id;
     }
 
-    const messages = await ChatMessage.find(filter).sort({ createdAt: 1 }).limit(150).lean();
+    const messages = (await ChatMessage.find(filter).sort({ createdAt: -1 }).limit(150).lean()).reverse();
 
     if (!isOutlet) {
       await ChatMessage.updateMany(

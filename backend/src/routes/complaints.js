@@ -87,7 +87,7 @@ complaintsRouter.put('/:id/resolve', requireRole('admin', 'staf'), async (req, r
           resolvedAt: status === 'selesai' ? new Date() : null,
         },
       },
-      { new: true }
+      { new: true, runValidators: true }
     );
     if (!updated) return res.status(404).json({ sukses: false, pesan: 'Komplain tidak ditemukan.' });
 

@@ -236,17 +236,21 @@ fun MemberHomeScreen(
                                 modifier = Modifier.fillMaxWidth()
                             ) { page ->
                                 val svc = state.services[page]
-                                val pageOffset = ((pagerState.currentPage - page) + pagerState.currentPageOffsetFraction).absoluteValue
-                                val scale = 1f - (pageOffset.coerceIn(0f, 1f) * 0.06f)
-                                val alpha = 1f - (pageOffset.coerceIn(0f, 1f) * 0.18f)
+                                val signedOffset = (pagerState.currentPage - page) + pagerState.currentPageOffsetFraction
+                                val pageOffset = signedOffset.absoluteValue.coerceIn(0f, 1f)
+                                val scale = 1f - (pageOffset * 0.10f)
+                                val alpha = 1f - (pageOffset * 0.22f)
 
                                 Box(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .height(210.dp)
+                                        .height(216.dp)
                                         .graphicsLayer {
+                                            cameraDistance = 14f * density
                                             scaleX = scale
                                             scaleY = scale
+                                            rotationY = signedOffset.coerceIn(-1f, 1f) * -13f
+                                            translationY = pageOffset * 16f
                                             this.alpha = alpha
                                         }
                                         .clip(RoundedCornerShape(24.dp))

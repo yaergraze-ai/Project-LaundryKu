@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Home,
@@ -11,7 +11,7 @@ import {
   LogOut,
   CheckCheck,
 } from 'lucide-react';
-import { BrandMark, SPRING_SNAPPY } from '../components/MotionPrimitives.jsx';
+import { AnimatedOutlet, BrandMark, SPRING_BOUNCY, SPRING_SNAPPY } from '../components/MotionPrimitives.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 import { api } from '../lib/api.js';
 import { formatDateTime } from '../lib/format.js';
@@ -92,9 +92,20 @@ export function MemberLayout() {
                 key={item.to}
                 to={item.to}
                 end={item.end}
-                className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}
+                className={({ isActive }) => `nav-link nav-has-pill ${isActive ? 'active' : ''}`}
               >
-                {item.label}
+                {({ isActive }) => (
+                  <>
+                    {isActive && (
+                      <motion.span
+                        layoutId="member-nav-pill"
+                        className="nav-liquid-pill"
+                        transition={SPRING_BOUNCY}
+                      />
+                    )}
+                    <span>{item.label}</span>
+                  </>
+                )}
               </NavLink>
             ))}
           </nav>
@@ -252,39 +263,62 @@ export function MemberLayout() {
 
       <main className="member-main">
         <div className="container">
-          <Outlet />
+          <AnimatedOutlet />
         </div>
       </main>
 
       {/* Floating Liquid-Glass Bottom Dock (Mobile / Narrow Tab <= 820px ONLY) */}
       <div className="mobile-dock-wrap no-print" role="navigation" aria-label="Navigasi bawah member">
         <div className="mobile-dock">
-          <NavLink to="/member" end className={({ isActive }) => `dock-item ${isActive ? 'active' : ''}`}>
-            <Home size={19} />
-            <span>Beranda</span>
+          <NavLink to="/member" end className={({ isActive }) => `dock-item nav-has-pill ${isActive ? 'active' : ''}`}>
+            {({ isActive }) => (
+              <>
+                {isActive && <motion.span layoutId="member-dock-pill" className="dock-liquid-pill" transition={SPRING_BOUNCY} />}
+                <motion.span animate={isActive ? { y: -2, scale: 1.12 } : { y: 0, scale: 1 }} transition={SPRING_BOUNCY}><Home size={19} /></motion.span>
+                <span>Beranda</span>
+              </>
+            )}
           </NavLink>
-          <NavLink to="/member/pesanan" className={({ isActive }) => `dock-item ${isActive ? 'active' : ''}`}>
-            <ShoppingBag size={19} />
-            <span>Pesanan</span>
+          <NavLink to="/member/pesanan" className={({ isActive }) => `dock-item nav-has-pill ${isActive ? 'active' : ''}`}>
+            {({ isActive }) => (
+              <>
+                {isActive && <motion.span layoutId="member-dock-pill" className="dock-liquid-pill" transition={SPRING_BOUNCY} />}
+                <motion.span animate={isActive ? { y: -2, scale: 1.12 } : { y: 0, scale: 1 }} transition={SPRING_BOUNCY}><ShoppingBag size={19} /></motion.span>
+                <span>Pesanan</span>
+              </>
+            )}
           </NavLink>
           <Link to="/member/pesan" className="dock-item" style={{ color: 'var(--brand-primary)', background: 'transparent' }} aria-label="Pesan Laundry Baru">
-            <motion.div whileTap={{ scale: 0.9 }} transition={SPRING_SNAPPY} className="dock-orb">
+            <motion.div whileHover={{ rotate: 90, scale: 1.08 }} whileTap={{ scale: 0.88 }} transition={SPRING_BOUNCY} className="dock-orb">
               <Plus size={25} strokeWidth={2.5} />
             </motion.div>
             <span style={{ marginTop: 2, fontWeight: 800 }}>Pesan</span>
           </Link>
-          <NavLink to="/member/chat" className={({ isActive }) => `dock-item ${isActive ? 'active' : ''}`}>
-            <MessageCircle size={19} />
-            <span>Chat</span>
+          <NavLink to="/member/chat" className={({ isActive }) => `dock-item nav-has-pill ${isActive ? 'active' : ''}`}>
+            {({ isActive }) => (
+              <>
+                {isActive && <motion.span layoutId="member-dock-pill" className="dock-liquid-pill" transition={SPRING_BOUNCY} />}
+                <motion.span animate={isActive ? { y: -2, scale: 1.12 } : { y: 0, scale: 1 }} transition={SPRING_BOUNCY}><MessageCircle size={19} /></motion.span>
+                <span>Chat</span>
+              </>
+            )}
           </NavLink>
           <NavLink
             to="/member/profil"
             className={({ isActive }) =>
-              `dock-item ${isActive || location.pathname.startsWith('/member/alamat') || location.pathname.startsWith('/member/komplain') ? 'active' : ''}`
+              `dock-item nav-has-pill ${isActive || location.pathname.startsWith('/member/alamat') || location.pathname.startsWith('/member/komplain') ? 'active' : ''}`
             }
           >
-            <User size={19} />
-            <span>Profil</span>
+            {({ isActive }) => {
+              const active = isActive || location.pathname.startsWith('/member/alamat') || location.pathname.startsWith('/member/komplain');
+              return (
+                <>
+                  {active && <motion.span layoutId="member-dock-pill" className="dock-liquid-pill" transition={SPRING_BOUNCY} />}
+                  <motion.span animate={active ? { y: -2, scale: 1.12 } : { y: 0, scale: 1 }} transition={SPRING_BOUNCY}><User size={19} /></motion.span>
+                  <span>Profil</span>
+                </>
+              );
+            }}
           </NavLink>
         </div>
       </div>

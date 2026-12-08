@@ -416,6 +416,20 @@ export async function applyMidtransTransactionStatus(orderId, txStatus, extra = 
   return Order.findById(orderId);
 }
 
+const MIDTRANS_TIMEOUT_MS = 12000;
+
+async function fetchMidtrans(httpClient, url, options = {}) {
+  const signal = options.signal || (typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(MIDTRANS_TIMEOUT_MS) : undefined);
+  try {
+    return await httpClient(url, signal ? { ...options, signal } : options);
+  } catch (err) {
+    if (err?.name === 'TimeoutError' || err?.name === 'AbortError') {
+      throw new AppError('Server pembayaran sedang lambat. Silakan coba beberapa saat lagi.', 504);
+    }
+    throw err;
+  }
+}
+
 export async function chargeOrder({ order, channel, actor, httpClient = fetch }) {
   if (order.paymentStatus === 'lunas') {
     throw new AppError('Pesanan ini sudah lunas.', 400);
@@ -473,11 +487,21 @@ export async function chargeOrder({ order, channel, actor, httpClient = fetch })
     throw new AppError('MIDTRANS_SERVER_KEY belum dikonfigurasi di server.', 500);
   }
 
+  const previousMidtransId = order.payment?.midtransOrderId || null;
   const midtransOrderId = `${order.ticketCode}-${Date.now().toString(36).toUpperCase()}`;
   const payload = buildMidtransPayload(order, channel, midtransOrderId, grandTotal);
   const authHeader = `Basic ${Buffer.from(`${serverKey}:`).toString('base64')}`;
 
-  const response = await httpClient(`${baseUrl}/v2/charge`, {
+  if (previousMidtransId && previousMidtransId !== midtransOrderId) {
+    // Best-effort cancel previous pending charge so customer cannot accidentally pay stale QR/VA
+    await fetchMidtrans(httpClient, `${baseUrl}/v2/${previousMidtransId}/cancel`, {
+      method: 'POST',
+      headers: { Accept: 'application/json', Authorization: authHeader },
+      signal: typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(4000) : undefined,
+    }).catch(() => {});
+  }
+
+  const response = await fetchMidtrans(httpClient, `${baseUrl}/v2/charge`, {
     method: 'POST',
     headers: {
       Accept: 'application/json',
@@ -508,6 +532,8 @@ export async function chargeOrder({ order, channel, actor, httpClient = fetch })
 
   const ttlMs = channel === 'qris' || channel === 'gopay' || channel === 'shopeepay' ? 15 * 60000 : 24 * 3600000;
 
+  const trackedIds = previousMidtransId ? [previousMidtransId, midtransOrderId] : [midtransOrderId];
+
   // Atomic update prevents an in-flight /v2/charge from overwriting a settled (lunas) webhook
   const updatedOrder = await Order.findOneAndUpdate(
     { _id: order._id, paymentStatus: { $ne: 'lunas' }, status: { $ne: 'dibatalkan' } },
@@ -534,6 +560,9 @@ export async function chargeOrder({ order, channel, actor, httpClient = fetch })
           paidAt: null,
           expiredAt: new Date(Date.now() + ttlMs),
         },
+      },
+      $addToSet: {
+        paymentHistoryIds: { $each: trackedIds },
       },
     },
     { new: true }
@@ -572,7 +601,7 @@ export async function syncPaymentStatus({ order, httpClient = fetch }) {
   }
 
   const authHeader = `Basic ${Buffer.from(`${serverKey}:`).toString('base64')}`;
-  const response = await httpClient(`${baseUrl}/v2/${order.payment.midtransOrderId}/status`, {
+  const response = await fetchMidtrans(httpClient, `${baseUrl}/v2/${order.payment.midtransOrderId}/status`, {
     method: 'GET',
     headers: {
       Accept: 'application/json',

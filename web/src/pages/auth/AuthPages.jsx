@@ -251,6 +251,11 @@ export function LoginPage() {
     setError('');
     try {
       const res = await api.post('/api/auth/google', { idToken: credential });
+      if (res.requires2FA || res.data?.requires2FA) {
+        setTwoFaChallenge(res.data);
+        showToast(res.pesan || 'Masukkan kode verifikasi 2 langkah.', 'info');
+        return;
+      }
       finishAuth(res.data.token, res.data.user, `Berhasil masuk sebagai ${res.data.user.name}`);
     } catch (err) {
       setError(err.message);

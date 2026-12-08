@@ -124,6 +124,7 @@ const orderSchema = new mongoose.Schema(
     pointsAwarded: { type: Boolean, default: false },
     hasReview: { type: Boolean, default: false },
     payment: { type: paymentSchema, default: () => ({}) },
+    paymentHistoryIds: { type: [String], default: [], index: true },
     statusHistory: { type: [statusHistorySchema], default: [] },
   },
   { timestamps: true }

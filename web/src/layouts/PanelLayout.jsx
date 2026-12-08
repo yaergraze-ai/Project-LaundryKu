@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
+import { Link, NavLink, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   LayoutGrid,
@@ -21,7 +21,7 @@ import {
   LogOut,
   ExternalLink,
 } from 'lucide-react';
-import { BrandMark, SPRING_GENTLE } from '../components/MotionPrimitives.jsx';
+import { AnimatedOutlet, BrandMark, SPRING_BOUNCY, SPRING_GENTLE } from '../components/MotionPrimitives.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 
 export function PanelLayout() {
@@ -136,10 +136,21 @@ export function PanelLayout() {
                     to={item.to}
                     end={item.end}
                     onClick={onItemClick}
-                    className={({ isActive }) => `panel-nav-item ${isActive ? 'active' : ''}`}
+                    className={({ isActive }) => `panel-nav-item nav-has-pill ${isActive ? 'active' : ''}`}
                   >
-                    <Icon size={17} />
-                    <span>{item.label}</span>
+                    {({ isActive }) => (
+                      <>
+                        {isActive && !onItemClick && (
+                          <motion.span
+                            layoutId="panel-sidebar-pill"
+                            className="panel-nav-pill"
+                            transition={SPRING_BOUNCY}
+                          />
+                        )}
+                        <Icon size={17} />
+                        <span>{item.label}</span>
+                      </>
+                    )}
                   </NavLink>
                 );
               })}
@@ -310,7 +321,7 @@ export function PanelLayout() {
         </header>
 
         <main className="panel-body">
-          <Outlet />
+          <AnimatedOutlet />
         </main>
       </div>
     </div>

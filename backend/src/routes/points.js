@@ -92,6 +92,7 @@ pointsRouter.post('/redeem', requireAuth, async (req, res, next) => {
         maxDiscount: reward.discountValue,
         quota: 1,
         usedCount: 0,
+        ownerId: req.user._id,
         expiresAt,
         isActive: true,
       });

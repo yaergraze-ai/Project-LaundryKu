@@ -7,10 +7,13 @@ import android.util.Base64
 import com.google.gson.Gson
 import java.security.KeyStore
 import java.security.MessageDigest
+import java.security.SecureRandom
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
+import javax.crypto.SecretKeyFactory
 import javax.crypto.spec.GCMParameterSpec
+import javax.crypto.spec.PBEKeySpec
 
 class SessionManager(context: Context) {
     private val prefs = context.getSharedPreferences("laundryku_secure_prefs", Context.MODE_PRIVATE)
@@ -34,8 +37,8 @@ class SessionManager(context: Context) {
         }
     }.getOrNull()
 
-    private fun encrypt(plain: String): String {
-        val key = getOrCreateKey() ?: return "PLAIN:$plain"
+    private fun encrypt(plain: String): String? {
+        val key = getOrCreateKey() ?: return null
         return runCatching {
             val cipher = Cipher.getInstance("AES/GCM/NoPadding")
             cipher.init(Cipher.ENCRYPT_MODE, key)
@@ -45,13 +48,12 @@ class SessionManager(context: Context) {
             System.arraycopy(iv, 0, combined, 0, iv.size)
             System.arraycopy(encrypted, 0, combined, iv.size, encrypted.size)
             "GCM:" + Base64.encodeToString(combined, Base64.NO_WRAP)
-        }.getOrElse { "PLAIN:$plain" }
+        }.getOrNull()
     }
 
     private fun decrypt(stored: String?): String? {
         if (stored.isNullOrBlank()) return null
-        if (stored.startsWith("PLAIN:")) return stored.removePrefix("PLAIN:")
-        if (!stored.startsWith("GCM:")) return stored
+        if (!stored.startsWith("GCM:")) return null
         val key = getOrCreateKey() ?: return null
         return runCatching {
             val raw = Base64.decode(stored.removePrefix("GCM:"), Base64.NO_WRAP)
@@ -64,20 +66,34 @@ class SessionManager(context: Context) {
         }.getOrNull()
     }
 
-    private fun hashPin(pin: String): String {
+    private fun legacySha256Pin(pin: String): String {
         val digest = MessageDigest.getInstance("SHA-256").digest("laundryku_pin_salt:$pin".toByteArray())
         return digest.joinToString("") { "%02x".format(it) }
     }
 
+    private fun pbkdf2Pin(pin: String, salt: ByteArray): ByteArray {
+        val spec = PBEKeySpec(pin.toCharArray(), salt, 65_536, 256)
+        return SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).encoded
+    }
+
+    private fun hashPin(pin: String): String {
+        val salt = ByteArray(16).also { SecureRandom().nextBytes(it) }
+        val hash = pbkdf2Pin(pin, salt)
+        return "PBKDF2:${Base64.encodeToString(salt, Base64.NO_WRAP)}:${Base64.encodeToString(hash, Base64.NO_WRAP)}"
+    }
+
     fun saveSession(token: String, user: UserDto) {
+        val encToken = encrypt(token) ?: return
+        val encUser = encrypt(gson.toJson(user)) ?: return
         prefs.edit()
-            .putString("token_enc", encrypt(token))
-            .putString("user_enc", encrypt(gson.toJson(user)))
+            .putString("token_enc", encToken)
+            .putString("user_enc", encUser)
             .apply()
     }
 
     fun updateToken(token: String) {
-        prefs.edit().putString("token_enc", encrypt(token)).apply()
+        val encToken = encrypt(token) ?: return
+        prefs.edit().putString("token_enc", encToken).apply()
     }
 
     fun getToken(): String? = decrypt(prefs.getString("token_enc", null))
@@ -99,7 +115,18 @@ class SessionManager(context: Context) {
 
     fun verifyAppPin(pin: String): Boolean {
         val saved = prefs.getString("app_pin_hash", null) ?: return true
-        return saved == hashPin(pin)
+        if (saved.startsWith("PBKDF2:")) {
+            val parts = saved.split(":")
+            if (parts.size != 3) return false
+            val salt = runCatching { Base64.decode(parts[1], Base64.NO_WRAP) }.getOrNull() ?: return false
+            val expected = runCatching { Base64.decode(parts[2], Base64.NO_WRAP) }.getOrNull() ?: return false
+            val actual = pbkdf2Pin(pin, salt)
+            return MessageDigest.isEqual(expected, actual)
+        }
+        // Migrate legacy SHA-256 PIN transparently once verified
+        val ok = MessageDigest.isEqual(saved.toByteArray(), legacySha256Pin(pin).toByteArray())
+        if (ok) prefs.edit().putString("app_pin_hash", hashPin(pin)).apply()
+        return ok
     }
 
     fun clear() {

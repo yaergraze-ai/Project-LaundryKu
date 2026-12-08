@@ -116,7 +116,9 @@ export function createWebhookRouter() {
         });
       }
 
-      const order = await Order.findOne({ 'payment.midtransOrderId': order_id });
+      const order = await Order.findOne({
+        $or: [{ 'payment.midtransOrderId': order_id }, { paymentHistoryIds: order_id }],
+      });
       if (!order) {
         return res.json({
           sukses: true,

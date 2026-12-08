@@ -4,10 +4,15 @@ import { Voucher } from '../models/Voucher.js';
 import { ActivityLog } from '../models/ActivityLog.js';
 import { requireAuth, optionalAuth, requireRole } from '../middleware/auth.js';
 
-export function calculateVoucherDiscount(voucher, subtotal) {
+export function calculateVoucherDiscount(voucher, subtotal, userId = null) {
   if (!voucher || !voucher.isActive) {
     const err = new Error('Voucher tidak ditemukan atau sudah tidak aktif.');
     err.status = 400;
+    throw err;
+  }
+  if (voucher.ownerId && (!userId || String(voucher.ownerId) !== String(userId))) {
+    const err = new Error('Voucher pribadi ini hanya dapat digunakan oleh pemilik poinnya.');
+    err.status = 403;
     throw err;
   }
   if (new Date(voucher.expiresAt) <= new Date()) {
@@ -47,7 +52,10 @@ export const vouchersRouter = express.Router();
 vouchersRouter.get('/', optionalAuth, async (req, res, next) => {
   try {
     const showAll = req.query.all === 'true' && ['admin', 'superadmin'].includes(req.user?.role);
-    const filter = showAll ? {} : { isActive: true, expiresAt: { $gt: new Date() } };
+    const ownerScope = req.user
+      ? { $or: [{ ownerId: null }, { ownerId: { $exists: false } }, { ownerId: req.user._id }] }
+      : { $or: [{ ownerId: null }, { ownerId: { $exists: false } }] };
+    const filter = showAll ? {} : { isActive: true, expiresAt: { $gt: new Date() }, ...ownerScope };
     const vouchers = await Voucher.find(filter).sort({ createdAt: -1 });
     return res.json({
       sukses: true,
@@ -60,7 +68,7 @@ vouchersRouter.get('/', optionalAuth, async (req, res, next) => {
   }
 });
 
-vouchersRouter.post('/validate', async (req, res, next) => {
+vouchersRouter.post('/validate', optionalAuth, async (req, res, next) => {
   try {
     const code = String(req.body?.code || '').trim().toUpperCase();
     const subtotal = Number(req.body?.subtotal || 0);
@@ -69,7 +77,7 @@ vouchersRouter.post('/validate', async (req, res, next) => {
     }
 
     const voucher = await Voucher.findOne({ code });
-    const { discountAmount } = calculateVoucherDiscount(voucher, subtotal);
+    const { discountAmount } = calculateVoucherDiscount(voucher, subtotal, req.user?._id || null);
 
     return res.json({
       sukses: true,

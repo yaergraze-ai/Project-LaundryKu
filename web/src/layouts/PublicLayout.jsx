@@ -1,8 +1,8 @@
 import React, { useState } from 'react';
-import { Link, NavLink, Outlet } from 'react-router-dom';
+import { Link, NavLink } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Menu, X, MapPin, Clock, Phone, Plus, ArrowRight } from 'lucide-react';
-import { BrandMark, SpringButton, SPRING_GENTLE } from '../components/MotionPrimitives.jsx';
+import { AnimatedOutlet, BrandMark, SpringButton, SPRING_BOUNCY, SPRING_GENTLE } from '../components/MotionPrimitives.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 import { roleHomePath } from '../lib/format.js';
 
@@ -36,9 +36,20 @@ export function PublicLayout() {
                 <NavLink
                   key={item.to}
                   to={item.to}
-                  className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}
+                  className={({ isActive }) => `nav-link nav-has-pill ${isActive ? 'active' : ''}`}
                 >
-                  {item.label}
+                  {({ isActive }) => (
+                    <>
+                      {isActive && (
+                        <motion.span
+                          layoutId="public-nav-pill"
+                          className="nav-liquid-pill"
+                          transition={SPRING_BOUNCY}
+                        />
+                      )}
+                      <span>{item.label}</span>
+                    </>
+                  )}
                 </NavLink>
               )
             )}
@@ -156,7 +167,7 @@ export function PublicLayout() {
       </header>
 
       <main style={{ flex: 1 }}>
-        <Outlet />
+        <AnimatedOutlet />
       </main>
 
       <footer
