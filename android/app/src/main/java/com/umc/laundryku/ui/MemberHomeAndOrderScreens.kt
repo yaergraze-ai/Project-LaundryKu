@@ -802,37 +802,14 @@ fun CreateOrderScreen(
                                         }
 
                                         if (pickupCourier || deliverCourier) {
-                                            val km = haversineKmFromOutlet(pickupLat, pickupLng)
-                                            Row(
-                                                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(ForestTealTint).padding(11.dp),
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                            ) {
-                                                Icon(Icons.Default.LocationOn, null, tint = ForestTeal, modifier = Modifier.size(18.dp))
-                                                Text("Titik Peta Cirebon · $km km dari Outlet Kesambi", fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = ForestTeal)
-                                            }
-
-                                            Text("Pilih Area Cepat Cirebon atau Geser Pin Peta:", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = InkMuted)
-                                            LazyRow(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                                                items(CIREBON_LANDMARKS) { lm ->
-                                                    SuggestionChip(
-                                                        onClick = {
-                                                            pickupLat = lm.lat
-                                                            pickupLng = lm.lng
-                                                            address = lm.address
-                                                        },
-                                                        label = { Text(lm.label, fontSize = 11.5.sp) }
-                                                    )
-                                                }
-                                            }
-
-                                            InteractiveCirebonMap(
+                                            ShopeeLocationPicker(
                                                 lat = pickupLat,
                                                 lng = pickupLng,
-                                                height = 195.dp,
-                                                onPinMoved = { newLat, newLng ->
+                                                mapHeight = 200.dp,
+                                                onLocationResolved = { newLat, newLng, resolvedAddr, _ ->
                                                     pickupLat = newLat
                                                     pickupLng = newLng
+                                                    if (resolvedAddr.isNotBlank()) address = resolvedAddr
                                                 }
                                             )
 
@@ -856,7 +833,7 @@ fun CreateOrderScreen(
                                             OutlinedTextField(
                                                 value = address,
                                                 onValueChange = { address = it },
-                                                label = { Text("Alamat Lengkap Penjemputan") },
+                                                label = { Text("Alamat Lengkap Penjemputan (otomatis dari peta)") },
                                                 shape = RoundedCornerShape(14.dp),
                                                 modifier = Modifier.fillMaxWidth()
                                             )

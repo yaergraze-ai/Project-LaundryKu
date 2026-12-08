@@ -579,12 +579,13 @@ export function AddressesPage() {
             <MapPicker
               lat={form.lat}
               lng={form.lng}
-              onChange={({ lat, lng, address }) =>
+              onChange={({ lat, lng, address, district }) =>
                 setForm((prev) => ({
                   ...prev,
                   lat,
                   lng,
                   fullAddress: address || prev.fullAddress,
+                  district: district || prev.district,
                 }))
               }
             />

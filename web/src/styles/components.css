@@ -952,6 +952,13 @@ body {
   0% { background-position: 200% 0; }
   100% { background-position: -200% 0; }
 }
+@keyframes spinIcon {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+.spin-icon {
+  animation: spinIcon 0.9s linear infinite;
+}
 .skeleton-shimmer {
   background: linear-gradient(90deg, #ECEAE4 25%, #F6F4EF 50%, #ECEAE4 75%);
   background-size: 220% 100%;

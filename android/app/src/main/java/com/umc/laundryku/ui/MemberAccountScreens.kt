@@ -193,6 +193,7 @@ fun MemberAddressesScreen(
     var recipient by remember { mutableStateOf(user?.name ?: "") }
     var phone by remember { mutableStateOf(user?.phone ?: "") }
     var fullAddress by remember { mutableStateOf("") }
+    var district by remember { mutableStateOf("Cirebon") }
     var notes by remember { mutableStateOf("") }
     var lat by remember { mutableStateOf(-6.732023) }
     var lng by remember { mutableStateOf(108.552316) }
@@ -268,30 +269,27 @@ fun MemberAddressesScreen(
                 subtitle = "Geser pin peta atau pilih landmark Cirebon untuk akurasi kurir",
                 tone = HeroTone.EMERALD
             )
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                items(CIREBON_LANDMARKS) { lm ->
-                    SuggestionChip(
-                        onClick = { lat = lm.lat; lng = lm.lng; fullAddress = lm.address },
-                        label = { Text(lm.label, fontSize = 11.sp, fontWeight = FontWeight.SemiBold) }
-                    )
-                }
-            }
-            InteractiveCirebonMap(
+            ShopeeLocationPicker(
                 lat = lat,
                 lng = lng,
-                height = 165.dp,
-                onPinMoved = { newLat, newLng -> lat = newLat; lng = newLng }
+                mapHeight = 185.dp,
+                onLocationResolved = { newLat, newLng, addr, dist ->
+                    lat = newLat
+                    lng = newLng
+                    if (addr.isNotBlank()) fullAddress = addr
+                    if (dist.isNotBlank()) district = dist
+                }
             )
             OutlinedTextField(value = label, onValueChange = { label = it }, label = { Text("Label (Rumah / Kos / Kantor)") }, shape = RoundedCornerShape(16.dp), singleLine = true, modifier = Modifier.fillMaxWidth())
             OutlinedTextField(value = recipient, onValueChange = { recipient = it }, label = { Text("Nama Penerima") }, shape = RoundedCornerShape(16.dp), singleLine = true, modifier = Modifier.fillMaxWidth())
             OutlinedTextField(value = phone, onValueChange = { phone = it }, label = { Text("Nomor HP / WhatsApp") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone), shape = RoundedCornerShape(16.dp), singleLine = true, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(value = fullAddress, onValueChange = { fullAddress = it }, label = { Text("Alamat Lengkap") }, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(value = notes, onValueChange = { notes = it }, label = { Text("Patokan Rumah (Opsional)") }, shape = RoundedCornerShape(16.dp), singleLine = true, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(value = fullAddress, onValueChange = { fullAddress = it }, label = { Text("Alamat Lengkap (terisi otomatis dari peta)") }, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(value = notes, onValueChange = { notes = it }, label = { Text("Patokan Rumah / No. Pagar (Opsional)") }, shape = RoundedCornerShape(16.dp), singleLine = true, modifier = Modifier.fillMaxWidth())
             SpringPrimaryButton(
                 text = "Simpan Alamat",
                 onClick = {
                     onAddAddress(
-                        AddressPayload(label, recipient, phone, fullAddress, "Cirebon", notes, lat, lng, user?.addresses.isNullOrEmpty())
+                        AddressPayload(label, recipient, phone, fullAddress, district.ifBlank { "Cirebon" }, notes, lat, lng, user?.addresses.isNullOrEmpty())
                     ) {
                         addOpen = false; fullAddress = ""; notes = ""
                     }

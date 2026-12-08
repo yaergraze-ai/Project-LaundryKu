@@ -1,8 +1,12 @@
 package com.umc.laundryku.ui
 
+import android.Manifest
 import android.content.ClipboardManager
 import android.content.Context
 import android.graphics.Bitmap
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
@@ -46,10 +50,15 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Backspace
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentPaste
 import androidx.compose.material.icons.filled.Key
+import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.MyLocation
+import androidx.compose.material.icons.filled.NearMe
 import androidx.compose.material.icons.filled.Remove
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
@@ -60,6 +69,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
@@ -105,6 +115,8 @@ import com.google.zxing.EncodeHintType
 import com.google.zxing.qrcode.QRCodeWriter
 import com.umc.laundryku.R
 import com.umc.laundryku.data.ChannelMetaDto
+import com.umc.laundryku.data.LocationHelper
+import com.umc.laundryku.data.PlaceSuggestion
 import com.umc.laundryku.ui.theme.*
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -1297,17 +1309,26 @@ private fun worldTileToLatLng(tx: Double, ty: Double, zoom: Int): Pair<Double, D
 fun InteractiveCirebonMap(
     lat: Double,
     lng: Double,
-    height: Dp = 200.dp,
+    height: Dp = 205.dp,
+    locatingGps: Boolean = false,
+    onRequestGps: (() -> Unit)? = null,
     onPinMoved: (Double, Double) -> Unit
 ) {
     var zoom by remember { mutableStateOf(15) }
     var boxSize by remember { mutableStateOf(IntSize(600, 400)) }
+    var isDragging by remember { mutableStateOf(false) }
     val density = LocalDensity.current
     val tileDp = 256.dp
     val tilePx = with(density) { tileDp.toPx() }
     val currentLat by rememberUpdatedState(lat)
     val currentLng by rememberUpdatedState(lng)
     val currentOnMove by rememberUpdatedState(onPinMoved)
+
+    val pinLift by animateDpAsState(
+        targetValue = if (isDragging) (-10).dp else 0.dp,
+        animationSpec = spring(dampingRatio = 0.62f, stiffness = Spring.StiffnessMedium),
+        label = "map-pin-lift"
+    )
 
     val (worldX, worldY) = latLngToWorldTile(lat, lng, zoom)
     val centerTileX = floor(worldX).toInt()
@@ -1333,7 +1354,11 @@ fun InteractiveCirebonMap(
                 }
             }
             .pointerInput(zoom) {
-                detectDragGestures { change, dragAmount ->
+                detectDragGestures(
+                    onDragStart = { isDragging = true },
+                    onDragEnd = { isDragging = false },
+                    onDragCancel = { isDragging = false }
+                ) { change, dragAmount ->
                     change.consume()
                     val (wx, wy) = latLngToWorldTile(currentLat, currentLng, zoom)
                     val (nLat, nLng) = worldTileToLatLng(
@@ -1375,18 +1400,33 @@ fun InteractiveCirebonMap(
             }
         }
 
-        // Center Forest Teal Pin Marker
-        Box(
+        // Shopee-Style Center Floating Pin Marker with lift-when-dragging spring
+        Column(
             modifier = Modifier
                 .align(Alignment.Center)
-                .size(34.dp)
-                .shadow(8.dp, CircleShape)
-                .clip(CircleShape)
-                .background(ForestTeal)
-                .border(3.dp, PureWhite, CircleShape),
-            contentAlignment = Alignment.Center
+                .offset(y = (-14).dp),
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Icon(Icons.Default.Star, null, tint = PureWhite, modifier = Modifier.size(16.dp))
+            Box(
+                modifier = Modifier
+                    .offset(y = pinLift)
+                    .size(36.dp)
+                    .shadow(10.dp, CircleShape, ambientColor = ForestTeal, spotColor = ForestTeal)
+                    .clip(CircleShape)
+                    .background(Brush.linearGradient(listOf(ForestTealBright, ForestTeal)))
+                    .border(3.dp, PureWhite, CircleShape),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(Icons.Default.LocationOn, null, tint = PureWhite, modifier = Modifier.size(19.dp))
+            }
+            Box(
+                modifier = Modifier
+                    .padding(top = 2.dp)
+                    .width(if (isDragging) 14.dp else 10.dp)
+                    .height(4.dp)
+                    .clip(CircleShape)
+                    .background(Color(0x4511181C))
+            )
         }
 
         // Zoom + / - Controls top-right
@@ -1400,7 +1440,7 @@ fun InteractiveCirebonMap(
                     .shadow(4.dp, RoundedCornerShape(10.dp))
                     .clip(RoundedCornerShape(10.dp))
                     .background(PureWhite)
-                    .clickable { zoom = (zoom + 1).coerceAtMost(17) },
+                    .clickable { zoom = (zoom + 1).coerceAtMost(18) },
                 contentAlignment = Alignment.Center
             ) { Icon(Icons.Default.Add, "Zoom In", tint = InkPrimary, modifier = Modifier.size(17.dp)) }
             Box(
@@ -1414,20 +1454,317 @@ fun InteractiveCirebonMap(
             ) { Icon(Icons.Default.Remove, "Zoom Out", tint = InkPrimary, modifier = Modifier.size(17.dp)) }
         }
 
+        // Floating Shopee-Style Circular "My Location" GPS Crosshair Button bottom-right
+        if (onRequestGps != null) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(10.dp)
+                    .size(40.dp)
+                    .shadow(8.dp, CircleShape, ambientColor = ForestTeal)
+                    .clip(CircleShape)
+                    .background(PureWhite)
+                    .border(1.dp, Color(0x28156156), CircleShape)
+                    .clickable(enabled = !locatingGps) { onRequestGps() },
+                contentAlignment = Alignment.Center
+            ) {
+                if (locatingGps) {
+                    CircularProgressIndicator(modifier = Modifier.size(18.dp), color = ForestTeal, strokeWidth = 2.dp)
+                } else {
+                    Icon(Icons.Default.MyLocation, "Lokasi Saat Ini", tint = ForestTeal, modifier = Modifier.size(20.dp))
+                }
+            }
+        }
+
         // Bottom coordinates badge
         Box(
             modifier = Modifier
                 .align(Alignment.BottomStart)
                 .padding(10.dp)
                 .clip(RoundedCornerShape(99.dp))
-                .background(Color(0xD9FFFFFF))
+                .background(Color(0xE0FFFFFF))
                 .padding(horizontal = 10.dp, vertical = 4.dp)
         ) {
             Text(
-                text = "Geser/ketuk peta · ${String.format(java.util.Locale.US, "%.4f", lat)}, ${String.format(java.util.Locale.US, "%.4f", lng)}",
+                text = "Geser / ketuk peta · ${String.format(java.util.Locale.US, "%.4f", lat)}, ${String.format(java.util.Locale.US, "%.4f", lng)}",
                 fontSize = 10.5.sp,
                 fontWeight = FontWeight.Bold,
                 color = InkPrimary
+            )
+        }
+    }
+}
+
+/* Complete Shopee-Style Location Picker: 1-Tap Current GPS + Live Search + Drag-to-AutoFill Address */
+@Composable
+fun ShopeeLocationPicker(
+    lat: Double,
+    lng: Double,
+    mapHeight: Dp = 205.dp,
+    onLocationResolved: (lat: Double, lng: Double, address: String, district: String) -> Unit
+) {
+    val context = LocalContext.current
+    val haptic = LocalHapticFeedback.current
+    val scope = rememberCoroutineScope()
+
+    var locating by remember { mutableStateOf(false) }
+    var resolving by remember { mutableStateOf(false) }
+    var resolvedPreview by remember { mutableStateOf("") }
+    var gpsError by remember { mutableStateOf<String?>(null) }
+
+    var searchQuery by remember { mutableStateOf("") }
+    var searching by remember { mutableStateOf(false) }
+    var suggestions by remember { mutableStateOf<List<PlaceSuggestion>>(emptyList()) }
+    var pendingPinRev by remember { mutableStateOf<Pair<Double, Double>?>(null) }
+
+    val latestCallback by rememberUpdatedState(onLocationResolved)
+
+    fun triggerGpsFetch() {
+        scope.launch {
+            locating = true
+            gpsError = null
+            val coords = LocationHelper.getCurrentDeviceLocation(context)
+            if (coords == null) {
+                locating = false
+                gpsError = "GPS belum aktif atau sinyal lokasi tidak ditemukan. Aktifkan GPS perangkat atau geser pin di peta."
+                Toast.makeText(context, "Aktifkan GPS perangkat atau geser pin di peta.", Toast.LENGTH_SHORT).show()
+                return@launch
+            }
+            val (gLat, gLng) = coords
+            resolving = true
+            val resolved = LocationHelper.reverseGeocodeIndonesian(context, gLat, gLng)
+            resolving = false
+            locating = false
+            resolvedPreview = resolved.address
+            latestCallback(resolved.lat, resolved.lng, resolved.address, resolved.district)
+            Toast.makeText(context, "Lokasi saat ini berhasil dipasang!", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    val permLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestMultiplePermissions()
+    ) { grants ->
+        val ok = grants[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
+            grants[Manifest.permission.ACCESS_COARSE_LOCATION] == true
+        if (ok) {
+            triggerGpsFetch()
+        } else {
+            gpsError = "Izin lokasi ditolak. Aktifkan izin lokasi di Pengaturan HP atau pilih titik di peta."
+            Toast.makeText(context, "Izin lokasi diperlukan untuk mendeteksi posisi saat ini.", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    fun requestCurrentGps() {
+        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+        if (LocationHelper.hasLocationPermission(context)) {
+            triggerGpsFetch()
+        } else {
+            permLauncher.launch(
+                arrayOf(
+                    Manifest.permission.ACCESS_FINE_LOCATION,
+                    Manifest.permission.ACCESS_COARSE_LOCATION
+                )
+            )
+        }
+    }
+
+    // Debounced reverse-geocoding when user drags/taps pin on map
+    LaunchedEffect(pendingPinRev) {
+        val pair = pendingPinRev ?: return@LaunchedEffect
+        delay(450)
+        resolving = true
+        val resolved = LocationHelper.reverseGeocodeIndonesian(context, pair.first, pair.second)
+        resolving = false
+        resolvedPreview = resolved.address
+        latestCallback(resolved.lat, resolved.lng, resolved.address, resolved.district)
+    }
+
+    // Debounced live address search
+    LaunchedEffect(searchQuery) {
+        val q = searchQuery.trim()
+        if (q.length < 3) {
+            suggestions = emptyList()
+            searching = false
+            return@LaunchedEffect
+        }
+        delay(450)
+        searching = true
+        suggestions = LocationHelper.searchAddressIndonesia(q)
+        searching = false
+    }
+
+    val km = haversineKmFromOutlet(lat, lng)
+
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        // 1. Shopee-Style Prominent "Gunakan Lokasi Saat Ini" Card Button
+        Surface(
+            shape = RoundedCornerShape(16.dp),
+            color = ForestTealTint,
+            border = BorderStroke(1.2.dp, Color(0x45156156)),
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(16.dp))
+                .clickable(enabled = !locating) { requestCurrentGps() }
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 13.dp, vertical = 11.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(11.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(38.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Brush.linearGradient(listOf(ForestTealBright, ForestTeal))),
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (locating) {
+                        CircularProgressIndicator(modifier = Modifier.size(18.dp), color = PureWhite, strokeWidth = 2.dp)
+                    } else {
+                        Icon(Icons.Default.MyLocation, null, tint = PureWhite, modifier = Modifier.size(20.dp))
+                    }
+                }
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                    Text(
+                        if (locating) "Mendeteksi Lokasi Saat Ini..." else "Gunakan Lokasi Saat Ini",
+                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = 13.5.sp,
+                        color = ForestTealDark
+                    )
+                    Text(
+                        "Otomatis deteksi GPS & isi alamat lengkap",
+                        fontSize = 11.5.sp,
+                        color = InkSecondary
+                    )
+                }
+                Icon(Icons.Default.NearMe, null, tint = ForestTeal, modifier = Modifier.size(18.dp))
+            }
+        }
+
+        gpsError?.let { err ->
+            Text(err, fontSize = 11.5.sp, color = Terracotta, fontWeight = FontWeight.SemiBold)
+        }
+
+        // 2. Live Search Box ("Cari nama jalan, gedung, atau perumahan...")
+        OutlinedTextField(
+            value = searchQuery,
+            onValueChange = { searchQuery = it },
+            placeholder = { Text("Cari jalan, gedung, atau perumahan...", fontSize = 13.sp, color = InkMuted) },
+            leadingIcon = { Icon(Icons.Default.Search, null, tint = ForestTeal, modifier = Modifier.size(19.dp)) },
+            trailingIcon = {
+                when {
+                    searching -> CircularProgressIndicator(modifier = Modifier.size(16.dp), color = ForestTeal, strokeWidth = 2.dp)
+                    searchQuery.isNotEmpty() -> IconButton(onClick = { searchQuery = ""; suggestions = emptyList() }) {
+                        Icon(Icons.Default.Close, "Hapus", tint = InkMuted, modifier = Modifier.size(18.dp))
+                    }
+                }
+            },
+            singleLine = true,
+            shape = RoundedCornerShape(14.dp),
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedBorderColor = ForestTeal,
+                unfocusedBorderColor = HairlineBorder,
+                focusedContainerColor = PureWhite,
+                unfocusedContainerColor = Color(0xFFF6F5F1)
+            ),
+            modifier = Modifier.fillMaxWidth()
+        )
+
+        AnimatedVisibility(visible = suggestions.isNotEmpty()) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(PureWhite)
+                    .border(1.dp, HairlineBorder, RoundedCornerShape(16.dp))
+                    .padding(6.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                suggestions.forEach { s ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable {
+                                resolvedPreview = s.address
+                                latestCallback(s.lat, s.lng, s.address, s.district)
+                                searchQuery = ""
+                                suggestions = emptyList()
+                            }
+                            .padding(horizontal = 10.dp, vertical = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(9.dp),
+                        verticalAlignment = Alignment.Top
+                    ) {
+                        Icon(Icons.Default.LocationOn, null, tint = ForestTeal, modifier = Modifier.size(17.dp).padding(top = 2.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(s.title, fontWeight = FontWeight.Bold, fontSize = 13.sp, color = InkPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(s.address, fontSize = 11.5.sp, color = InkMuted, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                }
+            }
+        }
+
+        // 3. Quick Cirebon Area Chips
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            items(CIREBON_LANDMARKS) { lm ->
+                SuggestionChip(
+                    onClick = {
+                        resolvedPreview = lm.address
+                        latestCallback(lm.lat, lm.lng, lm.address, "Cirebon")
+                    },
+                    label = { Text(lm.label, fontSize = 11.sp, fontWeight = FontWeight.SemiBold) }
+                )
+            }
+        }
+
+        // 4. Interactive Retina Map + Floating GPS Crosshair
+        InteractiveCirebonMap(
+            lat = lat,
+            lng = lng,
+            height = mapHeight,
+            locatingGps = locating,
+            onRequestGps = { requestCurrentGps() },
+            onPinMoved = { newLat, newLng ->
+                latestCallback(newLat, newLng, "", "")
+                pendingPinRev = newLat to newLng
+            }
+        )
+
+        // 5. Live Resolved Address Preview Strip
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(14.dp))
+                .background(Color(0xFFF6F5F1))
+                .border(1.dp, HairlineBorder, RoundedCornerShape(14.dp))
+                .padding(horizontal = 12.dp, vertical = 9.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            if (resolving) {
+                CircularProgressIndicator(modifier = Modifier.size(15.dp), color = ForestTeal, strokeWidth = 2.dp)
+            } else {
+                Icon(Icons.Default.LocationOn, null, tint = ForestTeal, modifier = Modifier.size(16.dp))
+            }
+            Text(
+                text = when {
+                    resolving -> "Mengambil nama jalan otomatis..."
+                    resolvedPreview.isNotBlank() -> resolvedPreview
+                    else -> "Geser pin atau ketuk Gunakan Lokasi Saat Ini"
+                },
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = InkPrimary,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
+            )
+            Text(
+                text = "$km km",
+                fontSize = 11.5.sp,
+                fontWeight = FontWeight.ExtraBold,
+                color = ForestTeal
             )
         }
     }
