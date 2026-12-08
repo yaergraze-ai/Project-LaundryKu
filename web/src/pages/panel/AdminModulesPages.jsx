@@ -1,20 +1,39 @@
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useEffect, useRef, useState, useCallback } from 'react';
 import { Plus, Trash2, Send, Star, MessageCircle } from 'lucide-react';
 import { PageTransition, SpringButton, BottomSheetModal, EmptyState } from '../../components/MotionPrimitives.jsx';
 import { api } from '../../lib/api.js';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { useToast } from '../../context/ToastContext.jsx';
-import { formatDateTime, formatRupiah } from '../../lib/format.js';
+import { formatDateTime, formatRupiah, formatShortDate } from '../../lib/format.js';
+
+function defaultVoucherExpiry() {
+  const d = new Date(Date.now() + 90 * 86400000);
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta' }).format(d);
+}
+
+const EMPTY_VOUCHER_FORM = () => ({
+  code: '',
+  title: '',
+  discountType: 'percent',
+  discountValue: 15,
+  minOrder: 25000,
+  maxDiscount: 20000,
+  quota: 100,
+  expiresAt: defaultVoucherExpiry(),
+});
 
 export function VouchersPage() {
   const { showToast } = useToast();
   const [vouchers, setVouchers] = useState([]);
   const [open, setOpen] = useState(false);
-  const [form, setForm] = useState({ code: '', title: '', discountType: 'percent', discountValue: 15, minOrder: 25000, maxDiscount: 20000, quota: 100 });
+  const [form, setForm] = useState(EMPTY_VOUCHER_FORM);
 
   const load = useCallback(() => {
-    api.get('/api/vouchers?all=true').then((r) => setVouchers(r.data || [])).catch(() => {});
-  }, []);
+    api
+      .get('/api/vouchers?all=true')
+      .then((r) => setVouchers(r.data || []))
+      .catch((err) => showToast(err.message || 'Gagal memuat daftar voucher.', 'error'));
+  }, [showToast]);
 
   useEffect(() => {
     load();
@@ -26,7 +45,17 @@ export function VouchersPage() {
       await api.post('/api/vouchers', form);
       showToast('Voucher baru berhasil dibuat.');
       setOpen(false);
-      setForm({ code: '', title: '', discountType: 'percent', discountValue: 15, minOrder: 25000, maxDiscount: 20000, quota: 100 });
+      setForm(EMPTY_VOUCHER_FORM());
+      load();
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+  };
+
+  const toggleVoucherActive = async (v) => {
+    try {
+      await api.put(`/api/vouchers/${v._id}`, { isActive: !v.isActive });
+      showToast(`Voucher ${v.code} ${!v.isActive ? 'diaktifkan' : 'dinonaktifkan'}.`);
       load();
     } catch (err) {
       showToast(err.message, 'error');
@@ -55,24 +84,37 @@ export function VouchersPage() {
         </div>
 
         <div className="grid-3">
-          {vouchers.map((v) => (
-            <div key={v._id} className="surface-card-sm" style={{ padding: 18, display: 'flex', flexDirection: 'column', gap: 6 }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <strong style={{ fontSize: 18, color: 'var(--brand-primary)' }}>{v.code}</strong>
-                <span className="badge badge-teal">{v.usedCount}/{v.quota}</span>
+          {vouchers.map((v) => {
+            const expired = v.expiresAt && new Date(v.expiresAt) < new Date();
+            return (
+              <div key={v._id} className="surface-card-sm" style={{ padding: 18, display: 'flex', flexDirection: 'column', gap: 6, opacity: v.isActive && !expired ? 1 : 0.72 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                  <strong style={{ fontSize: 18, color: 'var(--brand-primary)' }}>{v.code}</strong>
+                  <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+                    <span className={`badge ${expired ? 'badge-danger' : v.isActive ? 'badge-success' : 'badge-neutral'}`}>
+                      {expired ? 'Kedaluwarsa' : v.isActive ? 'Aktif' : 'Nonaktif'}
+                    </span>
+                    <span className="badge badge-teal">{v.usedCount}/{v.quota}</span>
+                  </div>
+                </div>
+                <div style={{ fontWeight: 700, fontSize: 14.5 }}>{v.title}</div>
+                <div style={{ fontSize: 13, color: 'var(--ink-secondary)' }}>
+                  Diskon: {v.discountType === 'percent' ? `${v.discountValue}% (maks ${formatRupiah(v.maxDiscount)})` : formatRupiah(v.discountValue)}
+                </div>
+                <div style={{ fontSize: 12.5, color: 'var(--ink-muted)' }}>
+                  Min. order {formatRupiah(v.minOrder)} {v.expiresAt ? `· s.d. ${formatShortDate(v.expiresAt)}` : ''}
+                </div>
+                <div style={{ display: 'flex', gap: 8, marginTop: 10, flexWrap: 'wrap' }}>
+                  <button type="button" className="btn btn-secondary btn-sm" onClick={() => toggleVoucherActive(v)}>
+                    {v.isActive ? 'Nonaktifkan' : 'Aktifkan'}
+                  </button>
+                  <button type="button" className="btn btn-danger btn-sm" onClick={() => handleDelete(v._id)}>
+                    <Trash2 size={14} /> Hapus
+                  </button>
+                </div>
               </div>
-              <div style={{ fontWeight: 700, fontSize: 14.5 }}>{v.title}</div>
-              <div style={{ fontSize: 13, color: 'var(--ink-secondary)' }}>
-                Diskon: {v.discountType === 'percent' ? `${v.discountValue}% (maks ${formatRupiah(v.maxDiscount)})` : formatRupiah(v.discountValue)}
-              </div>
-              <div style={{ fontSize: 12.5, color: 'var(--ink-muted)' }}>Min. order {formatRupiah(v.minOrder)}</div>
-              <div style={{ marginTop: 10 }}>
-                <button type="button" className="btn btn-danger btn-sm" onClick={() => handleDelete(v._id)}>
-                  <Trash2 size={14} /> Hapus
-                </button>
-              </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
 
         <BottomSheetModal open={open} onClose={() => setOpen(false)} title="Buat Voucher Promo Baru">
@@ -97,15 +139,25 @@ export function VouchersPage() {
             <div className="grid-3">
               <div className="field-group">
                 <label className="field-label">Nilai Diskon</label>
-                <input type="number" required className="field-input" value={form.discountValue} onChange={(e) => setForm({ ...form, discountValue: Number(e.target.value) })} />
+                <input type="number" min="1" required className="field-input" value={form.discountValue} onChange={(e) => setForm({ ...form, discountValue: Number(e.target.value) })} />
               </div>
               <div className="field-group">
                 <label className="field-label">Min. Transaksi</label>
-                <input type="number" required className="field-input" value={form.minOrder} onChange={(e) => setForm({ ...form, minOrder: Number(e.target.value) })} />
+                <input type="number" min="0" required className="field-input" value={form.minOrder} onChange={(e) => setForm({ ...form, minOrder: Number(e.target.value) })} />
               </div>
               <div className="field-group">
                 <label className="field-label">Maks. Potongan</label>
-                <input type="number" required className="field-input" value={form.maxDiscount} onChange={(e) => setForm({ ...form, maxDiscount: Number(e.target.value) })} />
+                <input type="number" min="0" required className="field-input" value={form.maxDiscount} onChange={(e) => setForm({ ...form, maxDiscount: Number(e.target.value) })} />
+              </div>
+            </div>
+            <div className="grid-2">
+              <div className="field-group">
+                <label className="field-label">Kuota Penggunaan</label>
+                <input type="number" min="1" required className="field-input" value={form.quota} onChange={(e) => setForm({ ...form, quota: Number(e.target.value) })} />
+              </div>
+              <div className="field-group">
+                <label className="field-label">Berlaku Sampai</label>
+                <input type="date" required className="field-input" value={form.expiresAt} onChange={(e) => setForm({ ...form, expiresAt: e.target.value })} />
               </div>
             </div>
             <SpringButton type="submit" className="btn btn-primary btn-block" style={{ marginTop: 6 }}>Simpan Voucher</SpringButton>
@@ -117,14 +169,19 @@ export function VouchersPage() {
 }
 
 export function UsersPage() {
+  const { user: currentUser } = useAuth();
   const { showToast } = useToast();
   const [users, setUsers] = useState([]);
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState({ name: '', email: '', phone: '', password: '', role: 'staf' });
+  const isSuperadmin = currentUser?.role === 'superadmin';
 
   const load = useCallback(() => {
-    api.get('/api/users').then((r) => setUsers(r.data || [])).catch(() => {});
-  }, []);
+    api
+      .get('/api/users')
+      .then((r) => setUsers(r.data || []))
+      .catch((err) => showToast(err.message || 'Gagal memuat data pengguna.', 'error'));
+  }, [showToast]);
 
   useEffect(() => {
     load();
@@ -192,9 +249,11 @@ export function UsersPage() {
                     Buka Kunci
                   </button>
                 )}
-                <button type="button" className="btn btn-secondary btn-sm" onClick={() => toggleActive(u)}>
-                  {u.isActive ? 'Nonaktifkan' : 'Aktifkan'}
-                </button>
+                {u._id !== currentUser?._id && (isSuperadmin || u.role !== 'superadmin') && (
+                  <button type="button" className="btn btn-secondary btn-sm" onClick={() => toggleActive(u)}>
+                    {u.isActive ? 'Nonaktifkan' : 'Aktifkan'}
+                  </button>
+                )}
               </div>
             </div>
           ))}
@@ -217,7 +276,7 @@ export function UsersPage() {
                   <option value="staf">Staf Outlet</option>
                   <option value="kurir">Kurir</option>
                   <option value="admin">Admin</option>
-                  <option value="superadmin">Superadmin</option>
+                  {isSuperadmin && <option value="superadmin">Superadmin</option>}
                   <option value="member">Member</option>
                 </select>
               </div>
@@ -247,18 +306,23 @@ export function ChatInboxPage() {
   const [messages, setMessages] = useState([]);
   const [reply, setReply] = useState('');
 
+  const activeKeyRef = useRef('');
+  activeKeyRef.current = activeKey;
+
   const loadThreads = useCallback(async () => {
     const res = await api.get('/api/chat/threads');
     const list = res.data || [];
     setThreads(list);
-    if (!activeKey && list[0]) setActiveKey(list[0].threadKey);
-  }, [activeKey]);
+    if (!activeKeyRef.current && list[0]) setActiveKey(list[0].threadKey);
+  }, []);
 
   useEffect(() => {
-    loadThreads().catch(() => {});
-    const t = setInterval(() => loadThreads().catch(() => {}), 8000);
+    loadThreads().catch((err) => showToast(err.message || 'Gagal memuat percakapan.', 'error'));
+    const t = setInterval(() => {
+      if (!document.hidden) loadThreads().catch(() => {});
+    }, 8000);
     return () => clearInterval(t);
-  }, [loadThreads]);
+  }, [loadThreads, showToast]);
 
   useEffect(() => {
     if (!activeKey) return;
@@ -266,7 +330,9 @@ export function ChatInboxPage() {
       api.get(`/api/chat/messages?threadKey=${encodeURIComponent(activeKey)}`).then((r) => setMessages(r.data || [])).catch(() => {});
     };
     fetchMsgs();
-    const timer = setInterval(fetchMsgs, 6000);
+    const timer = setInterval(() => {
+      if (!document.hidden) fetchMsgs();
+    }, 6000);
     return () => clearInterval(timer);
   }, [activeKey]);
 
@@ -360,8 +426,11 @@ export function ReviewsPage() {
   const [replyText, setReplyText] = useState('');
 
   const load = useCallback(() => {
-    api.get('/api/reviews').then((r) => setReviews(r.data || [])).catch(() => {});
-  }, []);
+    api
+      .get('/api/reviews')
+      .then((r) => setReviews(r.data || []))
+      .catch((err) => showToast(err.message || 'Gagal memuat ulasan.', 'error'));
+  }, [showToast]);
 
   useEffect(() => {
     load();
@@ -461,10 +530,14 @@ export function ReviewsPage() {
 }
 
 export function ActivityLogsPage() {
+  const { showToast } = useToast();
   const [logs, setLogs] = useState([]);
   useEffect(() => {
-    api.get('/api/dashboard/logs').then((r) => setLogs(r.data || [])).catch(() => {});
-  }, []);
+    api
+      .get('/api/dashboard/logs')
+      .then((r) => setLogs(r.data || []))
+      .catch((err) => showToast(err.message || 'Gagal memuat riwayat aktivitas.', 'error'));
+  }, [showToast]);
 
   return (
     <PageTransition>
@@ -495,8 +568,11 @@ export function OutletsPage() {
   const [form, setForm] = useState({ code: '', name: '', address: '', phone: '081122000001', openHours: '07.00 – 21.00 WIB', isMain: false });
 
   const load = useCallback(() => {
-    api.get('/api/outlets/all').then((r) => setOutlets(r.data || [])).catch(() => {});
-  }, []);
+    api
+      .get('/api/outlets/all')
+      .then((r) => setOutlets(r.data || []))
+      .catch((err) => showToast(err.message || 'Gagal memuat cabang outlet.', 'error'));
+  }, [showToast]);
 
   useEffect(() => {
     load();

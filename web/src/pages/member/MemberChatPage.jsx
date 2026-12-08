@@ -31,7 +31,9 @@ export function MemberChatPage() {
 
   useEffect(() => {
     loadMessages();
-    const timer = setInterval(loadMessages, 6000);
+    const timer = setInterval(() => {
+      if (!document.hidden) loadMessages();
+    }, 6000);
     return () => clearInterval(timer);
   }, [threadKey]);
 

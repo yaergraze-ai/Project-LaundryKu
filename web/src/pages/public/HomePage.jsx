@@ -30,7 +30,7 @@ export function HomePage() {
   const [services, setServices] = useState([]);
   const [reviews, setReviews] = useState([]);
   const [ratingSummary, setRatingSummary] = useState({ averageRating: 4.9, totalReviews: 0 });
-  const [quickTicket, setQuickTicket] = useState('LDR-261207-4821');
+  const [quickTicket, setQuickTicket] = useState('');
 
   useEffect(() => {
     api.get('/api/services').then((r) => setServices(r.data || [])).catch(() => {});

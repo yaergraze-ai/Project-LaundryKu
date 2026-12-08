@@ -13,7 +13,7 @@ import { formatDateTime } from '../../lib/format.js';
 
 const STATUS_META = {
   terbuka: { label: 'Menunggu Outlet', badge: 'badge-terracotta' },
-  diproses: { label: 'Sedang Ditangani', badge: 'badge-warning' },
+  diproses: { label: 'Sedang Ditangani', badge: 'badge-warn' },
   selesai: { label: 'Selesai', badge: 'badge-success' },
 };
 

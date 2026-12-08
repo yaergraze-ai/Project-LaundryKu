@@ -100,15 +100,26 @@ export function CourierTasksPage() {
     }
   };
 
-  const filtered = tasks.filter((t) => {
-    if (filter === 'pickup') return ['menunggu_jemput', 'dijemput_kurir'].includes(t.status);
-    if (filter === 'deliver') return ['siap_antar', 'diantar_kurir'].includes(t.status);
+  const courierTasks = tasks.filter(
+    (t) =>
+      t.status !== 'dibatalkan' &&
+      (t.pickupType === 'pickup_courier' || t.deliveryType === 'deliver_courier' || Boolean(t.courierId))
+  );
+
+  const filtered = courierTasks.filter((t) => {
+    if (filter === 'pickup') {
+      return (t.status === 'menunggu_jemput' && t.pickupType === 'pickup_courier') || t.status === 'dijemput_kurir';
+    }
+    if (filter === 'deliver') {
+      return (t.status === 'siap_antar' && t.deliveryType === 'deliver_courier') || t.status === 'diantar_kurir';
+    }
     if (filter === 'done') return t.status === 'selesai';
-    return t.status !== 'dibatalkan';
+    return true;
   });
 
   const isOnline = user?.courierAvailable !== false;
   const isOutletAdmin = ['admin', 'superadmin', 'staf'].includes(user?.role);
+  const canDrive = ['kurir', 'admin', 'superadmin'].includes(user?.role);
 
   return (
     <PageTransition>
@@ -205,12 +216,12 @@ export function CourierTasksPage() {
                 </div>
 
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, paddingTop: 8, borderTop: '1px solid var(--border-hairline)' }}>
-                  {o.status === 'menunggu_jemput' && (
+                  {canDrive && o.status === 'menunggu_jemput' && o.pickupType === 'pickup_courier' && (
                     <SpringButton className="btn btn-primary btn-sm" onClick={() => updateStatus(o._id, 'dijemput_kurir')}>
                       <Truck size={14} /> Ambil & Jemput
                     </SpringButton>
                   )}
-                  {o.status === 'dijemput_kurir' && (
+                  {canDrive && o.status === 'dijemput_kurir' && (
                     <>
                       <SpringButton className="btn btn-primary btn-sm" onClick={() => updateStatus(o._id, 'antrean_cuci')}>
                         <CheckCircle2 size={14} /> Serahkan ke Outlet
@@ -220,7 +231,7 @@ export function CourierTasksPage() {
                       </SpringButton>
                     </>
                   )}
-                  {o.status === 'siap_antar' && (
+                  {canDrive && o.status === 'siap_antar' && o.deliveryType === 'deliver_courier' && (
                     <SpringButton className="btn btn-primary btn-sm" onClick={() => updateStatus(o._id, 'diantar_kurir')}>
                       <Truck size={14} /> Mulai Antar ke Pelanggan
                     </SpringButton>
@@ -230,7 +241,7 @@ export function CourierTasksPage() {
                       <Banknote size={14} /> Terima Tunai COD Lunas
                     </SpringButton>
                   )}
-                  {o.status === 'diantar_kurir' && (
+                  {canDrive && o.status === 'diantar_kurir' && (
                     <>
                       <SpringButton
                         className="btn btn-primary btn-sm"
@@ -243,6 +254,11 @@ export function CourierTasksPage() {
                         <RotateCcw size={14} /> Lepas Tugas
                       </SpringButton>
                     </>
+                  )}
+                  {!canDrive && o.courierName && (
+                    <span style={{ fontSize: 12, color: 'var(--ink-muted)', fontWeight: 600 }}>
+                      Kurir: {o.courierName}
+                    </span>
                   )}
                 </div>
               </div>

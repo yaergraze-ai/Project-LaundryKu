@@ -3,11 +3,13 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { Search, CheckCircle2, ShieldCheck } from 'lucide-react';
 import { PageTransition, SpringButton } from '../../components/MotionPrimitives.jsx';
 import { api } from '../../lib/api.js';
-import { formatDateTime, formatRupiah, ORDER_STATUS_META, PAYMENT_STATUS_META } from '../../lib/format.js';
+import { useAuth } from '../../context/AuthContext.jsx';
+import { formatDateTime, formatRupiah, ORDER_STATUS_META, PAYMENT_STATUS_META, roleHomePath } from '../../lib/format.js';
 
 export function TrackOrderPage() {
+  const { isAuthenticated, user } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
-  const initialCode = searchParams.get('code') || 'LDR-261207-4821';
+  const initialCode = searchParams.get('code') || '';
   const [ticket, setTicket] = useState(initialCode);
   const [order, setOrder] = useState(null);
   const [error, setError] = useState('');
@@ -130,8 +132,10 @@ export function TrackOrderPage() {
               <ShieldCheck size={16} /> Privasi Terjaga · Email & alamat pribadi pelanggan disembunyikan
             </div>
 
-            <Link to="/masuk">
-              <SpringButton className="btn btn-secondary btn-block">Masuk untuk Kelola Pesanan</SpringButton>
+            <Link to={isAuthenticated ? roleHomePath(user?.role) : '/masuk'}>
+              <SpringButton className="btn btn-secondary btn-block">
+                {isAuthenticated ? 'Buka Dashboard Saya' : 'Masuk untuk Kelola Pesanan'}
+              </SpringButton>
             </Link>
           </div>
         )}

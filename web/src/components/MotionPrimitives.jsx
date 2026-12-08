@@ -169,10 +169,27 @@ export function SegmentedControl({ options, value, onChange, layoutId = 'seg-pil
 }
 
 export function BottomSheetModal({ open, onClose, title, subtitle, children, maxWidth = 560 }) {
+  useEffect(() => {
+    if (!open) return undefined;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') onClose?.();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [open, onClose]);
+
   return (
     <AnimatePresence>
       {open && (
         <div
+          className="modal-portal-wrap"
+          role="dialog"
+          aria-modal="true"
           style={{
             position: 'fixed',
             inset: 0,
@@ -184,6 +201,7 @@ export function BottomSheetModal({ open, onClose, title, subtitle, children, max
           }}
         >
           <motion.div
+            className="no-print"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
@@ -200,7 +218,7 @@ export function BottomSheetModal({ open, onClose, title, subtitle, children, max
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 24, scale: 0.96 }}
             transition={SPRING_BOUNCY}
-            className="surface-card"
+            className="surface-card modal-sheet-card"
             style={{
               position: 'relative',
               zIndex: 2,
@@ -211,7 +229,7 @@ export function BottomSheetModal({ open, onClose, title, subtitle, children, max
               padding: 24,
             }}
           >
-            <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12, marginBottom: 18 }}>
+            <div className="no-print" style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12, marginBottom: 18 }}>
               <div>
                 <h3 style={{ margin: 0, fontSize: 19, fontWeight: 800 }}>{title}</h3>
                 {subtitle && <p style={{ margin: '4px 0 0', fontSize: 13.5, color: 'var(--ink-muted)' }}>{subtitle}</p>}

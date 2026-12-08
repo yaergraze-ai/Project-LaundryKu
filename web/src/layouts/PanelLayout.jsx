@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
@@ -15,6 +15,7 @@ import {
   Wallet,
   ShieldAlert,
   Store,
+  User,
   Menu,
   X,
   LogOut,
@@ -27,6 +28,20 @@ export function PanelLayout() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
   const [drawerOpen, setDrawerOpen] = useState(false);
+
+  useEffect(() => {
+    if (!drawerOpen) return undefined;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') setDrawerOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [drawerOpen]);
 
   const role = user?.role || 'staf';
   const isAdmin = role === 'admin' || role === 'superadmin';
@@ -41,8 +56,8 @@ export function PanelLayout() {
               { to: '/panel/pesanan', label: 'Antrean Cucian', icon: ClipboardList },
             ]
           : []),
-        ...(role === 'kurir' || isAdmin
-          ? [{ to: '/panel/kurir', label: 'Tugas Kurir', icon: Truck }]
+        ...(role === 'kurir' || role === 'staf' || isAdmin
+          ? [{ to: '/panel/kurir', label: role === 'staf' ? 'Kurir & COD' : 'Tugas Kurir', icon: Truck }]
           : []),
         ...(isAdmin || role === 'staf'
           ? [
@@ -82,6 +97,10 @@ export function PanelLayout() {
           },
         ]
       : []),
+    {
+      label: 'AKUN',
+      items: [{ to: '/panel/profil', label: 'Profil & Keamanan', icon: User }],
+    },
   ].filter((g) => g.items.length > 0);
 
   const roleLabel = {
@@ -147,36 +166,50 @@ export function PanelLayout() {
             gap: 10,
           }}
         >
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
-            <div
-              style={{
-                width: 34,
-                height: 34,
-                borderRadius: 999,
-                background: 'var(--brand-tint)',
-                color: 'var(--brand-primary)',
-                fontWeight: 800,
-                fontSize: 12,
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                flexShrink: 0,
-              }}
-            >
-              {initials}
-            </div>
+          <Link
+            to="/panel/profil"
+            onClick={onItemClick}
+            style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0, flex: 1 }}
+            title="Buka Profil & Keamanan"
+          >
+            {user?.avatarUrl ? (
+              <img
+                src={user.avatarUrl}
+                alt={user?.name || roleLabel}
+                style={{ width: 34, height: 34, borderRadius: 999, objectFit: 'cover', flexShrink: 0 }}
+              />
+            ) : (
+              <div
+                style={{
+                  width: 34,
+                  height: 34,
+                  borderRadius: 999,
+                  background: 'var(--brand-tint)',
+                  color: 'var(--brand-primary)',
+                  fontWeight: 800,
+                  fontSize: 12,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  flexShrink: 0,
+                }}
+              >
+                {initials}
+              </div>
+            )}
             <div style={{ minWidth: 0 }}>
               <div style={{ fontSize: 13, fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                {roleLabel}
+                {user?.name || roleLabel}
               </div>
               <div style={{ fontSize: 11, color: 'var(--ink-muted)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                {user?.email}
+                {roleLabel}
               </div>
             </div>
-          </div>
+          </Link>
           <button
             type="button"
             onClick={() => {
+              setDrawerOpen(false);
               logout();
               navigate('/masuk');
             }}
@@ -270,7 +303,9 @@ export function PanelLayout() {
           </div>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
-            <span className="badge badge-teal">Outlet Cirebon</span>
+            <Link to="/panel/profil" className="badge badge-teal" title="Profil & Keamanan Akun">
+              {user?.name?.split(' ')[0] || roleLabel}
+            </Link>
           </div>
         </header>
 

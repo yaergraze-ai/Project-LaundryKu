@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
@@ -66,6 +66,7 @@ export function OrderWizardPage() {
 
   const [voucherInput, setVoucherInput] = useState(searchParams.get('voucher') || '');
   const [appliedVoucher, setAppliedVoucher] = useState(null);
+  const autoVoucherAppliedRef = useRef(false);
   const [selectedChannel, setSelectedChannel] = useState('qris');
   const [submitting, setSubmitting] = useState(false);
 
@@ -98,8 +99,8 @@ export function OrderWizardPage() {
         setOutlets(list);
         if (list[0]?._id && list[0]._id !== 'default-kesambi') setSelectedOutletId(list[0]._id);
       }),
-    ]).catch(() => {});
-  }, [searchParams]);
+    ]).catch((err) => showToast(err.message || 'Gagal memuat data layanan.', 'error'));
+  }, [searchParams, showToast]);
 
   const updateQty = (svc, delta) => {
     setCart((prev) => {
@@ -169,6 +170,21 @@ export function OrderWizardPage() {
     }
   };
 
+  useEffect(() => {
+    const paramVoucher = searchParams.get('voucher')?.trim().toUpperCase();
+    if (step === 3 && paramVoucher && subtotal > 0 && !appliedVoucher && !autoVoucherAppliedRef.current) {
+      autoVoucherAppliedRef.current = true;
+      api
+        .post('/api/vouchers/validate', { code: paramVoucher, subtotal })
+        .then((res) => {
+          setVoucherInput(paramVoucher);
+          setAppliedVoucher(res.data);
+          showToast(res.pesan);
+        })
+        .catch(() => {});
+    }
+  }, [step, subtotal, appliedVoucher, searchParams, showToast]);
+
   const handleCheckout = async () => {
     if (selectedItems.length === 0) {
       showToast('Pilih minimal 1 layanan terlebih dahulu.', 'error');
@@ -198,17 +214,19 @@ export function OrderWizardPage() {
       });
       const order = orderRes.data;
 
+      let payFailed = false;
       try {
         await api.post(`/api/payments/orders/${order._id}/pay`, { channel: selectedChannel });
       } catch (payErr) {
+        payFailed = true;
         showToast(payErr.message || 'Pesanan dibuat. Lanjutkan pembayaran di halaman tagihan.', 'info');
       }
 
       if (selectedChannel === 'cod') {
-        showToast(`Pesanan ${order.ticketCode} berhasil dibuat (COD Tunai).`);
+        if (!payFailed) showToast(`Pesanan ${order.ticketCode} berhasil dibuat (COD Tunai).`);
         navigate(`/member/pesanan/${order._id}`);
       } else {
-        showToast(`Pesanan ${order.ticketCode} dibuat! Selesaikan pembayaran Anda.`);
+        if (!payFailed) showToast(`Pesanan ${order.ticketCode} dibuat! Selesaikan pembayaran Anda.`);
         navigate(`/member/bayar/${order._id}`);
       }
     } catch (err) {

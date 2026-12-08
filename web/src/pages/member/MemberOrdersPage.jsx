@@ -10,9 +10,11 @@ import {
   EmptyState,
 } from '../../components/MotionPrimitives.jsx';
 import { api } from '../../lib/api.js';
+import { useToast } from '../../context/ToastContext.jsx';
 import { formatDateTime, formatRupiah } from '../../lib/format.js';
 
 export function MemberOrdersPage() {
+  const { showToast } = useToast();
   const [orders, setOrders] = useState([]);
   const [tab, setTab] = useState('all');
   const [query, setQuery] = useState('');
@@ -22,9 +24,9 @@ export function MemberOrdersPage() {
     api
       .get('/api/orders')
       .then((r) => setOrders(r.data || []))
-      .catch(() => {})
+      .catch((err) => showToast(err.message || 'Gagal memuat daftar pesanan.', 'error'))
       .finally(() => setLoading(false));
-  }, []);
+  }, [showToast]);
 
   const filtered = orders.filter((o) => {
     if (tab === 'aktif' && ['selesai', 'dibatalkan'].includes(o.status)) return false;

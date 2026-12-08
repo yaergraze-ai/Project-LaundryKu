@@ -948,10 +948,24 @@ body {
   scroll-snap-align: start;
 }
 
-/* Print-only Digital Receipt */
+/* Print-only Digital Receipt & Bag Label */
 @media print {
   body { background: #fff !important; }
   .no-print { display: none !important; }
+  .modal-portal-wrap {
+    position: static !important;
+    inset: auto !important;
+    padding: 0 !important;
+    display: block !important;
+  }
+  .modal-sheet-card {
+    box-shadow: none !important;
+    border: none !important;
+    background: transparent !important;
+    max-height: none !important;
+    overflow: visible !important;
+    padding: 0 !important;
+  }
   .receipt-printable {
     box-shadow: none !important;
     border: 1px dashed #333 !important;

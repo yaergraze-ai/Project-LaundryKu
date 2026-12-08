@@ -8,13 +8,15 @@ import { useAuth } from '../../context/AuthContext.jsx';
 
 export function ServicesPage() {
   const { isAuthenticated } = useAuth();
+  const [allServices, setAllServices] = useState([]);
   const [services, setServices] = useState([]);
   const [addons, setAddons] = useState([]);
   const [category, setCategory] = useState('all');
   const [query, setQuery] = useState('');
+  const [debouncedQuery, setDebouncedQuery] = useState('');
   const [loading, setLoading] = useState(true);
 
-  // Public price & shipping estimator
+  // Public price & shipping estimator (decoupled from filtered catalog)
   const [calcSvcId, setCalcSvcId] = useState('');
   const [calcQty, setCalcQty] = useState(3);
   const [calcAddons, setCalcAddons] = useState([]);
@@ -23,20 +25,32 @@ export function ServicesPage() {
   const [estimate, setEstimate] = useState(null);
 
   useEffect(() => {
+    const t = setTimeout(() => setDebouncedQuery(query.trim()), 280);
+    return () => clearTimeout(t);
+  }, [query]);
+
+  useEffect(() => {
+    api
+      .get('/api/services')
+      .then((res) => {
+        const list = res.data || [];
+        setAllServices(list);
+        if (list[0]) setCalcSvcId((prev) => prev || list[0]._id);
+      })
+      .catch(() => {});
+  }, []);
+
+  useEffect(() => {
     setLoading(true);
     const params = new URLSearchParams();
     if (category !== 'all') params.set('category', category);
-    if (query.trim()) params.set('q', query.trim());
+    if (debouncedQuery) params.set('q', debouncedQuery);
     api
       .get(`/api/services?${params.toString()}`)
-      .then((res) => {
-        const list = res.data || [];
-        setServices(list);
-        if (list[0]) setCalcSvcId((prev) => prev || list[0]._id);
-      })
+      .then((res) => setServices(res.data || []))
       .catch(() => {})
       .finally(() => setLoading(false));
-  }, [category, query]);
+  }, [category, debouncedQuery]);
 
   useEffect(() => {
     api.get('/api/orders/addons').then((r) => setAddons(r.data || [])).catch(() => {});
@@ -59,6 +73,10 @@ export function ServicesPage() {
     setCalcAddons((prev) => (prev.includes(code) ? prev.filter((c) => c !== code) : [...prev, code]));
   };
 
+  const activeCalcSvc = allServices.find((s) => s._id === calcSvcId);
+  const calcStep = activeCalcSvc?.unit === 'kg' ? 0.5 : 1;
+  const calcMin = activeCalcSvc?.unit === 'kg' ? 0.5 : 1;
+
   const catOptions = Object.entries(CATEGORY_LABELS).map(([value, label]) => ({ value, label }));
 
   return (
@@ -75,7 +93,7 @@ export function ServicesPage() {
         </div>
 
         {/* Public Quick Price & Shipping Estimator */}
-        {services.length > 0 && (
+        {allServices.length > 0 && (
           <AnimatedCard className="surface-card" style={{ padding: 20, marginBottom: 26 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12 }}>
               <Calculator size={18} color="var(--brand-primary)" />
@@ -85,8 +103,19 @@ export function ServicesPage() {
               <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                 <div className="field-group">
                   <label className="field-label">Pilih Paket Layanan</label>
-                  <select className="field-select" value={calcSvcId} onChange={(e) => setCalcSvcId(e.target.value)}>
-                    {services.map((s) => (
+                  <select
+                    className="field-select"
+                    value={calcSvcId}
+                    onChange={(e) => {
+                      const nextId = e.target.value;
+                      const nextSvc = allServices.find((s) => s._id === nextId);
+                      setCalcSvcId(nextId);
+                      if (nextSvc && nextSvc.unit !== 'kg') {
+                        setCalcQty((q) => Math.max(1, Math.round(q)));
+                      }
+                    }}
+                  >
+                    {allServices.map((s) => (
                       <option key={s._id} value={s._id}>
                         {s.name} — {formatRupiah(s.price)}/{s.unit}
                       </option>
@@ -96,11 +125,11 @@ export function ServicesPage() {
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>
                   <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--ink-secondary)' }}>Perkiraan Berat / Jumlah:</span>
                   <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
-                    <button type="button" className="btn btn-secondary btn-sm" onClick={() => setCalcQty((q) => Math.max(0.5, Number((q - 0.5).toFixed(1))))}>
+                    <button type="button" className="btn btn-secondary btn-sm" onClick={() => setCalcQty((q) => Math.max(calcMin, Number((q - calcStep).toFixed(1))))}>
                       <Minus size={14} />
                     </button>
-                    <strong className="tabular" style={{ minWidth: 52, textAlign: 'center' }}>{calcQty}</strong>
-                    <button type="button" className="btn btn-secondary btn-sm" onClick={() => setCalcQty((q) => Number((q + 0.5).toFixed(1)))}>
+                    <strong className="tabular" style={{ minWidth: 64, textAlign: 'center' }}>{calcQty} {activeCalcSvc?.unit || ''}</strong>
+                    <button type="button" className="btn btn-secondary btn-sm" onClick={() => setCalcQty((q) => Number((q + calcStep).toFixed(1)))}>
                       <Plus size={14} />
                     </button>
                   </div>

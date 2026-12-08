@@ -254,6 +254,13 @@ export function ProfilePage() {
     if (activeSheet === 'sessions') loadSessions();
   }, [activeSheet, loadSessions]);
 
+  const isMember = user?.role === 'member';
+  const roleBadgeLabel = {
+    superadmin: 'SUPERADMIN',
+    admin: 'ADMIN OUTLET',
+    staf: 'STAF OUTLET',
+    kurir: 'KURIR ANTAR-JEMPUT',
+  }[user?.role];
   const initials = (user?.name || 'M').split(' ').map((w) => w[0]).slice(0, 2).join('').toUpperCase();
   const points = user?.points || 0;
   const target = points >= 500 ? 1000 : points >= 100 ? 500 : 100;
@@ -262,10 +269,12 @@ export function ProfilePage() {
 
   const handleAvatarFile = (e) => {
     const file = e.target.files?.[0];
+    e.target.value = '';
     if (!file) return;
     const reader = new FileReader();
     reader.onload = () => {
       const img = new Image();
+      img.onerror = () => showToast('File gambar tidak valid atau rusak.', 'error');
       img.onload = async () => {
         const canvas = document.createElement('canvas');
         const size = 200;
@@ -528,21 +537,34 @@ export function ProfilePage() {
             </div>
           </div>
 
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 18, gap: 8, flexWrap: 'wrap' }}>
-            <span style={{ padding: '4px 11px', borderRadius: 99, background: 'rgba(255,255,255,0.14)', fontSize: 11, fontWeight: 800, letterSpacing: '0.07em', textTransform: 'uppercase' }}>
-              {(user?.tier || 'Bronze').toUpperCase()} MEMBER
-            </span>
-            <Link to="/member/poin" style={{ fontSize: 13, fontWeight: 700, color: '#78DFCA' }}>
-              {points} Poin · Tukar Hadiah →
-            </Link>
-          </div>
+          {isMember ? (
+            <>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 18, gap: 8, flexWrap: 'wrap' }}>
+                <span style={{ padding: '4px 11px', borderRadius: 99, background: 'rgba(255,255,255,0.14)', fontSize: 11, fontWeight: 800, letterSpacing: '0.07em', textTransform: 'uppercase' }}>
+                  {(user?.tier || 'Bronze').toUpperCase()} MEMBER
+                </span>
+                <Link to="/member/poin" style={{ fontSize: 13, fontWeight: 700, color: '#78DFCA' }}>
+                  {points} Poin · Tukar Hadiah →
+                </Link>
+              </div>
 
-          <div style={{ marginTop: 10, height: 6, borderRadius: 99, background: 'rgba(255,255,255,0.16)', overflow: 'hidden' }}>
-            <div style={{ width: `${pct}%`, height: '100%', background: '#78DFCA', borderRadius: 99 }} />
-          </div>
-          <div style={{ fontSize: 11.5, opacity: 0.72, marginTop: 8 }}>
-            Parfum pilihan: {user?.preferences?.scent || 'Sakura Lembut'} · +1 poin tiap Rp 1.000 lunas
-          </div>
+              <div style={{ marginTop: 10, height: 6, borderRadius: 99, background: 'rgba(255,255,255,0.16)', overflow: 'hidden' }}>
+                <div style={{ width: `${pct}%`, height: '100%', background: '#78DFCA', borderRadius: 99 }} />
+              </div>
+              <div style={{ fontSize: 11.5, opacity: 0.72, marginTop: 8 }}>
+                Parfum pilihan: {user?.preferences?.scent || 'Sakura Lembut'} · +1 poin tiap Rp 1.000 lunas
+              </div>
+            </>
+          ) : (
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 16, gap: 8, flexWrap: 'wrap' }}>
+              <span style={{ padding: '4px 11px', borderRadius: 99, background: 'rgba(255,255,255,0.14)', fontSize: 11, fontWeight: 800, letterSpacing: '0.07em', textTransform: 'uppercase' }}>
+                {roleBadgeLabel || 'TIM OPERASIONAL'}
+              </span>
+              <span style={{ fontSize: 12, opacity: 0.78 }}>
+                Kelola sandi, 2FA, email & sesi perangkat aktif
+              </span>
+            </div>
+          )}
         </div>
 
         {/* Account & Laundry Preferences Group */}
@@ -560,57 +582,61 @@ export function ProfilePage() {
             <ChevronRight size={17} color="var(--ink-muted)" />
           </button>
 
-          <Link to="/member/poin" className="ios-grouped-row">
-            <div style={{ display: 'flex', alignItems: 'center', gap: 13 }}>
-              <div style={{ width: 38, height: 38, borderRadius: 12, background: '#FFF4E5', color: '#B4690E', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                <Gift size={18} />
-              </div>
-              <div>
-                <div style={{ fontWeight: 700, fontSize: 14.5 }}>Poin & Tukar Voucher ({points} Poin)</div>
-                <div style={{ fontSize: 12.5, color: 'var(--ink-muted)' }}>Lihat riwayat poin dan tukar diskon cucian</div>
-              </div>
-            </div>
-            <ChevronRight size={17} color="var(--ink-muted)" />
-          </Link>
+          {isMember && (
+            <>
+              <Link to="/member/poin" className="ios-grouped-row">
+                <div style={{ display: 'flex', alignItems: 'center', gap: 13 }}>
+                  <div style={{ width: 38, height: 38, borderRadius: 12, background: '#FFF4E5', color: '#B4690E', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                    <Gift size={18} />
+                  </div>
+                  <div>
+                    <div style={{ fontWeight: 700, fontSize: 14.5 }}>Poin & Tukar Voucher ({points} Poin)</div>
+                    <div style={{ fontSize: 12.5, color: 'var(--ink-muted)' }}>Lihat riwayat poin dan tukar diskon cucian</div>
+                  </div>
+                </div>
+                <ChevronRight size={17} color="var(--ink-muted)" />
+              </Link>
 
-          <button type="button" className="ios-grouped-row" onClick={() => setActiveSheet('prefs')}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 13 }}>
-              <div style={{ width: 38, height: 38, borderRadius: 12, background: 'var(--brand-tint)', color: 'var(--brand-primary)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                <Sliders size={18} />
-              </div>
-              <div>
-                <div style={{ fontWeight: 700, fontSize: 14.5 }}>Preferensi Parfum & Notifikasi</div>
-                <div style={{ fontSize: 12.5, color: 'var(--ink-muted)' }}>Parfum: {user?.preferences?.scent || 'Sakura Lembut'}</div>
-              </div>
-            </div>
-            <ChevronRight size={17} color="var(--ink-muted)" />
-          </button>
+              <button type="button" className="ios-grouped-row" onClick={() => setActiveSheet('prefs')}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 13 }}>
+                  <div style={{ width: 38, height: 38, borderRadius: 12, background: 'var(--brand-tint)', color: 'var(--brand-primary)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                    <Sliders size={18} />
+                  </div>
+                  <div>
+                    <div style={{ fontWeight: 700, fontSize: 14.5 }}>Preferensi Parfum & Notifikasi</div>
+                    <div style={{ fontSize: 12.5, color: 'var(--ink-muted)' }}>Parfum: {user?.preferences?.scent || 'Sakura Lembut'}</div>
+                  </div>
+                </div>
+                <ChevronRight size={17} color="var(--ink-muted)" />
+              </button>
 
-          <Link to="/member/alamat" className="ios-grouped-row">
-            <div style={{ display: 'flex', alignItems: 'center', gap: 13 }}>
-              <div style={{ width: 38, height: 38, borderRadius: 12, background: 'var(--brand-tint)', color: 'var(--brand-primary)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                <MapPin size={18} />
-              </div>
-              <div>
-                <div style={{ fontWeight: 700, fontSize: 14.5 }}>Buku Alamat ({user?.addresses?.length || 0})</div>
-                <div style={{ fontSize: 12.5, color: 'var(--ink-muted)' }}>Kelola alamat penjemputan & pin peta</div>
-              </div>
-            </div>
-            <ChevronRight size={17} color="var(--ink-muted)" />
-          </Link>
+              <Link to="/member/alamat" className="ios-grouped-row">
+                <div style={{ display: 'flex', alignItems: 'center', gap: 13 }}>
+                  <div style={{ width: 38, height: 38, borderRadius: 12, background: 'var(--brand-tint)', color: 'var(--brand-primary)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                    <MapPin size={18} />
+                  </div>
+                  <div>
+                    <div style={{ fontWeight: 700, fontSize: 14.5 }}>Buku Alamat ({user?.addresses?.length || 0})</div>
+                    <div style={{ fontSize: 12.5, color: 'var(--ink-muted)' }}>Kelola alamat penjemputan & pin peta</div>
+                  </div>
+                </div>
+                <ChevronRight size={17} color="var(--ink-muted)" />
+              </Link>
 
-          <Link to="/member/komplain" className="ios-grouped-row">
-            <div style={{ display: 'flex', alignItems: 'center', gap: 13 }}>
-              <div style={{ width: 38, height: 38, borderRadius: 12, background: '#FFF4E5', color: '#B4690E', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                <ShieldAlert size={18} />
-              </div>
-              <div>
-                <div style={{ fontWeight: 700, fontSize: 14.5 }}>Komplain & Garansi</div>
-                <div style={{ fontSize: 12.5, color: 'var(--ink-muted)' }}>Klaim garansi cuci ulang & diskusi langsung</div>
-              </div>
-            </div>
-            <ChevronRight size={17} color="var(--ink-muted)" />
-          </Link>
+              <Link to="/member/komplain" className="ios-grouped-row">
+                <div style={{ display: 'flex', alignItems: 'center', gap: 13 }}>
+                  <div style={{ width: 38, height: 38, borderRadius: 12, background: '#FFF4E5', color: '#B4690E', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                    <ShieldAlert size={18} />
+                  </div>
+                  <div>
+                    <div style={{ fontWeight: 700, fontSize: 14.5 }}>Komplain & Garansi</div>
+                    <div style={{ fontSize: 12.5, color: 'var(--ink-muted)' }}>Klaim garansi cuci ulang & diskusi langsung</div>
+                  </div>
+                </div>
+                <ChevronRight size={17} color="var(--ink-muted)" />
+              </Link>
+            </>
+          )}
         </div>
 
         {/* Security Center Group */}
@@ -671,18 +697,20 @@ export function ProfilePage() {
             <ChevronRight size={17} color="var(--ink-muted)" />
           </button>
 
-          <button type="button" className="ios-grouped-row" onClick={() => setActiveSheet('deactivate')}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 13 }}>
-              <div style={{ width: 38, height: 38, borderRadius: 12, background: 'var(--status-danger-bg)', color: 'var(--status-danger)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                <AlertTriangle size={18} />
+          {user?.role !== 'superadmin' && (
+            <button type="button" className="ios-grouped-row" onClick={() => setActiveSheet('deactivate')}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 13 }}>
+                <div style={{ width: 38, height: 38, borderRadius: 12, background: 'var(--status-danger-bg)', color: 'var(--status-danger)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                  <AlertTriangle size={18} />
+                </div>
+                <div>
+                  <div style={{ fontWeight: 700, fontSize: 14.5, color: 'var(--status-danger)' }}>Nonaktifkan Akun</div>
+                  <div style={{ fontSize: 12.5, color: 'var(--ink-muted)' }}>Tutup sementara akses akun Anda secara mandiri</div>
+                </div>
               </div>
-              <div>
-                <div style={{ fontWeight: 700, fontSize: 14.5, color: 'var(--status-danger)' }}>Nonaktifkan Akun</div>
-                <div style={{ fontSize: 12.5, color: 'var(--ink-muted)' }}>Tutup sementara akses akun Anda secara mandiri</div>
-              </div>
-            </div>
-            <ChevronRight size={17} color="var(--ink-muted)" />
-          </button>
+              <ChevronRight size={17} color="var(--ink-muted)" />
+            </button>
+          )}
 
           <button
             type="button"

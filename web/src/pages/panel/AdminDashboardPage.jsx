@@ -25,10 +25,12 @@ ChartJS.register(CategoryScale, LinearScale, BarElement, Tooltip);
 
 const NEXT_STAGE = {
   menunggu_jemput: { status: 'antrean_cuci', label: 'Terima Outlet' },
+  dijemput_kurir: { status: 'antrean_cuci', label: 'Terima Outlet', adminOnly: true },
   antrean_cuci: { status: 'sedang_dicuci', label: 'Mulai Cuci' },
   sedang_dicuci: { status: 'setrika_packing', label: 'Setrika' },
   setrika_packing: { status: 'siap_antar', label: 'Siap Antar' },
   siap_antar: { status: 'selesai', label: 'Selesaikan' },
+  diantar_kurir: { status: 'selesai', label: 'Selesaikan', adminOnly: true },
 };
 
 /* FigCraft Page 02 macOS Operational Dashboard (100% Fluid Responsive) */
@@ -158,6 +160,7 @@ export function AdminDashboardPage() {
   const getNextForOrder = (o) => {
     const raw = NEXT_STAGE[o.status];
     if (!raw) return null;
+    if (raw.adminOnly && !['admin', 'superadmin'].includes(user?.role)) return null;
     if (o.status === 'siap_antar' && o.deliveryType === 'deliver_courier' && user?.role === 'staf') return null;
     return raw;
   };
@@ -291,7 +294,13 @@ export function AdminDashboardPage() {
                         </SpringButton>
                       )}
                       {next && (
-                        <SpringButton className="btn btn-primary btn-sm" style={{ flex: 1 }} onClick={() => handleQuickAdvance(o, next.status)}>
+                        <SpringButton
+                          className="btn btn-primary btn-sm"
+                          style={{ flex: 1 }}
+                          disabled={next.status === 'selesai' && o.paymentStatus !== 'lunas'}
+                          title={next.status === 'selesai' && o.paymentStatus !== 'lunas' ? 'Konfirmasi COD dulu' : undefined}
+                          onClick={() => handleQuickAdvance(o, next.status)}
+                        >
                           <CheckCircle2 size={14} /> {next.label}
                         </SpringButton>
                       )}

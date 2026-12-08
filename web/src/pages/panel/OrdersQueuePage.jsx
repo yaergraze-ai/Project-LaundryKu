@@ -1,7 +1,7 @@
 import React, { useEffect, useState, useCallback, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { QRCodeSVG } from 'qrcode.react';
-import { Plus, Search, CheckCircle2, Banknote, Trash2, Scale, ArrowRight, QrCode, Tag, Printer } from 'lucide-react';
+import { Plus, Search, CheckCircle2, Banknote, Trash2, Scale, ArrowRight, QrCode, Tag, Printer, ClipboardList } from 'lucide-react';
 import {
   PageTransition,
   AnimatedCard,
@@ -10,6 +10,7 @@ import {
   OrderStatusBadge,
   PaymentStatusBadge,
   BottomSheetModal,
+  EmptyState,
 } from '../../components/MotionPrimitives.jsx';
 import { api } from '../../lib/api.js';
 import { useAuth } from '../../context/AuthContext.jsx';
@@ -18,10 +19,12 @@ import { formatDateTime, formatRupiah } from '../../lib/format.js';
 
 const NEXT_STAGE_MAP = {
   menunggu_jemput: { status: 'antrean_cuci', label: 'Terima di Outlet' },
+  dijemput_kurir: { status: 'antrean_cuci', label: 'Terima di Outlet', adminOnly: true },
   antrean_cuci: { status: 'sedang_dicuci', label: 'Mulai Cuci' },
   sedang_dicuci: { status: 'setrika_packing', label: 'Setrika & Packing' },
   setrika_packing: { status: 'siap_antar', label: 'Tandai Siap Antar' },
   siap_antar: { status: 'selesai', label: 'Selesaikan Pesanan' },
+  diantar_kurir: { status: 'selesai', label: 'Selesaikan Pesanan', adminOnly: true },
 };
 
 const KANBAN_COLUMNS = [
@@ -43,6 +46,7 @@ export function OrdersQueuePage() {
   const [viewMode, setViewMode] = useState('list');
   const [tab, setTab] = useState('all');
   const [query, setQuery] = useState('');
+  const [debouncedQuery, setDebouncedQuery] = useState('');
   const [loading, setLoading] = useState(true);
   const [weightMap, setWeightMap] = useState({});
 
@@ -68,11 +72,16 @@ export function OrdersQueuePage() {
     }
   }, [searchParams, setSearchParams]);
 
+  useEffect(() => {
+    const t = setTimeout(() => setDebouncedQuery(query.trim()), 280);
+    return () => clearTimeout(t);
+  }, [query]);
+
   const loadOrders = useCallback(async () => {
     try {
       const params = new URLSearchParams();
       if (viewMode === 'list' && tab !== 'all') params.set('status', tab);
-      if (query.trim()) params.set('q', query.trim());
+      if (debouncedQuery) params.set('q', debouncedQuery);
       const res = await api.get(`/api/orders?${params.toString()}`);
       setOrders(res.data || []);
     } catch (err) {
@@ -80,7 +89,7 @@ export function OrdersQueuePage() {
     } finally {
       setLoading(false);
     }
-  }, [viewMode, tab, query, showToast]);
+  }, [viewMode, tab, debouncedQuery, showToast]);
 
   useEffect(() => {
     loadOrders();
@@ -212,8 +221,9 @@ export function OrdersQueuePage() {
 
   const getNextAction = (o) => {
     const rawNext = NEXT_STAGE_MAP[o.status];
+    if (!rawNext) return null;
+    if (rawNext.adminOnly && !['admin', 'superadmin'].includes(user?.role)) return null;
     if (
-      rawNext &&
       o.status === 'siap_antar' &&
       o.deliveryType === 'deliver_courier' &&
       user?.role === 'staf'
@@ -226,6 +236,7 @@ export function OrdersQueuePage() {
   return (
     <PageTransition>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+        <div className={labelOrder ? 'no-print' : undefined} style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
         <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
           <div>
             <h1 style={{ margin: 0, fontSize: 'clamp(22px, 2.8vw, 28px)', fontWeight: 800 }}>Antrean Cucian</h1>
@@ -339,7 +350,12 @@ export function OrdersQueuePage() {
                           </div>
                           <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 2 }}>
                             {nextAction && (
-                              <SpringButton className="btn btn-primary btn-sm btn-block" onClick={() => advanceOrder(o, nextAction.status)}>
+                              <SpringButton
+                                className="btn btn-primary btn-sm btn-block"
+                                disabled={nextAction.status === 'selesai' && o.paymentStatus !== 'lunas'}
+                                title={nextAction.status === 'selesai' && o.paymentStatus !== 'lunas' ? 'Konfirmasi pembayaran COD dulu' : undefined}
+                                onClick={() => advanceOrder(o, nextAction.status)}
+                              >
                                 {nextAction.label} <ArrowRight size={13} />
                               </SpringButton>
                             )}
@@ -357,6 +373,12 @@ export function OrdersQueuePage() {
               );
             })}
           </div>
+        ) : orders.length === 0 ? (
+          <EmptyState
+            icon={ClipboardList}
+            title="Tidak ada pesanan di antrean ini"
+            description="Coba ubah tab filter status atau kata kunci pencarian resi."
+          />
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
             {orders.map((o) => {
@@ -416,7 +438,12 @@ export function OrdersQueuePage() {
                         )}
 
                         {nextAction && (
-                          <SpringButton className="btn btn-primary btn-sm" onClick={() => advanceOrder(o, nextAction.status)}>
+                          <SpringButton
+                            className="btn btn-primary btn-sm"
+                            disabled={nextAction.status === 'selesai' && o.paymentStatus !== 'lunas'}
+                            title={nextAction.status === 'selesai' && o.paymentStatus !== 'lunas' ? 'Konfirmasi pembayaran COD dulu' : undefined}
+                            onClick={() => advanceOrder(o, nextAction.status)}
+                          >
                             <CheckCircle2 size={14} /> {nextAction.label}
                           </SpringButton>
                         )}
@@ -450,6 +477,7 @@ export function OrdersQueuePage() {
             })}
           </div>
         )}
+        </div>
 
         {/* Walk-in POS Modal */}
         <BottomSheetModal

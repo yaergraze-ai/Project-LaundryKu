@@ -45,13 +45,17 @@ export function ServicesCrudPage() {
   const loadServices = useCallback(async () => {
     const res = await api.get('/api/services?all=true');
     const list = res.data || [];
+    const active = list.filter((s) => s.isActive);
     setServices(list);
-    if (list[0]) setWalkin((w) => ({ ...w, serviceId: w.serviceId || list[0]._id }));
+    setWalkin((w) => {
+      const stillActive = active.some((s) => s._id === w.serviceId);
+      return { ...w, serviceId: stillActive ? w.serviceId : active[0]?._id || '' };
+    });
   }, []);
 
   useEffect(() => {
-    loadServices().catch(() => {});
-  }, [loadServices]);
+    loadServices().catch((err) => showToast(err.message || 'Gagal memuat daftar layanan.', 'error'));
+  }, [loadServices, showToast]);
 
   const openCreate = () => {
     setEditing(null);
@@ -103,7 +107,8 @@ export function ServicesCrudPage() {
     }
   };
 
-  const selectedSvc = services.find((s) => s._id === walkin.serviceId);
+  const activeServices = services.filter((s) => s.isActive);
+  const selectedSvc = activeServices.find((s) => s._id === walkin.serviceId);
   const walkinTotal = Math.round((selectedSvc?.price || 0) * Number(walkin.qty || 0));
 
   const submitInlineWalkin = async (e) => {
@@ -152,7 +157,7 @@ export function ServicesCrudPage() {
           <div className="surface-card" style={{ padding: 20 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
               <h2 style={{ margin: 0, fontSize: 16.5, fontWeight: 800 }}>Daftar Layanan</h2>
-              <span className="badge badge-teal">{services.length} Paket Aktif</span>
+              <span className="badge badge-teal">{activeServices.length} Paket Aktif</span>
             </div>
 
             <div style={{ display: 'flex', flexDirection: 'column' }}>
@@ -227,10 +232,14 @@ export function ServicesCrudPage() {
             <div className="grid-2" style={{ gap: 10 }}>
               <div className="field-group">
                 <label className="field-label">Layanan</label>
-                <select className="field-select" value={walkin.serviceId} onChange={(e) => setWalkin({ ...walkin, serviceId: e.target.value })}>
-                  {services.map((s) => (
-                    <option key={s._id} value={s._id}>{s.name}</option>
-                  ))}
+                <select className="field-select" required value={walkin.serviceId} onChange={(e) => setWalkin({ ...walkin, serviceId: e.target.value })}>
+                  {activeServices.length === 0 ? (
+                    <option value="">Belum ada layanan aktif</option>
+                  ) : (
+                    activeServices.map((s) => (
+                      <option key={s._id} value={s._id}>{s.name}</option>
+                    ))
+                  )}
                 </select>
               </div>
               <div className="field-group">
@@ -287,7 +296,7 @@ export function ServicesCrudPage() {
               </div>
             </div>
 
-            <SpringButton type="submit" className="btn btn-primary btn-block" disabled={savingWalkin}>
+            <SpringButton type="submit" className="btn btn-primary btn-block" disabled={savingWalkin || !walkin.serviceId}>
               <Check size={16} /> {savingWalkin ? 'Menyimpan...' : 'Simpan Pesanan Kasir'}
             </SpringButton>
           </form>

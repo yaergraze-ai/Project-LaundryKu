@@ -111,7 +111,7 @@ export default function App() {
               >
                 <Route index element={<RequireRole allowed={['admin', 'staf']}><AdminDashboardPage /></RequireRole>} />
                 <Route path="pesanan" element={<RequireRole allowed={['admin', 'staf']}><OrdersQueuePage /></RequireRole>} />
-                <Route path="kurir" element={<RequireRole allowed={['kurir', 'admin']}><CourierTasksPage /></RequireRole>} />
+                <Route path="kurir" element={<RequireRole allowed={['kurir', 'staf', 'admin']}><CourierTasksPage /></RequireRole>} />
                 <Route path="layanan" element={<RequireRole allowed={['admin', 'staf']}><ServicesCrudPage /></RequireRole>} />
                 <Route path="stok" element={<RequireRole allowed={['admin', 'staf']}><InventoryPage /></RequireRole>} />
                 <Route path="keuangan" element={<RequireRole allowed={['admin', 'staf']}><FinanceReportPage /></RequireRole>} />
@@ -122,6 +122,7 @@ export default function App() {
                 <Route path="cabang" element={<RequireRole allowed={['admin']}><OutletsPage /></RequireRole>} />
                 <Route path="ulasan" element={<RequireRole allowed={['admin', 'staf']}><ReviewsPage /></RequireRole>} />
                 <Route path="aktivitas" element={<RequireRole allowed={['admin', 'staf']}><ActivityLogsPage /></RequireRole>} />
+                <Route path="profil" element={<ProfilePage />} />
               </Route>
 
               <Route path="*" element={<Navigate to="/" replace />} />

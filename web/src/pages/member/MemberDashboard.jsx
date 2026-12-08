@@ -13,11 +13,13 @@ import {
   SPRING_SNAPPY,
 } from '../../components/MotionPrimitives.jsx';
 import { useAuth } from '../../context/AuthContext.jsx';
+import { useToast } from '../../context/ToastContext.jsx';
 import { api } from '../../lib/api.js';
 import { formatRupiah, ORDER_STATUS_META } from '../../lib/format.js';
 
 export function MemberDashboard() {
   const { user, refreshUser } = useAuth();
+  const { showToast } = useToast();
   const [orders, setOrders] = useState([]);
   const [services, setServices] = useState([]);
   const [vouchers, setVouchers] = useState([]);
@@ -30,9 +32,9 @@ export function MemberDashboard() {
       api.get('/api/services').then((r) => setServices(r.data || [])),
       api.get('/api/vouchers').then((r) => setVouchers((r.data || []).slice(0, 2))),
     ])
-      .catch(() => {})
+      .catch((err) => showToast(err.message || 'Gagal memuat beranda member.', 'error'))
       .finally(() => setLoading(false));
-  }, [refreshUser]);
+  }, [refreshUser, showToast]);
 
   const activeOrders = orders.filter((o) => !['selesai', 'dibatalkan'].includes(o.status));
   const featured = activeOrders[0] || null;

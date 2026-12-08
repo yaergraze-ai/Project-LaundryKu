@@ -322,12 +322,17 @@ export function FinanceReportPage() {
       const res = await fetch(`${API_BASE}/api/expenses/report.csv`, {
         headers: { Authorization: `Bearer ${token}` },
       });
+      if (res.status === 401) {
+        window.dispatchEvent(new CustomEvent('laundryku:unauthorized'));
+        throw new Error('Sesi masuk telah berakhir. Silakan masuk kembali.');
+      }
       if (!res.ok) throw new Error('Gagal mengunduh laporan CSV.');
       const blob = await res.blob();
       const url = window.URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `laporan-laundryku-${new Date().toISOString().slice(0, 10)}.csv`;
+      const wibDate = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta' }).format(new Date());
+      a.download = `laporan-laundryku-${wibDate}.csv`;
       document.body.appendChild(a);
       a.click();
       a.remove();
@@ -579,7 +584,7 @@ export function ComplaintsPanelPage() {
               <AnimatedCard key={c._id} className="surface-card-sm card-glow" style={{ padding: 18, display: 'flex', flexDirection: 'column', gap: 10 }}>
                 <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                    <span className={`badge ${c.status === 'selesai' ? 'badge-success' : c.status === 'diproses' ? 'badge-warning' : 'badge-terracotta'}`}>
+                    <span className={`badge ${c.status === 'selesai' ? 'badge-success' : c.status === 'diproses' ? 'badge-warn' : 'badge-terracotta'}`}>
                       {c.status === 'selesai' ? 'Selesai' : c.status === 'diproses' ? 'Diproses' : 'Terbuka'}
                     </span>
                     <strong style={{ fontSize: 14 }}>{c.customerName}</strong>

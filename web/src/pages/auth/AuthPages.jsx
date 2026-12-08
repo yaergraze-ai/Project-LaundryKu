@@ -504,7 +504,7 @@ export function VerifyOtpPage() {
     if (!email || cooldown > 0) return;
     try {
       await api.post('/api/auth/resend-otp', { email, purpose: 'register' });
-      setCooldown(45);
+      setCooldown(60);
       showToast('Kode OTP baru dikirim ke email Anda.');
     } catch (err) {
       setError(err.message);
@@ -613,15 +613,24 @@ export function ForgotPasswordPage() {
   const [code, setCode] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [loading, setLoading] = useState(false);
+  const [cooldown, setCooldown] = useState(0);
   const [error, setError] = useState('');
 
+  useEffect(() => {
+    if (cooldown <= 0) return;
+    const t = setTimeout(() => setCooldown((c) => c - 1), 1000);
+    return () => clearTimeout(t);
+  }, [cooldown]);
+
   const sendOtp = async (e) => {
-    e.preventDefault();
+    e?.preventDefault();
+    if (!email || cooldown > 0) return;
     setLoading(true);
     setError('');
     try {
       await api.post('/api/auth/forgot-password', { email });
       showToast('Kode atur ulang kata sandi telah dikirim ke email Anda.');
+      setCooldown(60);
       setStep(2);
     } catch (err) {
       setError(err.message);
@@ -632,6 +641,10 @@ export function ForgotPasswordPage() {
 
   const resetPass = async (e) => {
     e.preventDefault();
+    if (!checkPasswordStrength(newPassword).valid) {
+      setError('Kata sandi baru wajib minimal 8 karakter, huruf besar, huruf kecil, dan angka.');
+      return;
+    }
     setLoading(true);
     setError('');
     try {
@@ -673,12 +686,30 @@ export function ForgotPasswordPage() {
           </div>
           <div className="field-group">
             <label className="field-label">Kata Sandi Baru</label>
-            <input type="password" className="field-input" required minLength={8} value={newPassword} onChange={(e) => setNewPassword(e.target.value)} />
+            <input type="password" className="field-input" required minLength={8} value={newPassword} onChange={(e) => setNewPassword(e.target.value)} placeholder="Minimal 8 karakter, huruf besar, kecil & angka" />
+            <PasswordStrengthHints password={newPassword} />
           </div>
           <SpringButton type="submit" className="btn btn-primary btn-block btn-lg" disabled={loading}>
             <KeyRound size={16} />
             {loading ? 'Menyimpan...' : 'Simpan Kata Sandi Baru'}
           </SpringButton>
+          <div style={{ textAlign: 'center', fontSize: 13, color: 'var(--ink-secondary)' }}>
+            Belum menerima kode?{' '}
+            <button
+              type="button"
+              disabled={cooldown > 0 || loading}
+              onClick={() => sendOtp()}
+              style={{
+                border: 'none',
+                background: 'transparent',
+                color: cooldown > 0 ? 'var(--ink-muted)' : 'var(--brand-primary)',
+                fontWeight: 700,
+                cursor: cooldown > 0 ? 'not-allowed' : 'pointer',
+              }}
+            >
+              {cooldown > 0 ? `Kirim ulang (${cooldown}s)` : 'Kirim Ulang Kode'}
+            </button>
+          </div>
         </form>
       )}
       <div style={{ marginTop: 16, textAlign: 'center', fontSize: 13.5 }}>

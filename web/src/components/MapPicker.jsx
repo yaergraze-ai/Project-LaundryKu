@@ -1,8 +1,9 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { Navigation, MapPin } from 'lucide-react';
 import { SpringButton } from './MotionPrimitives.jsx';
+import { useToast } from '../context/ToastContext.jsx';
 
 const OUTLET_COORDS = { lat: -6.732023, lng: 108.552316 };
 
@@ -26,6 +27,8 @@ export function haversineKm(lat1, lng1, lat2 = OUTLET_COORDS.lat, lng2 = OUTLET_
 }
 
 export function MapPicker({ lat = OUTLET_COORDS.lat, lng = OUTLET_COORDS.lng, onChange }) {
+  const { showToast } = useToast();
+  const [locating, setLocating] = useState(false);
   const mapElRef = useRef(null);
   const mapRef = useRef(null);
   const markerRef = useRef(null);
@@ -59,8 +62,12 @@ export function MapPicker({ lat = OUTLET_COORDS.lat, lng = OUTLET_COORDS.lng, on
 
     mapRef.current = map;
     markerRef.current = marker;
+    const resizeTimer = setTimeout(() => {
+      map.invalidateSize();
+    }, 320);
 
     return () => {
+      clearTimeout(resizeTimer);
       map.remove();
       mapRef.current = null;
       markerRef.current = null;
@@ -75,15 +82,28 @@ export function MapPicker({ lat = OUTLET_COORDS.lat, lng = OUTLET_COORDS.lng, on
   }, [lat, lng]);
 
   const locateGps = () => {
-    if (!navigator.geolocation) return;
+    if (!navigator.geolocation) {
+      showToast('Browser Anda belum mendukung pencarian lokasi GPS.', 'error');
+      return;
+    }
+    setLocating(true);
     navigator.geolocation.getCurrentPosition(
       (pos) => {
+        setLocating(false);
         onChange?.({
           lat: Number(pos.coords.latitude.toFixed(6)),
           lng: Number(pos.coords.longitude.toFixed(6)),
         });
+        showToast('Titik GPS lokasi Anda berhasil dipasang.');
       },
-      () => {},
+      (err) => {
+        setLocating(false);
+        const msg =
+          err?.code === 1
+            ? 'Izin lokasi ditolak browser. Aktifkan izin lokasi atau geser pin peta secara manual.'
+            : 'Gagal mendapatkan sinyal GPS. Pilih titik patokan atau geser pin peta secara manual.';
+        showToast(msg, 'error');
+      },
       { enableHighAccuracy: true, timeout: 8000 }
     );
   };
@@ -96,8 +116,8 @@ export function MapPicker({ lat = OUTLET_COORDS.lat, lng = OUTLET_COORDS.lng, on
         <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12.5, fontWeight: 700, color: 'var(--brand-primary)' }}>
           <MapPin size={15} /> Titik Jemput Peta · {distance} km dari Outlet Kesambi
         </div>
-        <SpringButton className="btn btn-soft btn-sm" onClick={locateGps}>
-          <Navigation size={13} /> Lokasi GPS Saya
+        <SpringButton className="btn btn-soft btn-sm" disabled={locating} onClick={locateGps}>
+          <Navigation size={13} /> {locating ? 'Mencari GPS...' : 'Lokasi GPS Saya'}
         </SpringButton>
       </div>
 
