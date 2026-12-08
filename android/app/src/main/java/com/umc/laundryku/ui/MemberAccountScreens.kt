@@ -14,6 +14,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -50,129 +51,148 @@ import com.umc.laundryku.ui.theme.*
 @Composable
 fun MemberChatScreen(state: UiState, onRefresh: () -> Unit, onSend: (String) -> Unit) {
     var draft by remember { mutableStateOf("") }
-    Column(Modifier.fillMaxSize().background(WarmAlabaster)) {
-        Surface(color = PureWhite, shadowElevation = 3.dp) {
-            Row(
-                Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 14.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Box(
-                        modifier = Modifier
-                            .size(40.dp)
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(Brush.linearGradient(listOf(ForestTealBright, ForestTeal))),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(Icons.Default.SupportAgent, null, tint = PureWhite, modifier = Modifier.size(21.dp))
-                    }
-                    Column {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text("Chat Outlet LaundryKu", fontWeight = FontWeight.ExtraBold, fontSize = 17.sp)
-                            PulsingLiveDot(color = StatusSuccess, size = 6.dp)
+    val listState = rememberLazyListState()
+    val quickReplies = remember {
+        listOf(
+            "Kapan kurir menjemput?",
+            "Status cucian saya bagaimana?",
+            "Minta pewangi Sakura ya",
+            "Bisa diproses Express 6 jam?"
+        )
+    }
+
+    LaunchedEffect(state.chatMessages.size) {
+        if (state.chatMessages.isNotEmpty()) {
+            listState.animateScrollToItem(state.chatMessages.size)
+        }
+    }
+
+    AmbientMeshContainer {
+        Column(Modifier.fillMaxSize().imePadding()) {
+            // Blended Clean Header (zero harsh drop-shadow bar)
+            Column(Modifier.fillMaxWidth().background(Color(0xF5FFFFFF))) {
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 13.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(11.dp)) {
+                        Box(
+                            modifier = Modifier
+                                .size(42.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(Brush.linearGradient(listOf(ForestTealBright, ForestTeal))),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(Icons.Default.SupportAgent, null, tint = PureWhite, modifier = Modifier.size(22.dp))
                         }
-                        Text("Terhubung langsung dengan admin & kasir outlet", fontSize = 11.5.sp, color = InkMuted)
+                        Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Text("Chat Outlet LaundryKu", fontWeight = FontWeight.ExtraBold, fontSize = 16.5.sp, color = InkPrimary)
+                                PulsingLiveDot(color = StatusSuccess, size = 6.dp)
+                            }
+                            Text("Online · Admin & kasir biasanya membalas < 5 mnt", fontSize = 11.5.sp, color = InkMuted)
+                        }
                     }
                 }
+                HorizontalDivider(color = HairlineBorder, thickness = 0.8.dp)
             }
-        }
-        PullRefreshContainer(
-            isSyncing = state.isSyncing,
-            onRefresh = onRefresh,
-            modifier = Modifier.weight(1f).fillMaxWidth()
-        ) {
-            LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(16.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+
+            PullRefreshContainer(
+                isSyncing = state.isSyncing,
+                onRefresh = onRefresh,
+                modifier = Modifier.weight(1f).fillMaxWidth()
             ) {
-                if (state.chatMessages.isEmpty()) {
-                    item {
-                        MotionReveal(index = 0) {
-                            BouncyGlowCard(cornerRadius = 22.dp) {
-                                Column(
-                                    Modifier.fillMaxWidth().padding(24.dp),
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                                ) {
-                                    Icon(Icons.Default.Forum, null, tint = ForestTeal, modifier = Modifier.size(34.dp))
-                                    Text("Mulai Percakapan", fontWeight = FontWeight.ExtraBold, fontSize = 15.5.sp)
-                                    Text("Tanyakan jadwal kurir, jenis parfum, atau status pesanan Anda di sini.", fontSize = 12.5.sp, color = InkMuted, textAlign = TextAlign.Center)
-                                }
-                            }
-                        }
-                    }
-                } else {
-                    itemsIndexed(state.chatMessages) { idx, m ->
-                        val mine = m.senderRole == "member"
-                        MotionReveal(index = idx.coerceAtMost(5), delayStepMs = 20) {
-                            Column(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalAlignment = if (mine) Alignment.End else Alignment.Start
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .widthIn(max = 290.dp)
-                                        .clip(
-                                            RoundedCornerShape(
-                                                topStart = 18.dp,
-                                                topEnd = 18.dp,
-                                                bottomStart = if (mine) 18.dp else 4.dp,
-                                                bottomEnd = if (mine) 4.dp else 18.dp
-                                            )
-                                        )
-                                        .background(
-                                            if (mine) Brush.linearGradient(listOf(ForestTealBright, ForestTeal))
-                                            else Brush.linearGradient(listOf(PureWhite, PureWhite))
-                                        )
-                                        .border(
-                                            1.dp,
-                                            if (mine) Color.Transparent else HairlineBorder,
-                                            RoundedCornerShape(
-                                                topStart = 18.dp,
-                                                topEnd = 18.dp,
-                                                bottomStart = if (mine) 18.dp else 4.dp,
-                                                bottomEnd = if (mine) 4.dp else 18.dp
-                                            )
-                                        )
-                                        .padding(horizontal = 14.dp, vertical = 10.dp)
-                                ) {
-                                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                        if (!mine) Text(m.senderName, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, color = ForestTeal)
-                                        Text(m.body, color = if (mine) PureWhite else InkPrimary, fontSize = 14.sp)
+                LazyColumn(
+                    state = listState,
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    if (state.chatMessages.isEmpty()) {
+                        item {
+                            MotionReveal(index = 0) {
+                                BouncyGlowCard(cornerRadius = 22.dp) {
+                                    Column(
+                                        Modifier.fillMaxWidth().padding(24.dp),
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        Icon(Icons.Default.Forum, null, tint = ForestTeal, modifier = Modifier.size(34.dp))
+                                        Text("Mulai Percakapan", fontWeight = FontWeight.ExtraBold, fontSize = 15.5.sp)
+                                        Text("Tanyakan jadwal kurir, pilihan parfum, atau progres cucian Anda di sini.", fontSize = 12.5.sp, color = InkMuted, textAlign = TextAlign.Center)
                                     }
                                 }
                             }
                         }
+                    } else {
+                        item {
+                            Box(Modifier.fillMaxWidth().padding(bottom = 2.dp), contentAlignment = Alignment.Center) {
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(99.dp))
+                                        .background(Color(0xD9FFFFFF))
+                                        .border(1.dp, HairlineBorder, RoundedCornerShape(99.dp))
+                                        .padding(horizontal = 12.dp, vertical = 4.dp)
+                                ) {
+                                    Text("Percakapan Outlet", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = InkMuted)
+                                }
+                            }
+                        }
+                        itemsIndexed(state.chatMessages, key = { idx, m -> m.id.ifBlank { "msg-$idx" } }) { idx, m ->
+                            val mine = m.senderRole == "member"
+                            MotionReveal(index = idx.coerceAtMost(4), delayStepMs = 22) {
+                                ModernChatBubble(
+                                    body = m.body,
+                                    senderName = m.senderName,
+                                    createdAt = m.createdAt,
+                                    isMine = mine
+                                )
+                            }
+                        }
                     }
                 }
             }
-        }
-        Surface(color = PureWhite, shadowElevation = 8.dp) {
-            Row(
-                Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
+
+            // Quick Reply Suggestion Chips
+            LazyRow(
+                modifier = Modifier.fillMaxWidth(),
+                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 2.dp),
+                horizontalArrangement = Arrangement.spacedBy(7.dp)
             ) {
-                OutlinedTextField(
-                    value = draft,
-                    onValueChange = { draft = it },
-                    placeholder = { Text("Tulis pesan ke outlet...") },
-                    shape = RoundedCornerShape(99.dp),
-                    modifier = Modifier.weight(1f),
-                    singleLine = true
-                )
-                IconButton(
-                    onClick = {
-                        if (draft.isNotBlank()) {
-                            onSend(draft)
-                            draft = ""
-                        }
-                    },
-                    modifier = Modifier.size(46.dp).clip(CircleShape).background(ForestTeal)
-                ) { Icon(Icons.AutoMirrored.Filled.Send, null, tint = PureWhite, modifier = Modifier.size(20.dp)) }
+                items(quickReplies) { preset ->
+                    Surface(
+                        shape = RoundedCornerShape(99.dp),
+                        color = Color(0xF5FFFFFF),
+                        border = BorderStroke(1.dp, Color(0x22156156)),
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(99.dp))
+                            .clickable { draft = preset }
+                    ) {
+                        Text(
+                            text = preset,
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = ForestTealDark,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                        )
+                    }
+                }
             }
+
+            // Floating Pill Composer (harmonizes seamlessly above FloatingBottomBar)
+            ModernChatComposer(
+                draft = draft,
+                onDraftChange = { draft = it },
+                onSend = {
+                    val clean = draft.trim()
+                    if (clean.isNotBlank()) {
+                        onSend(clean)
+                        draft = ""
+                    }
+                },
+                placeholder = "Tulis pesan ke outlet..."
+            )
         }
     }
 }

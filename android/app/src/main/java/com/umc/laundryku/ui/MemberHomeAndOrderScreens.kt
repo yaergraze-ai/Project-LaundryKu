@@ -25,6 +25,7 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -51,6 +52,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -598,57 +600,65 @@ fun CreateOrderScreen(
 
     AmbientMeshContainer {
         Column(Modifier.fillMaxSize()) {
-            // Sticky Segmented Step Header
+            // Blended Segmented Step Header (soft translucent transition + hairline)
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(PureWhite)
-                    .padding(horizontal = 18.dp, vertical = 14.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                    .background(Color(0xF5FFFFFF))
             ) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Text("Buat Pesanan", fontSize = 21.sp, fontWeight = FontWeight.ExtraBold)
-                    StatusPill("Langkah $step / 4", ForestTealTint, ForestTeal)
-                }
-                BoxWithConstraints(
-                    modifier = Modifier.fillMaxWidth().height(40.dp).clip(RoundedCornerShape(99.dp)).background(SoftTray).padding(4.dp)
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 18.dp, vertical = 13.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    val slotW = maxWidth / 4
-                    val pillOffset by animateDpAsState(
-                        targetValue = slotW * (step - 1),
-                        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow),
-                        label = "wizard-pill"
-                    )
-                    Box(
-                        modifier = Modifier
-                            .offset(x = pillOffset)
-                            .width(slotW)
-                            .fillMaxHeight()
-                            .clip(RoundedCornerShape(99.dp))
-                            .background(PureWhite)
-                    )
-                    Row(modifier = Modifier.fillMaxSize()) {
-                        listOf(1 to "Layanan", 2 to "Alamat", 3 to "Voucher", 4 to "Bayar").forEach { (num, lbl) ->
-                            val active = step == num
-                            Box(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .fillMaxHeight()
-                                    .clip(RoundedCornerShape(99.dp))
-                                    .clickable { if (num == 1 || cart.isNotEmpty()) step = num },
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(lbl, fontSize = 12.sp, fontWeight = if (active) FontWeight.ExtraBold else FontWeight.SemiBold, color = if (active) ForestTeal else InkMuted)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Text("Buat Pesanan", fontSize = 21.sp, fontWeight = FontWeight.ExtraBold, color = InkPrimary)
+                        StatusPill("Langkah $step / 4", ForestTealTint, ForestTeal)
+                    }
+                    BoxWithConstraints(
+                        modifier = Modifier.fillMaxWidth().height(40.dp).clip(RoundedCornerShape(99.dp)).background(SoftTray).padding(4.dp)
+                    ) {
+                        val slotW = maxWidth / 4
+                        val pillOffset by animateDpAsState(
+                            targetValue = slotW * (step - 1),
+                            animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow),
+                            label = "wizard-pill"
+                        )
+                        Box(
+                            modifier = Modifier
+                                .offset(x = pillOffset)
+                                .width(slotW)
+                                .fillMaxHeight()
+                                .shadow(2.dp, RoundedCornerShape(99.dp), ambientColor = Color(0x1811181C))
+                                .clip(RoundedCornerShape(99.dp))
+                                .background(PureWhite)
+                        )
+                        Row(modifier = Modifier.fillMaxSize()) {
+                            listOf(1 to "Layanan", 2 to "Alamat", 3 to "Voucher", 4 to "Bayar").forEach { (num, lbl) ->
+                                val active = step == num
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .fillMaxHeight()
+                                        .clip(RoundedCornerShape(99.dp))
+                                        .clickable { if (num == 1 || cart.isNotEmpty()) step = num },
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(lbl, fontSize = 12.sp, fontWeight = if (active) FontWeight.ExtraBold else FontWeight.SemiBold, color = if (active) ForestTeal else InkMuted)
+                                }
                             }
                         }
                     }
                 }
+                HorizontalDivider(color = HairlineBorder, thickness = 0.8.dp)
             }
 
-            // Animated Step Body (elastic spring glide between steps)
+            // Animated Step Body + Floating Checkout Capsule Overlay (ZERO double-bottom-bar slab!)
+            Box(Modifier.weight(1f).fillMaxWidth()) {
             AnimatedContent(
                 targetState = step,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.fillMaxSize(),
                 transitionSpec = {
                     val dir = if (targetState > initialState) 1 else -1
                     (slideInHorizontally(spring(dampingRatio = 0.80f, stiffness = 290f)) { dir * it / 2 } +
@@ -662,7 +672,7 @@ fun CreateOrderScreen(
             ) { curStep ->
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(18.dp),
+                    contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 14.dp, bottom = 104.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     when (curStep) {
@@ -701,24 +711,31 @@ fun CreateOrderScreen(
                                                 Text(svc.name, fontWeight = FontWeight.Bold, fontSize = 14.5.sp)
                                                 Text("${svc.etaHours} Jam · ${formatRupiah(svc.price)}/${svc.unit}", color = ForestTeal, fontWeight = FontWeight.Bold, fontSize = 12.5.sp)
                                             }
-                                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            Row(
+                                                modifier = Modifier
+                                                    .clip(RoundedCornerShape(99.dp))
+                                                    .background(if (qty > 0) SoftTray else Color.Transparent)
+                                                    .padding(if (qty > 0) 3.dp else 0.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                            ) {
                                                 AnimatedVisibility(
                                                     visible = qty > 0,
                                                     enter = scaleIn(spring(dampingRatio = 0.62f)) + fadeIn(tween(180)),
                                                     exit = scaleOut(tween(150)) + fadeOut(tween(140))
                                                 ) {
-                                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                                         Box(
                                                             modifier = Modifier
-                                                                .size(32.dp)
+                                                                .size(30.dp)
                                                                 .clip(CircleShape)
-                                                                .background(SoftTray)
+                                                                .background(PureWhite)
                                                                 .clickable {
                                                                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                                                     if (qty <= 1) cart.remove(svc.id) else cart[svc.id] = qty - 1
                                                                 },
                                                             contentAlignment = Alignment.Center
-                                                        ) { Icon(Icons.Default.Remove, "Kurangi", modifier = Modifier.size(16.dp), tint = InkPrimary) }
+                                                        ) { Icon(Icons.Default.Remove, "Kurangi", modifier = Modifier.size(15.dp), tint = InkPrimary) }
                                                         AnimatedContent(
                                                             targetState = qty,
                                                             transitionSpec = {
@@ -728,13 +745,20 @@ fun CreateOrderScreen(
                                                             },
                                                             label = "qty-roll-${svc.id}"
                                                         ) { q ->
-                                                            Text("$q", fontWeight = FontWeight.ExtraBold, fontSize = 15.sp, color = ForestTealDark)
+                                                            Text(
+                                                                "$q",
+                                                                fontWeight = FontWeight.ExtraBold,
+                                                                fontSize = 14.5.sp,
+                                                                color = ForestTealDark,
+                                                                modifier = Modifier.widthIn(min = 20.dp),
+                                                                textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                                                            )
                                                         }
                                                     }
                                                 }
                                                 Box(
                                                     modifier = Modifier
-                                                        .size(34.dp)
+                                                        .size(if (qty > 0) 30.dp else 34.dp)
                                                         .clip(CircleShape)
                                                         .background(ForestTeal)
                                                         .clickable {
@@ -1017,67 +1041,141 @@ fun CreateOrderScreen(
                 }
             }
 
-            // Sticky Bottom CTA Bar with Rolling Animated Total
+            // Floating Checkout Capsule (harmonizes cleanly above FloatingBottomBar, ZERO square slab!)
             val animatedTotal by animateIntAsState(
                 targetValue = if (step == 4) grandTotal else totalAmount,
                 animationSpec = tween(320, easing = FastOutSlowInEasing),
                 label = "wizard-total"
             )
-            Surface(color = PureWhite, shadowElevation = 10.dp) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 12.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column {
-                        Text(if (step == 4) "Total Bayar" else "Estimasi (${cart.size} item)", fontSize = 11.5.sp, color = InkMuted, fontWeight = FontWeight.SemiBold)
-                        Text(formatRupiah(animatedTotal), fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = ForestTeal)
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        AnimatedVisibility(
-                            visible = step > 1,
-                            enter = scaleIn(spring(dampingRatio = 0.72f)) + fadeIn(tween(180)),
-                            exit = scaleOut(tween(140)) + fadeOut(tween(140))
-                        ) {
-                            OutlinedButton(onClick = { step -= 1 }, shape = RoundedCornerShape(99.dp)) {
-                                Text("Kembali")
+            val totalQtyUnits = cart.values.sum()
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp, vertical = 6.dp)
+            ) {
+                AnimatedContent(
+                    targetState = cart.isNotEmpty(),
+                    transitionSpec = {
+                        (slideInVertically(spring(dampingRatio = 0.72f, stiffness = 320f)) { it / 2 } +
+                            scaleIn(spring(dampingRatio = 0.74f), initialScale = 0.92f) +
+                            fadeIn(tween(220))) togetherWith
+                            (slideOutVertically(tween(180)) { it / 2 } + fadeOut(tween(160)))
+                    },
+                    label = "checkout-dock"
+                ) { hasItems ->
+                    if (!hasItems) {
+                        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                            Surface(
+                                shape = RoundedCornerShape(99.dp),
+                                color = Color(0xF5FFFFFF),
+                                border = BorderStroke(1.dp, Color(0x18156156)),
+                                modifier = Modifier.shadow(6.dp, RoundedCornerShape(99.dp), ambientColor = Color(0x1611181C))
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Icon(Icons.Default.LocalLaundryService, null, tint = ForestTeal, modifier = Modifier.size(16.dp))
+                                    Text(
+                                        "Ketuk + untuk memilih paket laundry",
+                                        fontSize = 12.5.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = InkSecondary
+                                    )
+                                }
                             }
                         }
-                        SpringPrimaryButton(
-                            text = when {
-                                state.isLoading -> "Memproses..."
-                                step < 4 -> "Lanjut"
-                                selectedChannel == "cod" -> "Buat COD"
-                                else -> "Bayar Sekarang"
-                            },
-                            onClick = {
-                                if (step < 4) {
-                                    step += 1
-                                } else {
-                                    val req = CreateOrderRequest(
-                                        items = cart.map { CreateOrderItemInput(it.key, it.value.toDouble()) },
-                                        addons = selectedAddons.toList(),
-                                        outletId = selectedOutletId,
-                                        pickupType = if (pickupCourier) "pickup_courier" else "dropoff",
-                                        deliveryType = if (deliverCourier) "deliver_courier" else "self_pickup",
-                                        pickupAddress = address,
-                                        deliveryAddress = address,
-                                        pickupLat = pickupLat,
-                                        pickupLng = pickupLng,
-                                        pickupSlot = pickupSlot,
-                                        notes = notes,
-                                        voucherCode = appliedVoucher?.code
+                    } else {
+                        Surface(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .shadow(
+                                    elevation = 10.dp,
+                                    shape = RoundedCornerShape(24.dp),
+                                    ambientColor = Color(0x22156156),
+                                    spotColor = Color(0x2211181C)
+                                ),
+                            shape = RoundedCornerShape(24.dp),
+                            color = PureWhite,
+                            border = BorderStroke(1.1.dp, Color(0x30156156))
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                                    Text(
+                                        if (step == 4) "Total Pembayaran" else "Estimasi · $totalQtyUnits unit (${cart.size} paket)",
+                                        fontSize = 11.sp,
+                                        color = InkMuted,
+                                        fontWeight = FontWeight.SemiBold
                                     )
-                                    onSubmitOrder(req, selectedChannel) { created -> onOrderCreated(created.id) }
+                                    Text(
+                                        formatRupiah(animatedTotal),
+                                        fontSize = 18.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = ForestTeal
+                                    )
                                 }
-                            },
-                            enabled = !state.isLoading && cart.isNotEmpty(),
-                            isLoading = state.isLoading,
-                            height = 46.dp,
-                            modifier = Modifier.widthIn(min = 128.dp)
-                        )
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    AnimatedVisibility(
+                                        visible = step > 1,
+                                        enter = scaleIn(spring(dampingRatio = 0.72f)) + fadeIn(tween(180)),
+                                        exit = scaleOut(tween(140)) + fadeOut(tween(140))
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(42.dp)
+                                                .clip(CircleShape)
+                                                .background(SoftTray)
+                                                .clickable { step -= 1 },
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Icon(Icons.AutoMirrored.Filled.ArrowBack, "Kembali", tint = InkPrimary, modifier = Modifier.size(18.dp))
+                                        }
+                                    }
+                                    SpringPrimaryButton(
+                                        text = when {
+                                            state.isLoading -> "Memproses..."
+                                            step < 4 -> "Lanjut"
+                                            selectedChannel == "cod" -> "Buat COD"
+                                            else -> "Bayar Sekarang"
+                                        },
+                                        onClick = {
+                                            if (step < 4) {
+                                                step += 1
+                                            } else {
+                                                val req = CreateOrderRequest(
+                                                    items = cart.map { CreateOrderItemInput(it.key, it.value.toDouble()) },
+                                                    addons = selectedAddons.toList(),
+                                                    outletId = selectedOutletId,
+                                                    pickupType = if (pickupCourier) "pickup_courier" else "dropoff",
+                                                    deliveryType = if (deliverCourier) "deliver_courier" else "self_pickup",
+                                                    pickupAddress = address,
+                                                    deliveryAddress = address,
+                                                    pickupLat = pickupLat,
+                                                    pickupLng = pickupLng,
+                                                    pickupSlot = pickupSlot,
+                                                    notes = notes,
+                                                    voucherCode = appliedVoucher?.code
+                                                )
+                                                onSubmitOrder(req, selectedChannel) { created -> onOrderCreated(created.id) }
+                                            }
+                                        },
+                                        enabled = !state.isLoading && cart.isNotEmpty(),
+                                        isLoading = state.isLoading,
+                                        height = 44.dp,
+                                        modifier = Modifier.widthIn(min = 112.dp)
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
+            }
             }
         }
     }

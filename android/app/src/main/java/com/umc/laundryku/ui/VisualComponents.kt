@@ -48,10 +48,12 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Backspace
+import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentPaste
+import androidx.compose.material.icons.filled.DoneAll
 import androidx.compose.material.icons.filled.Key
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Lock
@@ -1789,7 +1791,7 @@ data class FloatingNavItem(
 )
 
 /* ==========================================================================
-   ANIMATED FLOATING LIQUID-GLASS BOTTOM BAR (Spring Glide + Bounce + Haptic)
+   REFINED FLOATING LIQUID-GLASS BOTTOM BAR (Balanced Proportions, Clean Shadow)
    ========================================================================== */
 @Composable
 fun AnimatedFloatingBottomBar(
@@ -1800,61 +1802,54 @@ fun AnimatedFloatingBottomBar(
     if (items.isEmpty()) return
     val haptic = LocalHapticFeedback.current
     val selectedIndex = items.indexOfFirst { it.key == selectedKey }.coerceAtLeast(0)
-    val pulseTransition = rememberInfiniteTransition(label = "badge-pulse")
-    val badgeScale by pulseTransition.animateFloat(
-        initialValue = 0.9f,
-        targetValue = 1.18f,
-        animationSpec = infiniteRepeatable(tween(900), RepeatMode.Reverse),
-        label = "badge-scale"
-    )
 
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .navigationBarsPadding()
-            .padding(horizontal = 14.dp, vertical = 10.dp)
+            .padding(horizontal = 14.dp, vertical = 8.dp)
     ) {
         Surface(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(70.dp)
+                .height(62.dp)
                 .shadow(
-                    elevation = 20.dp,
-                    shape = RoundedCornerShape(30.dp),
-                    ambientColor = Color(0x30156156),
-                    spotColor = Color(0x38156156)
+                    elevation = 10.dp,
+                    shape = RoundedCornerShape(28.dp),
+                    ambientColor = Color(0x1A11181C),
+                    spotColor = Color(0x1E11181C)
                 ),
-            shape = RoundedCornerShape(30.dp),
-            color = Color(0xFAFFFFFF),
-            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x1E156156))
+            shape = RoundedCornerShape(28.dp),
+            color = Color(0xFCFFFFFF),
+            border = BorderStroke(1.dp, Color(0x1411181C))
         ) {
             BoxWithConstraints(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(horizontal = 6.dp, vertical = 6.dp)
+                    .padding(horizontal = 5.dp, vertical = 5.dp)
             ) {
                 val slotWidth = maxWidth / items.size
                 val indicatorOffset by animateDpAsState(
                     targetValue = slotWidth * selectedIndex,
                     animationSpec = spring(
-                        dampingRatio = 0.62f,
+                        dampingRatio = 0.72f,
                         stiffness = 340f
                     ),
                     label = "bottombar-slide"
                 )
 
-                // Gliding Elastic Spring Active Pill with Teal Gradient Glow
+                // Sleek Centered Gliding Active Pill (balanced vertical margins, subtle depth)
                 Box(
                     modifier = Modifier
                         .offset(x = indicatorOffset)
                         .width(slotWidth)
                         .fillMaxHeight()
-                        .padding(horizontal = 2.dp)
-                        .shadow(8.dp, RoundedCornerShape(24.dp), ambientColor = ForestTeal, spotColor = ForestTeal)
-                        .clip(RoundedCornerShape(24.dp))
+                        .padding(horizontal = 2.dp, vertical = 1.dp)
+                        .shadow(3.dp, RoundedCornerShape(22.dp), ambientColor = ForestTeal, spotColor = ForestTeal)
+                        .clip(RoundedCornerShape(22.dp))
                         .background(
                             Brush.linearGradient(
-                                listOf(ForestTealBright, ForestTeal, ForestTealDark)
+                                listOf(ForestTealBright, ForestTeal)
                             )
                         )
                 )
@@ -1866,28 +1861,23 @@ fun AnimatedFloatingBottomBar(
                     items.forEach { item ->
                         val isSelected = item.key == selectedKey
                         val iconScale by animateFloatAsState(
-                            targetValue = if (isSelected) 1.18f else 0.94f,
+                            targetValue = if (isSelected) 1.08f else 0.96f,
                             animationSpec = spring(
-                                dampingRatio = 0.55f,
+                                dampingRatio = 0.62f,
                                 stiffness = Spring.StiffnessMedium
                             ),
                             label = "icon-scale-${item.key}"
-                        )
-                        val iconLift by animateDpAsState(
-                            targetValue = if (isSelected) (-3).dp else 0.dp,
-                            animationSpec = spring(dampingRatio = 0.60f, stiffness = Spring.StiffnessMedium),
-                            label = "icon-lift-${item.key}"
                         )
                         val haloAnim = remember { Animatable(0f) }
                         LaunchedEffect(isSelected) {
                             if (isSelected) {
                                 haloAnim.snapTo(0f)
-                                haloAnim.animateTo(1f, tween(420, easing = FastOutSlowInEasing))
+                                haloAnim.animateTo(1f, tween(380, easing = FastOutSlowInEasing))
                             }
                         }
                         val tint by animateColorAsState(
                             targetValue = if (isSelected) PureWhite else InkMuted,
-                            animationSpec = tween(220),
+                            animationSpec = tween(200),
                             label = "icon-tint-${item.key}"
                         )
                         val interaction = remember { MutableInteractionSource() }
@@ -1896,7 +1886,7 @@ fun AnimatedFloatingBottomBar(
                             modifier = Modifier
                                 .weight(1f)
                                 .fillMaxHeight()
-                                .clip(RoundedCornerShape(24.dp))
+                                .clip(RoundedCornerShape(22.dp))
                                 .clickable(interactionSource = interaction, indication = null) {
                                     if (!isSelected) {
                                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -1904,18 +1894,18 @@ fun AnimatedFloatingBottomBar(
                                     }
                                 },
                             horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.Center
+                            verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically)
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 if (isSelected && haloAnim.value < 0.99f) {
                                     Box(
                                         modifier = Modifier
-                                            .size(28.dp)
+                                            .size(24.dp)
                                             .graphicsLayer {
-                                                val s = 0.65f + (haloAnim.value * 1.15f)
+                                                val s = 0.7f + (haloAnim.value * 0.95f)
                                                 scaleX = s
                                                 scaleY = s
-                                                alpha = (1f - haloAnim.value) * 0.45f
+                                                alpha = (1f - haloAnim.value) * 0.35f
                                             }
                                             .clip(CircleShape)
                                             .background(MintGlow)
@@ -1927,8 +1917,7 @@ fun AnimatedFloatingBottomBar(
                                         contentDescription = item.label,
                                         tint = tint,
                                         modifier = Modifier
-                                            .offset(y = iconLift)
-                                            .size(22.dp)
+                                            .size(20.dp)
                                             .graphicsLayer {
                                                 scaleX = iconScale
                                                 scaleY = iconScale
@@ -1937,23 +1926,29 @@ fun AnimatedFloatingBottomBar(
                                     if (item.badgeCount > 0) {
                                         Box(
                                             modifier = Modifier
-                                                .offset(x = 6.dp, y = (-3).dp)
-                                                .size(9.dp)
-                                                .graphicsLayer {
-                                                    scaleX = badgeScale
-                                                    scaleY = badgeScale
-                                                }
-                                                .clip(CircleShape)
+                                                .offset(x = 7.dp, y = (-4).dp)
+                                                .defaultMinSize(minWidth = 15.dp, minHeight = 15.dp)
+                                                .clip(RoundedCornerShape(99.dp))
                                                 .background(Terracotta)
-                                                .border(1.5.dp, PureWhite, CircleShape)
-                                        )
+                                                .border(1.3.dp, if (isSelected) ForestTeal else PureWhite, RoundedCornerShape(99.dp))
+                                                .padding(horizontal = 3.5.dp),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Text(
+                                                text = if (item.badgeCount > 9) "9+" else item.badgeCount.toString(),
+                                                fontSize = 8.5.sp,
+                                                lineHeight = 9.sp,
+                                                fontWeight = FontWeight.ExtraBold,
+                                                color = PureWhite
+                                            )
+                                        }
                                     }
                                 }
                             }
-                            Spacer(Modifier.height(2.dp))
                             Text(
                                 text = item.label,
-                                fontSize = if (isSelected) 11.sp else 10.sp,
+                                fontSize = 10.sp,
+                                lineHeight = 11.sp,
                                 fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.SemiBold,
                                 color = tint,
                                 maxLines = 1,
@@ -1961,6 +1956,205 @@ fun AnimatedFloatingBottomBar(
                             )
                         }
                     }
+                }
+            }
+        }
+    }
+}
+
+/* ==========================================================================
+   SHARED MODERN CHAT BUBBLE & FLOATING PILL COMPOSER (Member + Admin/Staf)
+   ========================================================================== */
+fun formatChatTimestamp(iso: String): String {
+    if (iso.isBlank()) return ""
+    return runCatching {
+        val parser = java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", java.util.Locale.US).apply {
+            timeZone = java.util.TimeZone.getTimeZone("UTC")
+        }
+        val clean = iso.substringBefore(".").substringBefore("Z")
+        val date = parser.parse(clean) ?: return ""
+        java.text.SimpleDateFormat("HH:mm", java.util.Locale("id", "ID")).format(date)
+    }.getOrDefault("")
+}
+
+@Composable
+fun ModernChatBubble(
+    body: String,
+    senderName: String,
+    createdAt: String,
+    isMine: Boolean,
+    showSender: Boolean = !isMine
+) {
+    val timeLabel = remember(createdAt) { formatChatTimestamp(createdAt) }
+    val shape = RoundedCornerShape(
+        topStart = 20.dp,
+        topEnd = 20.dp,
+        bottomStart = if (isMine) 20.dp else 6.dp,
+        bottomEnd = if (isMine) 6.dp else 20.dp
+    )
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalAlignment = if (isMine) Alignment.End else Alignment.Start
+    ) {
+        Box(
+            modifier = Modifier
+                .widthIn(min = 72.dp, max = 285.dp)
+                .shadow(
+                    elevation = if (isMine) 4.dp else 2.dp,
+                    shape = shape,
+                    ambientColor = Color(0x18156156),
+                    spotColor = Color(0x1A11181C)
+                )
+                .clip(shape)
+                .background(
+                    if (isMine) Brush.linearGradient(listOf(ForestTealBright, ForestTeal))
+                    else Brush.linearGradient(listOf(PureWhite, PureWhite))
+                )
+                .border(
+                    width = 1.dp,
+                    color = if (isMine) Color(0x22FFFFFF) else HairlineBorder,
+                    shape = shape
+                )
+                .padding(horizontal = 14.dp, vertical = 10.dp)
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                if (showSender && senderName.isNotBlank()) {
+                    Text(
+                        text = senderName,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = if (isMine) MintGlow else ForestTeal
+                    )
+                }
+                Text(
+                    text = body,
+                    color = if (isMine) PureWhite else InkPrimary,
+                    fontSize = 14.sp,
+                    lineHeight = 19.5.sp
+                )
+                Row(
+                    modifier = Modifier.align(Alignment.End),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    if (timeLabel.isNotBlank()) {
+                        Text(
+                            text = timeLabel,
+                            fontSize = 10.sp,
+                            color = if (isMine) Color(0xB8FFFFFF) else InkMuted,
+                            fontWeight = FontWeight.Medium
+                        )
+                    }
+                    if (isMine) {
+                        Icon(
+                            imageVector = Icons.Default.DoneAll,
+                            contentDescription = "Terkirim",
+                            tint = MintGlow,
+                            modifier = Modifier.size(13.dp)
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun ModernChatComposer(
+    draft: String,
+    onDraftChange: (String) -> Unit,
+    onSend: () -> Unit,
+    placeholder: String = "Tulis pesan ke outlet...",
+    modifier: Modifier = Modifier
+) {
+    val haptic = LocalHapticFeedback.current
+    val canSend = draft.isNotBlank()
+    val sendScale by animateFloatAsState(
+        targetValue = if (canSend) 1f else 0.9f,
+        animationSpec = spring(dampingRatio = 0.62f, stiffness = Spring.StiffnessMedium),
+        label = "chat-send-scale"
+    )
+    val sendBg by animateColorAsState(
+        targetValue = if (canSend) ForestTeal else SoftTray,
+        animationSpec = tween(200),
+        label = "chat-send-bg"
+    )
+
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 14.dp, vertical = 6.dp)
+    ) {
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .shadow(
+                    elevation = 6.dp,
+                    shape = RoundedCornerShape(28.dp),
+                    ambientColor = Color(0x1611181C),
+                    spotColor = Color(0x1811181C)
+                ),
+            shape = RoundedCornerShape(28.dp),
+            color = PureWhite,
+            border = BorderStroke(1.dp, Color(0x1811181C))
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 16.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .defaultMinSize(minHeight = 36.dp),
+                    contentAlignment = Alignment.CenterStart
+                ) {
+                    if (draft.isEmpty()) {
+                        Text(
+                            text = placeholder,
+                            color = InkMuted,
+                            fontSize = 14.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    BasicTextField(
+                        value = draft,
+                        onValueChange = onDraftChange,
+                        textStyle = TextStyle(
+                            color = InkPrimary,
+                            fontSize = 14.sp,
+                            lineHeight = 19.sp
+                        ),
+                        cursorBrush = SolidColor(ForestTeal),
+                        maxLines = 4,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .graphicsLayer {
+                            scaleX = sendScale
+                            scaleY = sendScale
+                        }
+                        .clip(CircleShape)
+                        .background(sendBg)
+                        .clickable(enabled = canSend) {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onSend()
+                        },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.Send,
+                        contentDescription = "Kirim pesan",
+                        tint = if (canSend) PureWhite else InkMuted,
+                        modifier = Modifier.size(18.dp)
+                    )
                 }
             }
         }

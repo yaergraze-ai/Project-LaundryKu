@@ -15,6 +15,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -493,50 +494,65 @@ fun ChatInboxAdminScreen(
     onSendReply: (String) -> Unit
 ) {
     var draft by remember { mutableStateOf("") }
-    Column(Modifier.fillMaxSize().background(WarmAlabaster)) {
-        Box(Modifier.fillMaxWidth().background(PureWhite).padding(14.dp)) {
-            SubPageTopBar("Chat Pelanggan Outlet", onBack)
+    val listState = rememberLazyListState()
+
+    LaunchedEffect(state.outletChatMessages.size) {
+        if (state.outletChatMessages.isNotEmpty()) {
+            listState.animateScrollToItem(state.outletChatMessages.size - 1)
         }
-        LazyRow(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            items(state.chatThreads) { t ->
-                FilterChip(
-                    selected = state.activeThreadKey == t.threadKey,
-                    onClick = { onSelectThread(t.threadKey) },
-                    label = { Text("${t.memberName}${if (t.unreadCount > 0) " (${t.unreadCount})" else ""}") }
-                )
+    }
+
+    AmbientMeshContainer {
+        Column(Modifier.fillMaxSize().imePadding()) {
+            Column(Modifier.fillMaxWidth().background(Color(0xF5FFFFFF))) {
+                Box(Modifier.fillMaxWidth().padding(14.dp)) {
+                    SubPageTopBar("Chat Pelanggan Outlet", onBack)
+                }
+                HorizontalDivider(color = HairlineBorder, thickness = 0.8.dp)
             }
-        }
-        LazyColumn(
-            modifier = Modifier.weight(1f).fillMaxWidth(),
-            contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            items(state.outletChatMessages) { m ->
-                val outletSide = m.senderRole != "member"
-                Column(Modifier.fillMaxWidth(), horizontalAlignment = if (outletSide) Alignment.End else Alignment.Start) {
-                    Box(
-                        Modifier
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(if (outletSide) ForestTeal else PureWhite)
-                            .padding(horizontal = 14.dp, vertical = 10.dp)
-                    ) {
-                        Column {
-                            Text(m.senderName, fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = if (outletSide) MintGlow else ForestTeal)
-                            Text(m.body, color = if (outletSide) PureWhite else InkPrimary, fontSize = 14.sp)
-                        }
+            LazyRow(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                items(state.chatThreads) { t ->
+                    FilterChip(
+                        selected = state.activeThreadKey == t.threadKey,
+                        onClick = { onSelectThread(t.threadKey) },
+                        label = { Text("${t.memberName}${if (t.unreadCount > 0) " (${t.unreadCount})" else ""}") }
+                    )
+                }
+            }
+            LazyColumn(
+                state = listState,
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+                contentPadding = PaddingValues(16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                itemsIndexed(state.outletChatMessages, key = { idx, m -> m.id.ifBlank { "out-$idx" } }) { idx, m ->
+                    val outletSide = m.senderRole != "member"
+                    MotionReveal(index = idx.coerceAtMost(4), delayStepMs = 20) {
+                        ModernChatBubble(
+                            body = m.body,
+                            senderName = m.senderName,
+                            createdAt = m.createdAt,
+                            isMine = outletSide,
+                            showSender = true
+                        )
                     }
                 }
             }
-        }
-        Row(Modifier.fillMaxWidth().background(PureWhite).padding(12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            OutlinedTextField(value = draft, onValueChange = { draft = it }, placeholder = { Text("Balas pesan pelanggan...") }, shape = RoundedCornerShape(99.dp), modifier = Modifier.weight(1f), singleLine = true)
-            IconButton(
-                onClick = { if (draft.isNotBlank()) { onSendReply(draft); draft = "" } },
-                modifier = Modifier.clip(CircleShape).background(ForestTeal)
-            ) { Icon(Icons.AutoMirrored.Filled.Send, null, tint = PureWhite) }
+            ModernChatComposer(
+                draft = draft,
+                onDraftChange = { draft = it },
+                onSend = {
+                    val clean = draft.trim()
+                    if (clean.isNotBlank()) {
+                        onSendReply(clean)
+                        draft = ""
+                    }
+                },
+                placeholder = "Balas pesan pelanggan..."
+            )
         }
     }
 }
