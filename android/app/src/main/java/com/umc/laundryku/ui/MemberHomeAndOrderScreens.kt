@@ -63,7 +63,7 @@ fun StatusPill(text: String, bg: Color, fg: Color) {
 }
 
 /* ==========================================================================
-   1. MEMBER HOME SCREEN â€” 100% Parity with Web MemberDashboard.jsx
+   1. MEMBER HOME SCREEN — 100% Parity with Web MemberDashboard.jsx
    (Live Activity Hero Pass + HorizontalPager Swipe Carousel + Grouped iOS List)
    ========================================================================== */
 @Composable
@@ -138,7 +138,7 @@ fun MemberHomeScreen(
                 if (featured != null) {
                     MetallicWalletPass(variant = PassVariant.EMERALD, onClick = { onOpenOrderDetail(featured.id) }) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                            StatusPill("LIVE Â· ${statusLabel(featured.status).uppercase()}", Color(0x2EFFFFFF), PureWhite)
+                            StatusPill("LIVE · ${statusLabel(featured.status).uppercase()}", Color(0x2EFFFFFF), PureWhite)
                             Text(
                                 formatRupiah(if (featured.grandTotal > 0) featured.grandTotal else featured.totalAmount),
                                 fontWeight = FontWeight.ExtraBold,
@@ -148,7 +148,7 @@ fun MemberHomeScreen(
                         }
                         Spacer(Modifier.height(12.dp))
                         Text(
-                            featured.items.joinToString(", ") { "${it.serviceName} Â· ${if (it.qty % 1.0 == 0.0) it.qty.toInt() else it.qty} ${it.unit}" },
+                            featured.items.joinToString(", ") { "${it.serviceName} · ${if (it.qty % 1.0 == 0.0) it.qty.toInt() else it.qty} ${it.unit}" },
                             fontSize = 19.sp,
                             fontWeight = FontWeight.ExtraBold,
                             color = PureWhite,
@@ -156,7 +156,7 @@ fun MemberHomeScreen(
                             overflow = TextOverflow.Ellipsis
                         )
                         Text(
-                            "${featured.ticketCode} Â· ${if (featured.paymentStatus == "lunas") "Lunas Terverifikasi" else "Menunggu Pembayaran"}",
+                            "${featured.ticketCode} · ${if (featured.paymentStatus == "lunas") "Lunas Terverifikasi" else "Menunggu Pembayaran"}",
                             fontSize = 12.5.sp,
                             color = Color(0xD9FFFFFF)
                         )
@@ -166,7 +166,7 @@ fun MemberHomeScreen(
                 } else {
                     MetallicWalletPass(variant = PassVariant.EMERALD) {
                         Text(
-                            "LAUNDRYKU REWARDS Â· ${(user?.tier ?: "Bronze").uppercase()}",
+                            "LAUNDRYKU REWARDS · ${(user?.tier ?: "Bronze").uppercase()}",
                             fontSize = 11.sp,
                             fontWeight = FontWeight.ExtraBold,
                             color = MintGlow
@@ -245,7 +245,7 @@ fun MemberHomeScreen(
                                             .background(Color(0x5211181C))
                                             .padding(horizontal = 10.dp, vertical = 5.dp)
                                     ) {
-                                        Text("${svc.etaHours} Jam Â· ${svc.category}", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = PureWhite)
+                                        Text("${svc.etaHours} Jam · ${svc.category}", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = PureWhite)
                                     }
                                     Row(
                                         modifier = Modifier.align(Alignment.BottomStart).fillMaxWidth(),
@@ -283,7 +283,7 @@ fun MemberHomeScreen(
                                 icon = Icons.Default.LocalOffer,
                                 iconBg = TerracottaTint,
                                 iconFg = Terracotta,
-                                title = "${v.code} Â· ${v.title}",
+                                title = "${v.code} · ${v.title}",
                                 subtitle = "Min. transaksi ${formatRupiah(v.minOrder)}",
                                 onClick = { onOpenOrderCreate(null) }
                             )
@@ -293,7 +293,7 @@ fun MemberHomeScreen(
                             icon = Icons.Default.LocationOn,
                             iconBg = ForestTealTint,
                             iconFg = ForestTeal,
-                            title = defaultAddr?.let { "${it.label} Â· ${it.recipientName}" } ?: "Tambah Alamat Penjemputan",
+                            title = defaultAddr?.let { "${it.label} · ${it.recipientName}" } ?: "Tambah Alamat Penjemputan",
                             subtitle = defaultAddr?.fullAddress ?: "Simpan titik alamat Cirebon untuk pesan 1 klik",
                             onClick = onOpenAddresses
                         )
@@ -348,7 +348,7 @@ fun MemberHomeScreen(
                                 StatusPill(statusLabel(o.status), ForestTealTint, ForestTeal)
                             }
                             Text(
-                                o.items.joinToString(", ") { "${it.serviceName} Â· ${if (it.qty % 1.0 == 0.0) it.qty.toInt() else it.qty} ${it.unit}" },
+                                o.items.joinToString(", ") { "${it.serviceName} · ${if (it.qty % 1.0 == 0.0) it.qty.toInt() else it.qty} ${it.unit}" },
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 15.sp
                             )
@@ -442,7 +442,7 @@ fun GroupedRowItem(
 }
 
 /* ==========================================================================
-   2. CREATE ORDER 4-STEP ANIMATED WIZARD â€” 100% Parity with Web OrderWizardPage
+   2. CREATE ORDER 4-STEP ANIMATED WIZARD — 100% Parity with Web OrderWizardPage
    (Real PNG Payment Logos + Cirebon Landmark GPS + Voucher + Live Wallet Pass)
    ========================================================================== */
 @Composable
@@ -469,7 +469,7 @@ fun CreateOrderScreen(
     var address by remember { mutableStateOf(defaultAddrObj?.fullAddress ?: "Jl. Kesambi No. 18, Cirebon") }
     var pickupLat by remember { mutableStateOf(defaultAddrObj?.lat ?: -6.732023) }
     var pickupLng by remember { mutableStateOf(defaultAddrObj?.lng ?: 108.552316) }
-    var pickupSlot by remember { mutableStateOf("Hari ini Â· 10:00 â€“ 12:00 WIB") }
+    var pickupSlot by remember { mutableStateOf("Hari ini · 10:00 – 12:00 WIB") }
     var notes by remember { mutableStateOf("") }
     var voucherCode by remember { mutableStateOf("") }
     var appliedVoucher by remember { mutableStateOf<ValidateVoucherData?>(null) }
@@ -566,7 +566,7 @@ fun CreateOrderScreen(
                                         )
                                         Column(Modifier.weight(1f)) {
                                             Text(svc.name, fontWeight = FontWeight.Bold, fontSize = 14.5.sp)
-                                            Text("${svc.etaHours} Jam Â· ${formatRupiah(svc.price)}/${svc.unit}", color = ForestTeal, fontWeight = FontWeight.Bold, fontSize = 12.5.sp)
+                                            Text("${svc.etaHours} Jam · ${formatRupiah(svc.price)}/${svc.unit}", color = ForestTeal, fontWeight = FontWeight.Bold, fontSize = 12.5.sp)
                                         }
                                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                             if (qty > 0) {
@@ -653,7 +653,7 @@ fun CreateOrderScreen(
                                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                                             ) {
                                                 Icon(Icons.Default.LocationOn, null, tint = ForestTeal, modifier = Modifier.size(18.dp))
-                                                Text("Titik Peta Cirebon Â· $km km dari Outlet Kesambi", fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = ForestTeal)
+                                                Text("Titik Peta Cirebon · $km km dari Outlet Kesambi", fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = ForestTeal)
                                             }
 
                                             Text("Pilih Area Cepat Cirebon atau Geser Pin Peta:", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = InkMuted)
@@ -709,10 +709,10 @@ fun CreateOrderScreen(
                                             LazyRow(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                                                 items(
                                                     listOf(
-                                                        "Hari ini Â· 10:00 â€“ 12:00 WIB",
-                                                        "Hari ini Â· 13:00 â€“ 15:00 WIB",
-                                                        "Hari ini Â· 16:00 â€“ 18:00 WIB",
-                                                        "Besok Â· 08:00 â€“ 10:00 WIB"
+                                                        "Hari ini · 10:00 – 12:00 WIB",
+                                                        "Hari ini · 13:00 – 15:00 WIB",
+                                                        "Hari ini · 16:00 – 18:00 WIB",
+                                                        "Besok · 08:00 – 10:00 WIB"
                                                     )
                                                 ) { slot ->
                                                     FilterChip(selected = pickupSlot == slot, onClick = { pickupSlot = slot }, label = { Text(slot, fontSize = 11.5.sp) })
@@ -753,7 +753,7 @@ fun CreateOrderScreen(
                                             ) { Text("Pakai") }
                                         }
                                         appliedVoucher?.let {
-                                            StatusPill("âœ“ ${it.code} aktif Â· Hemat ${formatRupiah(it.discountAmount)}", StatusSuccessBg, StatusSuccess)
+                                            StatusPill("✓ ${it.code} aktif · Hemat ${formatRupiah(it.discountAmount)}", StatusSuccessBg, StatusSuccess)
                                         }
                                     }
                                 }
@@ -858,7 +858,7 @@ fun CreateOrderScreen(
                                             Text(formatRupiah(subtotal), fontWeight = FontWeight.Bold, fontSize = 13.sp)
                                         }
                                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                            Text("Ongkir Kurir (â‰¥ Rp50rb Gratis)", color = InkSecondary, fontSize = 13.sp)
+                                            Text("Ongkir Kurir (≥ Rp50rb Gratis)", color = InkSecondary, fontSize = 13.sp)
                                             Text(if (deliveryFee == 0) "Gratis" else formatRupiah(deliveryFee), color = if (deliveryFee == 0) ForestTeal else InkPrimary, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                                         }
                                         if (discount > 0) {
@@ -973,7 +973,7 @@ fun MemberOrdersScreen(
                             Text(o.ticketCode, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
                             Text(formatRupiah(if (o.grandTotal > 0) o.grandTotal else o.totalAmount), fontWeight = FontWeight.ExtraBold, color = ForestTeal, fontSize = 16.sp)
                         }
-                        Text(o.items.joinToString(" Â· ") { "${it.serviceName} Ã—${if (it.qty % 1.0 == 0.0) it.qty.toInt() else it.qty}" }, fontSize = 13.sp, color = InkSecondary)
+                        Text(o.items.joinToString(" · ") { "${it.serviceName} ×${if (it.qty % 1.0 == 0.0) it.qty.toInt() else it.qty}" }, fontSize = 13.sp, color = InkSecondary)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                             StatusPill(statusLabel(o.status), ForestTealTint, ForestTeal)
                             StatusPill(

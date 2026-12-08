@@ -1,0 +1,18 @@
+{
+  "name": "LaundryKu — Layanan Laundry Antar-Jemput Cirebon",
+  "short_name": "LaundryKu",
+  "description": "Pesan antar-jemput laundry Cirebon, pantau progres cucian, dan bayar praktis lewat QRIS, VA Bank, atau COD.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#F4F2EE",
+  "theme_color": "#156156",
+  "lang": "id",
+  "icons": [
+    {
+      "src": "/images/icon-pwa.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

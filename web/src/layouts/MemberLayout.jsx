@@ -136,23 +136,37 @@ export function MemberLayout() {
                 border: '1px solid var(--border-hairline)',
               }}
             >
-              <div
-                style={{
-                  width: 32,
-                  height: 32,
-                  borderRadius: 999,
-                  background: 'var(--brand-primary)',
-                  color: '#fff',
-                  fontWeight: 800,
-                  fontSize: 12,
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  flexShrink: 0,
-                }}
-              >
-                {initials}
-              </div>
+              {user?.avatarUrl ? (
+                <img
+                  src={user.avatarUrl}
+                  alt={user.name}
+                  style={{
+                    width: 32,
+                    height: 32,
+                    borderRadius: 999,
+                    objectFit: 'cover',
+                    flexShrink: 0,
+                  }}
+                />
+              ) : (
+                <div
+                  style={{
+                    width: 32,
+                    height: 32,
+                    borderRadius: 999,
+                    background: 'var(--brand-primary)',
+                    color: '#fff',
+                    fontWeight: 800,
+                    fontSize: 12,
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    flexShrink: 0,
+                  }}
+                >
+                  {initials}
+                </div>
+              )}
               <div className="member-desktop-nav member-avatar-meta" style={{ lineHeight: 1.2, paddingRight: 4 }}>
                 <div style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--ink-primary)' }}>{user?.name}</div>
                 <div style={{ fontSize: 11, color: 'var(--ink-muted)', fontWeight: 600 }}>

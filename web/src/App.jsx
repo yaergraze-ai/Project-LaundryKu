@@ -13,6 +13,7 @@ import { HomePage } from './pages/public/HomePage.jsx';
 import { ServicesPage } from './pages/public/ServicesPage.jsx';
 import { TrackOrderPage } from './pages/public/TrackOrderPage.jsx';
 import { FaqPage } from './pages/public/FaqPage.jsx';
+import { PrivacyPolicyPage, TermsPage } from './pages/public/LegalPages.jsx';
 
 import { LoginPage, RegisterPage, VerifyOtpPage, ForgotPasswordPage } from './pages/auth/AuthPages.jsx';
 
@@ -68,6 +69,8 @@ export default function App() {
                 <Route path="/layanan" element={<ServicesPage />} />
                 <Route path="/lacak" element={<TrackOrderPage />} />
                 <Route path="/faq" element={<FaqPage />} />
+                <Route path="/privasi" element={<PrivacyPolicyPage />} />
+                <Route path="/syarat-ketentuan" element={<TermsPage />} />
               </Route>
 
               {/* Auth Routes */}

@@ -96,10 +96,14 @@ export function PaymentPage() {
   if (!order) return <div className="surface-card" style={{ padding: 28 }}>Pesanan tidak ditemukan.</div>;
 
   const pay = order.payment || {};
-  const chId = pay.channel || 'qris';
+  const chId = pay.channel || '';
   const allChannels = [...(channelsData.channels || []), ...(channelsData.cod ? [channelsData.cod] : [])];
-  const chMeta = allChannels.find((c) => c.id === chId);
+  const chMeta = allChannels.find((c) => c.id === (chId || 'qris'));
   const isPaid = order.paymentStatus === 'lunas';
+  const isCod = chId === 'cod' || chId === 'cash';
+  const hasActiveDigital = Boolean(
+    pay.midtransOrderId || pay.qrUrl || pay.vaNumber || pay.billKey || pay.paymentCode || pay.redirectUrl
+  );
 
   const activeCategory =
     chId === 'qris' || chId === 'gopay' || chId === 'shopeepay'
@@ -108,7 +112,9 @@ export function PaymentPage() {
         ? 'va'
         : chId === 'alfamart' || chId === 'indomaret'
           ? 'retail'
-          : 'paylater';
+          : chId === 'akulaku' || chId === 'kredivo'
+            ? 'paylater'
+            : '';
 
   const quickCategorySwitch = (cat) => {
     if (switching) return;
@@ -176,8 +182,54 @@ export function PaymentPage() {
               />
             </div>
 
-            {/* Metallic Sapphire VA Pass OR Clean QRIS Card (FigCraft Page 03 & 08) */}
-            {pay.qrUrl ? (
+            {/* Uncharged order (after Reorder or Weight Adjustment) OR COD OR QRIS OR VA/Retail Pass */}
+            {!hasActiveDigital && !isCod ? (
+              <div className="surface-card" style={{ padding: 24, display: 'flex', flexDirection: 'column', gap: 14 }}>
+                <div>
+                  <div style={{ fontSize: 11, fontWeight: 800, color: 'var(--brand-primary)', letterSpacing: '0.07em' }}>
+                    BELUM ADA TAGIHAN AKTIF
+                  </div>
+                  <h2 style={{ margin: '4px 0 6px', fontSize: 20, fontWeight: 800 }}>Pilih Metode Pembayaran</h2>
+                  <p style={{ margin: 0, fontSize: 13.5, color: 'var(--ink-secondary)', lineHeight: 1.55 }}>
+                    Buat tagihan pembayaran digital instan (QRIS, Virtual Account, E-Wallet, Retail) atau pilih Bayar di Tempat (COD).
+                  </p>
+                </div>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 10 }}>
+                  <SpringButton className="btn btn-primary" disabled={switching} onClick={() => handleSwitchChannel('qris')}>
+                    Bayar QRIS Instan
+                  </SpringButton>
+                  <SpringButton className="btn btn-secondary" disabled={switching} onClick={() => handleSwitchChannel('va_bca')}>
+                    BCA Virtual Account
+                  </SpringButton>
+                  <SpringButton className="btn btn-soft" disabled={switching} onClick={() => handleSwitchChannel('cod')}>
+                    Bayar di Tempat (COD)
+                  </SpringButton>
+                </div>
+                <button type="button" className="btn btn-ghost btn-sm" onClick={() => setModalOpen(true)}>
+                  Lihat Semua 14 Kanal Pembayaran
+                </button>
+              </div>
+            ) : isCod ? (
+              <div className="wallet-pass wallet-pass-emerald">
+                <div style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
+                  <PaymentLogo channel="cod" size="lg" onDark />
+                  <div>
+                    <div style={{ fontSize: 16, fontWeight: 800 }}>Bayar di Tempat (COD / Tunai)</div>
+                    <div style={{ fontSize: 12, opacity: 0.86 }}>Tanpa Biaya Admin · Bayar ke Kurir / Kasir Outlet</div>
+                  </div>
+                </div>
+                <p style={{ margin: '18px 0 16px', fontSize: 13.5, lineHeight: 1.6, opacity: 0.92 }}>
+                  Siapkan uang tunai sebesar <strong>{formatRupiah(order.totalAmount)}</strong> saat pakaian diantar atau diambil. Kurir/staf akan mengonfirmasi status Lunas langsung di aplikasi.
+                </p>
+                <SpringButton
+                  className="btn btn-sm"
+                  style={{ background: 'rgba(255,255,255,0.2)', color: '#fff' }}
+                  onClick={() => setModalOpen(true)}
+                >
+                  <Repeat size={14} /> Ubah ke Pembayaran Digital (QRIS / VA)
+                </SpringButton>
+              </div>
+            ) : pay.qrUrl ? (
               <div className="surface-card" style={{ padding: 22, display: 'flex', flexDirection: 'column', gap: 16 }}>
                 <QrisEwalletStrip feeLabel={formatRupiah(order.paymentFee || 500)} />
 
@@ -190,21 +242,25 @@ export function PaymentPage() {
                     />
                   </div>
                   <div style={{ flex: '1 1 200px', display: 'flex', flexDirection: 'column', gap: 10 }}>
-                    {pay.qrString && (
-                      <SpringButton className="btn btn-soft btn-block" onClick={() => copyText(pay.qrString, 'Kode QRIS Midtrans')}>
-                        <Copy size={15} /> Salin Kode Midtrans
-                      </SpringButton>
-                    )}
-                    {pay.simulatorUrl && (
-                      <a href={pay.simulatorUrl} target="_blank" rel="noreferrer">
-                        <SpringButton className="btn btn-secondary btn-block">
-                          <ExternalLink size={15} /> Buka Simulator QRIS
+                    {pay.simulatorUrl ? (
+                      <>
+                        <SpringButton className="btn btn-soft btn-block" onClick={() => copyText(pay.qrUrl, 'URL QR Simulator')}>
+                          <Copy size={15} /> Salin URL QR Simulator
                         </SpringButton>
-                      </a>
+                        <a href={pay.simulatorUrl} target="_blank" rel="noreferrer">
+                          <SpringButton className="btn btn-secondary btn-block">
+                            <ExternalLink size={15} /> Buka Simulator QRIS
+                          </SpringButton>
+                        </a>
+                        <div style={{ fontSize: 12, color: 'var(--brand-primary)', fontWeight: 600, lineHeight: 1.5 }}>
+                          Mode Demo: Salin URL QR → Buka Simulator → Tempel di kolom QR Code Image URL → Scan QR → Pay → Cek Status.
+                        </div>
+                      </>
+                    ) : (
+                      <div style={{ fontSize: 12.5, color: 'var(--ink-secondary)', lineHeight: 1.55 }}>
+                        Pindai kode QR ini lewat DANA, GoPay, OVO, ShopeePay, atau Mobile Banking Anda. Berlaku hingga {formatDateTime(pay.expiredAt)}.
+                      </div>
                     )}
-                    <div style={{ fontSize: 12, color: 'var(--ink-muted)', lineHeight: 1.5 }}>
-                      Pindai lewat DANA, GoPay, OVO, ShopeePay, atau M-Banking Anda. Berlaku hingga {formatDateTime(pay.expiredAt)}.
-                    </div>
                   </div>
                 </div>
               </div>

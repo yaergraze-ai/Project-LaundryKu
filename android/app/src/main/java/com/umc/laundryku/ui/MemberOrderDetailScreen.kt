@@ -156,9 +156,16 @@ fun OrderDetailScreen(
             // Apple Wallet Payment Pass with REAL Official PNG Logo
             if (order.paymentStatus != "lunas" && order.status != "dibatalkan") {
                 item {
-                    val chId = pay?.channel ?: "qris"
+                    val chId = pay?.channel.orEmpty()
+                    val isCod = chId == "cod" || chId == "cash"
+                    val hasActiveDigital = !pay?.midtransOrderId.isNullOrBlank() ||
+                        !pay?.qrUrl.isNullOrBlank() ||
+                        !pay?.vaNumber.isNullOrBlank() ||
+                        !pay?.billKey.isNullOrBlank() ||
+                        !pay?.paymentCode.isNullOrBlank() ||
+                        !pay?.redirectUrl.isNullOrBlank()
                     val variant = when {
-                        chId == "qris" || chId == "gopay" || chId == "cod" -> PassVariant.EMERALD
+                        chId.isBlank() || chId == "qris" || chId == "gopay" || isCod -> PassVariant.EMERALD
                         chId == "alfamart" || chId == "indomaret" -> PassVariant.RETAIL
                         else -> PassVariant.SAPPHIRE
                     }
@@ -166,9 +173,18 @@ fun OrderDetailScreen(
                     MetallicWalletPass(variant = variant) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                PaymentLogoPill(channel = chId, width = 82.dp, height = 38.dp, onDark = true)
+                                PaymentLogoPill(channel = chId.ifBlank { "qris" }, width = 82.dp, height = 38.dp, onDark = true)
                                 Column {
-                                    Text(pay?.channelLabel ?: "Tagihan Pembayaran", fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, color = PureWhite)
+                                    Text(
+                                        when {
+                                            !hasActiveDigital && !isCod -> "Belum Ada Tagihan Aktif"
+                                            isCod -> "Bayar di Tempat (COD)"
+                                            else -> pay?.channelLabel ?: "Tagihan Pembayaran"
+                                        },
+                                        fontSize = 15.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = PureWhite
+                                    )
                                     Text("Biaya Admin ${formatRupiah(order.paymentFee)}", fontSize = 11.5.sp, color = Color(0xDCFFFFFF))
                                 }
                             }
@@ -180,6 +196,49 @@ fun OrderDetailScreen(
                         Spacer(Modifier.height(10.dp))
                         Text(formatRupiah(if (order.grandTotal > 0) order.grandTotal else order.totalAmount), fontSize = 30.sp, fontWeight = FontWeight.ExtraBold, color = PureWhite)
                         Spacer(Modifier.height(10.dp))
+
+                        if (!hasActiveDigital && !isCod) {
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text(
+                                    "Pilih metode pembayaran untuk membuat kode QRIS / Virtual Account atau pilih Bayar di Tempat (COD).",
+                                    fontSize = 12.5.sp,
+                                    color = Color(0xE6FFFFFF)
+                                )
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Button(
+                                        onClick = { onSwitchChannel(order.id, "qris") },
+                                        enabled = !isLoading,
+                                        colors = ButtonDefaults.buttonColors(containerColor = PureWhite, contentColor = ForestTeal),
+                                        shape = RoundedCornerShape(99.dp),
+                                        modifier = Modifier.weight(1f)
+                                    ) { Text("Bayar QRIS", fontWeight = FontWeight.ExtraBold) }
+                                    OutlinedButton(
+                                        onClick = { switchDialogOpen = true },
+                                        enabled = !isLoading,
+                                        colors = ButtonDefaults.outlinedButtonColors(contentColor = PureWhite),
+                                        shape = RoundedCornerShape(99.dp),
+                                        modifier = Modifier.weight(1f)
+                                    ) { Text("Pilih 14 Kanal", fontWeight = FontWeight.Bold) }
+                                }
+                            }
+                        } else if (isCod) {
+                            Column(
+                                Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color(0x24FFFFFF)).padding(14.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Text("TUNAI / BAYAR DI TEMPAT", fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = Color(0xDDFFFFFF))
+                                Text(
+                                    "Siapkan uang pas saat kurir mengantar atau saat pengambilan di outlet. Petugas akan mengonfirmasi status Lunas.",
+                                    fontSize = 12.5.sp,
+                                    color = PureWhite
+                                )
+                                Button(
+                                    onClick = { switchDialogOpen = true },
+                                    colors = ButtonDefaults.buttonColors(containerColor = PureWhite, contentColor = ForestTeal),
+                                    shape = RoundedCornerShape(99.dp)
+                                ) { Text("Ubah ke QRIS / Transfer", fontWeight = FontWeight.Bold) }
+                            }
+                        }
 
                         pay?.vaNumber?.let { va ->
                             Column(
@@ -206,7 +265,7 @@ fun OrderDetailScreen(
                                 verticalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
                                 Text("MANDIRI BILL PAYMENT", fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = Color(0xDDFFFFFF))
-                                Text("Biller: ${pay!!.billerCode} Â· Bill Key: ${pay.billKey}", fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, color = PureWhite)
+                                Text("Biller: ${pay!!.billerCode} · Bill Key: ${pay.billKey}", fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, color = PureWhite)
                                 Button(
                                     onClick = { copyToClipboard("Mandiri Bill Key", pay.billKey!!) },
                                     colors = ButtonDefaults.buttonColors(containerColor = PureWhite, contentColor = SapphireDark),
@@ -254,7 +313,30 @@ fun OrderDetailScreen(
                             ) {
                                 QrisEwalletLogoStrip(onDark = false)
                                 AsyncImage(model = qrUrl, contentDescription = "QRIS LaundryKu", modifier = Modifier.size(200.dp))
-                                Text("Pindai lewat DANA, GoPay, OVO, ShopeePay & M-Banking", fontSize = 11.5.sp, color = InkSecondary, fontWeight = FontWeight.SemiBold)
+                                if (!pay.simulatorUrl.isNullOrBlank()) {
+                                    FilledTonalButton(
+                                        onClick = { copyToClipboard("URL QR Simulator", qrUrl) },
+                                        shape = RoundedCornerShape(99.dp),
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Icon(Icons.Default.ContentCopy, null, modifier = Modifier.size(16.dp))
+                                        Spacer(Modifier.width(6.dp))
+                                        Text("Salin URL QR Simulator", fontWeight = FontWeight.Bold)
+                                    }
+                                    Text(
+                                        "Mode Demo: Salin URL QR -> Buka Simulator -> Tempel di QR Code Image URL -> Pay -> Cek Status.",
+                                        fontSize = 11.sp,
+                                        color = ForestTeal,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                } else {
+                                    Text(
+                                        "Pindai lewat DANA, GoPay, OVO, ShopeePay & M-Banking",
+                                        fontSize = 11.5.sp,
+                                        color = InkSecondary,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                }
                             }
                         }
 
@@ -288,9 +370,9 @@ fun OrderDetailScreen(
                     Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Text("STRUK DIGITAL Â· ${order.outletName.uppercase()}", fontSize = 10.5.sp, fontWeight = FontWeight.ExtraBold, color = ForestTeal)
+                                Text("STRUK DIGITAL · ${order.outletName.uppercase()}", fontSize = 10.5.sp, fontWeight = FontWeight.ExtraBold, color = ForestTeal)
                                 Text(order.ticketCode, fontWeight = FontWeight.ExtraBold, fontSize = 18.sp)
-                                Text("${order.customerName} Â· ${order.customerPhone}", fontSize = 12.5.sp, color = InkSecondary)
+                                Text("${order.customerName} · ${order.customerPhone}", fontSize = 12.5.sp, color = InkSecondary)
                                 pay?.channel?.let {
                                     Spacer(Modifier.height(2.dp))
                                     PaymentLogoPill(channel = it, width = 62.dp, height = 28.dp)
@@ -378,7 +460,7 @@ fun OrderDetailScreen(
                                         Icon(Icons.Default.Star, null, tint = Color(0xFFD99B26), modifier = Modifier.size(18.dp))
                                     }
                                 }
-                                Text("â€œ${order.review.comment}â€", fontSize = 14.sp, color = InkSecondary)
+                                Text("“${order.review.comment}”", fontSize = 14.sp, color = InkSecondary)
                                 if (!order.review.adminReply.isNullOrBlank()) {
                                     Column(
                                         Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(ForestTealTint).padding(12.dp)

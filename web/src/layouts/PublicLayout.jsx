@@ -196,6 +196,8 @@ export function PublicLayout() {
                 <Link to="/layanan">Layanan & Tarif Resmi</Link>
                 <Link to="/lacak">Lacak Status Resi</Link>
                 <Link to="/faq">Area Jangkauan & FAQ</Link>
+                <Link to="/privasi">Kebijakan Privasi</Link>
+                <Link to="/syarat-ketentuan">Syarat & Ketentuan</Link>
                 <Link to="/masuk">Masuk Member & Petugas</Link>
               </div>
             </div>

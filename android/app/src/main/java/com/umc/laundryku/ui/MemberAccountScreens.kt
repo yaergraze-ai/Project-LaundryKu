@@ -168,7 +168,7 @@ fun MemberAddressesScreen(
                             Text(addr.label, fontWeight = FontWeight.ExtraBold, fontSize = 15.5.sp)
                             if (addr.isDefault) StatusPill("UTAMA", ForestTealTint, ForestTeal)
                         }
-                        Text("${addr.recipientName} Â· ${addr.phone}", fontWeight = FontWeight.SemiBold, fontSize = 13.5.sp)
+                        Text("${addr.recipientName} · ${addr.phone}", fontWeight = FontWeight.SemiBold, fontSize = 13.5.sp)
                         Text(addr.fullAddress, fontSize = 13.sp, color = InkSecondary)
                         if (addr.lat != null && addr.lng != null) {
                             Text("Pin GPS: ${addr.lat}, ${addr.lng} (${haversineKmFromOutlet(addr.lat, addr.lng)} km)", fontSize = 11.5.sp, color = ForestTeal, fontWeight = FontWeight.Bold)
@@ -377,7 +377,7 @@ fun MemberComplaintsScreen(
 }
 
 /* ==========================================================================
-   8. PROFILE SCREEN â€” Obsidian Charcoal Metallic Pass + Apple Settings List
+   8. PROFILE SCREEN — Obsidian Charcoal Metallic Pass + Apple Settings List
    ========================================================================== */
 @Composable
 fun ProfileScreen(
@@ -430,7 +430,7 @@ fun ProfileScreen(
                         }
                         Column(Modifier.weight(1f)) {
                             Text(user?.name ?: "-", fontSize = 19.sp, fontWeight = FontWeight.ExtraBold, color = PureWhite)
-                            Text("${user?.email ?: "-"} Â· ${user?.role?.uppercase()}", fontSize = 12.5.sp, color = Color(0xCCFFFFFF))
+                            Text("${user?.email ?: "-"} · ${user?.role?.uppercase()}", fontSize = 12.5.sp, color = Color(0xCCFFFFFF))
                         }
                     }
                     Spacer(Modifier.height(16.dp))
@@ -466,9 +466,9 @@ fun ProfileScreen(
                         title = "Pusat Keamanan & Preferensi",
                         subtitle = buildString {
                             append(if (user?.twoFactor?.enabled == true) "2FA Aktif" else "2FA Belum Aktif")
-                            append(" Â· ")
+                            append(" · ")
                             append(if (hasAppPin) "PIN Aktif" else "PIN Off")
-                            append(" Â· Sesi & Email")
+                            append(" · Sesi & Email")
                         },
                         onClick = onOpenSecurity
                     )
