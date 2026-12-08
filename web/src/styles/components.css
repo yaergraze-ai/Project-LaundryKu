@@ -677,11 +677,14 @@
 .panel-sidebar {
   width: 248px;
   flex-shrink: 0;
-  position: sticky;
+  position: fixed;
   top: 0;
-  height: 100vh;
-  background: rgba(255, 255, 255, 0.92);
+  left: 0;
+  bottom: 0;
+  z-index: 35;
+  background: rgba(255, 255, 255, 0.95);
   backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
   border-right: 1px solid var(--border-hairline);
   padding: 16px 12px 14px;
   display: flex;
@@ -736,6 +739,7 @@
 .panel-content {
   flex: 1;
   min-width: 0;
+  margin-left: 248px;
   display: flex;
   flex-direction: column;
 }
@@ -769,6 +773,7 @@
 
 @media (max-width: 1023px) {
   .panel-sidebar { display: none; }
+  .panel-content { margin-left: 0; }
   .mobile-menu-btn { display: inline-flex; }
 }
 

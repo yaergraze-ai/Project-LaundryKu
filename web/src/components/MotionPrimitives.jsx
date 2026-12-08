@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useLocation, useOutlet } from 'react-router-dom';
 import { motion, AnimatePresence, useScroll, useSpring } from 'framer-motion';
 import { X, ChevronLeft, ChevronRight } from 'lucide-react';
@@ -255,19 +256,19 @@ export function SegmentedControl({ options, value, onChange, layoutId = 'seg-pil
 export function BottomSheetModal({ open, onClose, title, subtitle, children, maxWidth = 560 }) {
   useEffect(() => {
     if (!open) return undefined;
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
+    const prevOverflow = document.documentElement.style.overflow;
+    document.documentElement.style.overflow = 'hidden';
     const onKeyDown = (e) => {
       if (e.key === 'Escape') onClose?.();
     };
     window.addEventListener('keydown', onKeyDown);
     return () => {
-      document.body.style.overflow = prevOverflow;
+      document.documentElement.style.overflow = prevOverflow;
       window.removeEventListener('keydown', onKeyDown);
     };
   }, [open, onClose]);
 
-  return (
+  const modalContent = (
     <AnimatePresence>
       {open && (
         <div
@@ -277,7 +278,7 @@ export function BottomSheetModal({ open, onClose, title, subtitle, children, max
           style={{
             position: 'fixed',
             inset: 0,
-            zIndex: 80,
+            zIndex: 999,
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
@@ -289,19 +290,20 @@ export function BottomSheetModal({ open, onClose, title, subtitle, children, max
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            transition={{ duration: 0.24 }}
+            transition={{ duration: 0.22 }}
             onClick={onClose}
             style={{
               position: 'fixed',
               inset: 0,
-              background: 'rgba(13, 22, 21, 0.52)',
-              backdropFilter: 'blur(10px)',
+              background: 'rgba(15, 23, 22, 0.56)',
+              backdropFilter: 'blur(12px)',
+              WebkitBackdropFilter: 'blur(12px)',
             }}
           />
           <motion.div
-            initial={{ opacity: 0, y: 28, scale: 0.96 }}
+            initial={{ opacity: 0, y: 24, scale: 0.96 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 18, scale: 0.97 }}
+            exit={{ opacity: 0, y: 14, scale: 0.97 }}
             transition={SPRING_SNAPPY}
             className="surface-card modal-sheet-card"
             style={{
@@ -338,6 +340,9 @@ export function BottomSheetModal({ open, onClose, title, subtitle, children, max
       )}
     </AnimatePresence>
   );
+
+  if (typeof document === 'undefined') return modalContent;
+  return createPortal(modalContent, document.body);
 }
 
 export function OrderStatusBadge({ status }) {
