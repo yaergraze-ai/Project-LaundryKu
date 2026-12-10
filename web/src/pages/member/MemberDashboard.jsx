@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { Plus, Tag, MapPin, ChevronRight, CreditCard, Package, ShieldAlert } from 'lucide-react';
+import { Plus, Tag, MapPin, ChevronRight, CreditCard, Package, ShieldAlert, Sparkles } from 'lucide-react';
 import {
   PageTransition,
   AnimatedCard,
@@ -100,20 +100,41 @@ export function MemberDashboard() {
             </Link>
           </motion.div>
         ) : (
-          <AnimatedCard className="wallet-pass wallet-pass-qris" style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 16 }}>
-            <Link to="/member/poin" style={{ color: 'inherit', textDecoration: 'none', flex: '1 1 220px' }}>
-              <span style={{ fontSize: 11, fontWeight: 800, letterSpacing: '0.08em', opacity: 0.84 }}>LAUNDRYKU REWARDS · {user?.tier || 'BRONZE'}</span>
-              <div className="tabular" style={{ fontSize: 30, fontWeight: 800, marginTop: 4, display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                <span>{user?.points || 0} Poin</span>
-                <ChevronRight size={20} style={{ opacity: 0.85 }} />
+          <AnimatedCard className="wallet-pass wallet-pass-qris rewards-hero-card">
+            <Link to="/member/poin" className="rewards-hero-main">
+              <div className="rewards-hero-badges">
+                <span className="rewards-hero-tier-pill">
+                  <Sparkles size={12} strokeWidth={2.4} />
+                  LAUNDRYKU REWARDS · {(user?.tier || 'Bronze').toUpperCase()}
+                </span>
+                {vouchers.length > 0 && (
+                  <span className="rewards-hero-voucher-pill">
+                    <Tag size={11} strokeWidth={2.4} />
+                    {vouchers.length} Voucher Aktif
+                  </span>
+                )}
               </div>
-              <div style={{ fontSize: 13, opacity: 0.86, marginTop: 2 }}>Ketuk untuk lihat voucher aktif &amp; tukar poin · Gratis ongkir mulai Rp50.000</div>
+
+              <div className="rewards-hero-points tabular">
+                <span className="rewards-hero-points-num">{user?.points || 0}</span>
+                <span className="rewards-hero-points-unit">Poin</span>
+              </div>
+
+              <p className="rewards-hero-desc">
+                Gratis ongkir mulai Rp 50.000 · Tukar poin jadi potongan harga
+              </p>
             </Link>
-            <Link to="/member/pesan">
-              <SpringButton className="btn" style={{ background: '#fff', color: 'var(--brand-primary)' }}>
-                <Plus size={16} /> Pesan Sekarang
-              </SpringButton>
-            </Link>
+
+            <div className="rewards-hero-actions">
+              <Link to="/member/poin" className="btn rewards-hero-ghost-btn">
+                Lihat Voucher &amp; Poin <ChevronRight size={15} />
+              </Link>
+              <Link to="/member/pesan">
+                <SpringButton className="btn rewards-hero-cta-btn">
+                  <Plus size={16} strokeWidth={2.5} /> Pesan Sekarang
+                </SpringButton>
+              </Link>
+            </div>
           </AnimatedCard>
         )}
 
