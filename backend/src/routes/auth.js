@@ -10,6 +10,7 @@ import { AppError } from '../middleware/errorHandler.js';
 import { normalizePhone, isValidIndoPhone } from '../utils/phone.js';
 import { validateStrongPassword, verifyTotpCode, parseDeviceInfo } from '../utils/security.js';
 import { sendOtpEmail } from '../services/mailService.js';
+import { sendOtpWhatsApp } from '../services/whatsappService.js';
 import { verifyGoogleIdToken } from '../services/googleAuthService.js';
 import { signToken, signChallengeToken, verifyChallengeToken } from '../middleware/auth.js';
 import { registerAccountSecurityRoutes } from './accountSecurity.js';
@@ -23,29 +24,55 @@ function hashOtp(code) {
   return crypto.createHash('sha256').update(String(code)).digest('hex');
 }
 
-async function issueOtp({ email, name, purpose }) {
-  const cleanEmail = email.toLowerCase();
-  const recent = await OtpCode.findOne({
-    email: cleanEmail,
-    purpose,
-    usedAt: null,
-    createdAt: { $gt: new Date(Date.now() - OTP_COOLDOWN_MS) },
-  }).lean();
-  if (recent) {
-    const waitSec = Math.max(1, Math.ceil((recent.createdAt.getTime() + OTP_COOLDOWN_MS - Date.now()) / 1000));
-    throw new AppError(`Mohon tunggu ${waitSec} detik sebelum meminta kode OTP baru.`, 429);
-  }
+function createIssueOtpHelper({ emailSender = sendOtpEmail, whatsappSender = sendOtpWhatsApp } = {}) {
+  return async function issueOtp({ email, phone = '', name, purpose }) {
+    const cleanEmail = String(email || '').trim().toLowerCase();
+    const recent = await OtpCode.findOne({
+      email: cleanEmail,
+      purpose,
+      usedAt: null,
+      createdAt: { $gt: new Date(Date.now() - OTP_COOLDOWN_MS) },
+    }).lean();
+    if (recent) {
+      const waitSec = Math.max(1, Math.ceil((recent.createdAt.getTime() + OTP_COOLDOWN_MS - Date.now()) / 1000));
+      throw new AppError(`Mohon tunggu ${waitSec} detik sebelum meminta kode OTP baru.`, 429);
+    }
 
-  const code = String(crypto.randomInt(100000, 1000000));
-  await OtpCode.deleteMany({ email: cleanEmail, purpose, usedAt: null });
-  await OtpCode.create({
-    email: cleanEmail,
-    codeHash: hashOtp(code),
-    purpose,
-    expiresAt: new Date(Date.now() + 10 * 60 * 1000),
-  });
-  await sendOtpEmail({ email: cleanEmail, name, code, purpose });
-  return code;
+    const code = String(crypto.randomInt(100000, 1000000));
+    await OtpCode.deleteMany({ email: cleanEmail, purpose, usedAt: null });
+    await OtpCode.create({
+      email: cleanEmail,
+      codeHash: hashOtp(code),
+      purpose,
+      expiresAt: new Date(Date.now() + 10 * 60 * 1000),
+    });
+
+    const [mailOutcome, waOutcome] = await Promise.allSettled([
+      emailSender({ email: cleanEmail, name, code, purpose }),
+      phone ? whatsappSender({ phone, name, code, purpose }) : Promise.resolve({ delivered: false }),
+    ]);
+
+    const emailOk =
+      mailOutcome.status === 'fulfilled' && Boolean(mailOutcome.value?.delivered || mailOutcome.value?.sent);
+    const waOk = waOutcome.status === 'fulfilled' && Boolean(waOutcome.value?.delivered);
+
+    if (mailOutcome.status === 'rejected' && !waOk && process.env.NODE_ENV !== 'test') {
+      throw mailOutcome.reason;
+    }
+
+    return { code, channels: { email: emailOk, whatsapp: waOk } };
+  };
+}
+
+async function findUserByIdentifier(rawIdentifier) {
+  const clean = String(rawIdentifier || '').trim();
+  if (!clean) return null;
+  if (clean.includes('@')) {
+    return User.findOne({ email: clean.toLowerCase() });
+  }
+  const phone = normalizePhone(clean);
+  if (!phone) return null;
+  return User.findOne({ phone });
 }
 
 async function verifyAndConsumeOtp({ email, code, purpose }) {
@@ -113,8 +140,13 @@ async function recordLoginSession(user, req) {
   }
 }
 
-export function createAuthRouter({ verifyGoogleToken = verifyGoogleIdToken } = {}) {
+export function createAuthRouter({
+  verifyGoogleToken = verifyGoogleIdToken,
+  mailSender = sendOtpEmail,
+  whatsappSender = sendOtpWhatsApp,
+} = {}) {
   const router = express.Router();
+  const issueOtp = createIssueOtpHelper({ emailSender: mailSender, whatsappSender });
 
   const authRateLimiter = rateLimit({
     windowMs: 15 * 60 * 1000,
@@ -132,6 +164,8 @@ export function createAuthRouter({ verifyGoogleToken = verifyGoogleIdToken } = {
     [
       '/register',
       '/login',
+      '/login-otp/request',
+      '/login-otp/verify',
       '/google',
       '/verify-otp',
       '/verify-2fa',
@@ -204,7 +238,7 @@ export function createAuthRouter({ verifyGoogleToken = verifyGoogleIdToken } = {
         emailVerifiedAt: null,
       });
 
-      await issueOtp({ email: user.email, name: user.name, purpose: 'register' });
+      const otpResult = await issueOtp({ email: user.email, phone: user.phone, name: user.name, purpose: 'register' });
 
       await ActivityLog.create({
         actorId: user._id,
@@ -219,7 +253,9 @@ export function createAuthRouter({ verifyGoogleToken = verifyGoogleIdToken } = {
       return res.status(201).json({
         sukses: true,
         data: user.toSafeJSON(),
-        pesan: 'Pendaftaran berhasil. Kode verifikasi 6 digit telah dikirim ke email Anda.',
+        pesan: otpResult.channels.whatsapp
+          ? 'Pendaftaran berhasil. Kode verifikasi 6 digit telah dikirim ke email dan WhatsApp Anda.'
+          : 'Pendaftaran berhasil. Kode verifikasi 6 digit telah dikirim ke email Anda.',
       });
     } catch (err) {
       next(err);
@@ -265,25 +301,27 @@ export function createAuthRouter({ verifyGoogleToken = verifyGoogleIdToken } = {
 
   router.post('/resend-otp', async (req, res, next) => {
     try {
-      const cleanEmail = String(req.body?.email || '').trim().toLowerCase();
-      const allowedPurposes = ['register', 'reset_password', 'login_2fa'];
+      const rawIdentifier = String(req.body?.identifier || req.body?.email || '').trim();
+      const allowedPurposes = ['register', 'login_otp', 'reset_password', 'login_2fa'];
       const purpose = allowedPurposes.includes(req.body?.purpose) ? req.body.purpose : 'register';
-      if (!cleanEmail) {
-        return res.status(400).json({ sukses: false, pesan: 'Email wajib diisi.' });
+      if (!rawIdentifier) {
+        return res.status(400).json({ sukses: false, pesan: 'Email atau nomor HP wajib diisi.' });
       }
 
-      const user = await User.findOne({ email: cleanEmail });
+      const user = await findUserByIdentifier(rawIdentifier);
       if (!user) {
         return res.json({
           sukses: true,
-          pesan: 'Jika email terdaftar, kode verifikasi baru telah dikirim.',
+          pesan: 'Jika akun terdaftar, kode verifikasi baru telah dikirim.',
         });
       }
 
-      await issueOtp({ email: user.email, name: user.name, purpose });
+      const otpResult = await issueOtp({ email: user.email, phone: user.phone, name: user.name, purpose });
+      const channelText = otpResult.channels.whatsapp ? 'email dan WhatsApp' : 'email';
       return res.json({
         sukses: true,
-        pesan: 'Kode verifikasi baru berhasil dikirim ke email Anda.',
+        data: { channels: otpResult.channels },
+        pesan: `Kode verifikasi baru berhasil dikirim ke ${channelText} Anda.`,
       });
     } catch (err) {
       next(err);
@@ -371,13 +409,13 @@ export function createAuthRouter({ verifyGoogleToken = verifyGoogleIdToken } = {
           expiresAt: { $gt: new Date() },
         });
         if (!existingOtp) {
-          await issueOtp({ email: user.email, name: user.name, purpose: 'register' });
+          await issueOtp({ email: user.email, phone: user.phone, name: user.name, purpose: 'register' });
         }
         return res.status(403).json({
           sukses: false,
           needsVerification: true,
           data: { email: user.email },
-          pesan: 'Email Anda belum diverifikasi. Silakan masukkan kode OTP yang dikirim ke email Anda.',
+          pesan: 'Email Anda belum diverifikasi. Silakan masukkan kode OTP yang dikirim ke email atau WhatsApp Anda.',
         });
       }
 
@@ -385,7 +423,7 @@ export function createAuthRouter({ verifyGoogleToken = verifyGoogleIdToken } = {
       if (user.twoFactor?.enabled && user.twoFactor?.method !== 'none') {
         const method = user.twoFactor.method;
         if (method === 'email') {
-          await issueOtp({ email: user.email, name: user.name, purpose: 'login_2fa' });
+          await issueOtp({ email: user.email, phone: user.phone, name: user.name, purpose: 'login_2fa' });
         }
         const challengeToken = signChallengeToken(user, method);
         return res.json({
@@ -395,12 +433,156 @@ export function createAuthRouter({ verifyGoogleToken = verifyGoogleIdToken } = {
             requires2FA: true,
             method,
             email: user.email,
+            hasPhone: Boolean(user.phone),
             challengeToken,
           },
           pesan:
             method === 'totp'
               ? 'Masukkan kode 6 digit dari aplikasi Authenticator Anda.'
-              : 'Kode verifikasi 2 langkah telah dikirim ke email Anda.',
+              : 'Kode verifikasi 2 langkah telah dikirim ke email / WhatsApp Anda.',
+        });
+      }
+
+      await recordLoginSession(user, req);
+      const token = signToken(user);
+      return res.json({
+        sukses: true,
+        data: { token, user: user.toSafeJSON() },
+        pesan: 'Berhasil masuk ke LaundryKu.',
+      });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  // Passwordless OTP Login (Email or Phone/WhatsApp)
+  router.post('/login-otp/request', async (req, res, next) => {
+    try {
+      const rawIdentifier = String(
+        req.body?.identifier || req.body?.email || req.body?.phone || ''
+      ).trim();
+      if (!rawIdentifier) {
+        return res.status(400).json({
+          sukses: false,
+          pesan: 'Masukkan email atau nomor HP/WhatsApp yang terdaftar.',
+        });
+      }
+
+      const user = await findUserByIdentifier(rawIdentifier);
+      if (!user) {
+        return res.status(404).json({
+          sukses: false,
+          pesan: 'Akun dengan email atau nomor HP tersebut belum terdaftar.',
+        });
+      }
+
+      if (user.lockUntil && user.lockUntil > new Date()) {
+        const minsLeft = Math.max(1, Math.ceil((user.lockUntil.getTime() - Date.now()) / 60000));
+        return res.status(423).json({
+          sukses: false,
+          pesan: `Akun dikunci sementara demi keamanan. Coba lagi dalam ${minsLeft} menit atau atur ulang kata sandi.`,
+        });
+      }
+
+      if (!user.isActive) {
+        return res.status(403).json({
+          sukses: false,
+          pesan: 'Akun Anda sedang dinonaktifkan.',
+        });
+      }
+
+      const otpResult = await issueOtp({
+        email: user.email,
+        phone: user.phone,
+        name: user.name,
+        purpose: 'login_otp',
+      });
+      const targetMsg = otpResult.channels.whatsapp ? 'Email dan WhatsApp terdaftar' : 'Email terdaftar';
+      return res.json({
+        sukses: true,
+        data: {
+          identifier: rawIdentifier,
+          channels: otpResult.channels,
+          hasPhone: Boolean(user.phone),
+        },
+        pesan: `Kode OTP 6 digit telah dikirim ke ${targetMsg} Anda.`,
+      });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  router.post('/login-otp/verify', async (req, res, next) => {
+    try {
+      const rawIdentifier = String(
+        req.body?.identifier || req.body?.email || req.body?.phone || ''
+      ).trim();
+      const code = String(req.body?.code || '').trim();
+      if (!rawIdentifier || !/^\d{6}$/.test(code)) {
+        return res.status(400).json({
+          sukses: false,
+          pesan: 'Email atau nomor HP dan kode OTP 6 digit wajib diisi.',
+        });
+      }
+
+      const user = await findUserByIdentifier(rawIdentifier);
+      if (!user) {
+        return res.status(404).json({
+          sukses: false,
+          pesan: 'Akun tidak ditemukan.',
+        });
+      }
+
+      if (user.lockUntil && user.lockUntil > new Date()) {
+        const minsLeft = Math.max(1, Math.ceil((user.lockUntil.getTime() - Date.now()) / 60000));
+        return res.status(423).json({
+          sukses: false,
+          pesan: `Akun dikunci sementara demi keamanan. Coba lagi dalam ${minsLeft} menit.`,
+        });
+      }
+
+      if (!user.isActive) {
+        return res.status(403).json({
+          sukses: false,
+          pesan: 'Akun Anda sedang dinonaktifkan.',
+        });
+      }
+
+      const check = await verifyAndConsumeOtp({
+        email: user.email,
+        code,
+        purpose: 'login_otp',
+      });
+      if (!check.ok) {
+        return res.status(check.status).json({ sukses: false, pesan: check.message });
+      }
+
+      let dirty = false;
+      if (!user.emailVerifiedAt) {
+        user.emailVerifiedAt = new Date();
+        dirty = true;
+      }
+      if (user.failedLoginAttempts > 0 || user.lockUntil) {
+        user.failedLoginAttempts = 0;
+        user.lockUntil = null;
+        dirty = true;
+      }
+      if (dirty) {
+        await user.save();
+      }
+
+      if (user.twoFactor?.enabled && user.twoFactor?.method === 'totp') {
+        const challengeToken = signChallengeToken(user, 'totp');
+        return res.json({
+          sukses: true,
+          requires2FA: true,
+          data: {
+            requires2FA: true,
+            method: 'totp',
+            email: user.email,
+            challengeToken,
+          },
+          pesan: 'Masukkan kode 6 digit dari aplikasi Authenticator Anda.',
         });
       }
 
@@ -544,7 +726,7 @@ export function createAuthRouter({ verifyGoogleToken = verifyGoogleIdToken } = {
       if (user.twoFactor?.enabled && user.twoFactor?.method !== 'none') {
         const method = user.twoFactor.method;
         if (method === 'email') {
-          await issueOtp({ email: user.email, name: user.name, purpose: 'login_2fa' });
+          await issueOtp({ email: user.email, phone: user.phone, name: user.name, purpose: 'login_2fa' });
         }
         const challengeToken = signChallengeToken(user, method);
         return res.json({
@@ -554,12 +736,13 @@ export function createAuthRouter({ verifyGoogleToken = verifyGoogleIdToken } = {
             requires2FA: true,
             method,
             email: user.email,
+            hasPhone: Boolean(user.phone),
             challengeToken,
           },
           pesan:
             method === 'totp'
               ? 'Masukkan kode 6 digit dari aplikasi Authenticator Anda.'
-              : 'Kode verifikasi 2 langkah telah dikirim ke email Anda.',
+              : 'Kode verifikasi 2 langkah telah dikirim ke email / WhatsApp Anda.',
         });
       }
 
@@ -577,17 +760,24 @@ export function createAuthRouter({ verifyGoogleToken = verifyGoogleIdToken } = {
 
   router.post('/forgot-password', async (req, res, next) => {
     try {
-      const cleanEmail = String(req.body?.email || '').trim().toLowerCase();
-      if (!cleanEmail) {
-        return res.status(400).json({ sukses: false, pesan: 'Email wajib diisi.' });
+      const rawIdentifier = String(
+        req.body?.identifier || req.body?.email || req.body?.phone || ''
+      ).trim();
+      if (!rawIdentifier) {
+        return res.status(400).json({ sukses: false, pesan: 'Email atau nomor HP wajib diisi.' });
       }
-      const user = await User.findOne({ email: cleanEmail });
+      const user = await findUserByIdentifier(rawIdentifier);
       if (user) {
-        await issueOtp({ email: user.email, name: user.name, purpose: 'reset_password' });
+        await issueOtp({
+          email: user.email,
+          phone: user.phone,
+          name: user.name,
+          purpose: 'reset_password',
+        });
       }
       return res.json({
         sukses: true,
-        pesan: 'Jika email terdaftar, kode atur ulang kata sandi telah dikirim ke email Anda.',
+        pesan: 'Jika akun terdaftar, kode atur ulang kata sandi telah dikirim ke email dan WhatsApp Anda.',
       });
     } catch (err) {
       next(err);
@@ -596,26 +786,37 @@ export function createAuthRouter({ verifyGoogleToken = verifyGoogleIdToken } = {
 
   router.post('/reset-password', async (req, res, next) => {
     try {
-      const cleanEmail = String(req.body?.email || '').trim().toLowerCase();
+      const rawIdentifier = String(
+        req.body?.identifier || req.body?.email || req.body?.phone || ''
+      ).trim();
       const code = String(req.body?.code || '').trim();
       const newPassword = String(req.body?.newPassword || '');
 
       const pwCheck = validateStrongPassword(newPassword);
-      if (!cleanEmail || !/^\d{6}$/.test(code) || !pwCheck.valid) {
+      if (!rawIdentifier || !/^\d{6}$/.test(code) || !pwCheck.valid) {
         return res.status(400).json({
           sukses: false,
-          pesan: !pwCheck.valid ? pwCheck.message : 'Email, kode OTP 6 digit, dan kata sandi baru wajib diisi.',
+          pesan: !pwCheck.valid
+            ? pwCheck.message
+            : 'Email/Nomor HP, kode OTP 6 digit, dan kata sandi baru wajib diisi.',
         });
       }
 
-      const check = await verifyAndConsumeOtp({ email: cleanEmail, code, purpose: 'reset_password' });
-      if (!check.ok) {
-        return res.status(check.status).json({ sukses: false, pesan: check.message });
+      const user = await findUserByIdentifier(rawIdentifier);
+      if (!user) {
+        return res.status(400).json({
+          sukses: false,
+          pesan: 'Kode verifikasi salah atau sudah kedaluwarsa. Silakan kirim ulang kode.',
+        });
       }
 
-      const user = await User.findOne({ email: cleanEmail });
-      if (!user) {
-        return res.status(404).json({ sukses: false, pesan: 'Akun tidak ditemukan.' });
+      const check = await verifyAndConsumeOtp({
+        email: user.email,
+        code,
+        purpose: 'reset_password',
+      });
+      if (!check.ok) {
+        return res.status(check.status).json({ sukses: false, pesan: check.message });
       }
 
       user.passwordHash = await bcrypt.hash(newPassword, 10);

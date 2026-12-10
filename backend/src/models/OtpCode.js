@@ -6,7 +6,7 @@ const otpCodeSchema = new mongoose.Schema(
     codeHash: { type: String, required: true },
     purpose: {
       type: String,
-      enum: ['register', 'reset_password', 'login_2fa', 'change_email', 'set_password', 'disable_2fa'],
+      enum: ['register', 'login_otp', 'reset_password', 'login_2fa', 'change_email', 'set_password', 'disable_2fa'],
       required: true,
     },
     attempts: { type: Number, default: 0 },

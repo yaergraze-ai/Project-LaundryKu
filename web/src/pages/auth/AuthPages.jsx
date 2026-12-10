@@ -193,10 +193,21 @@ export function LoginPage() {
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
   const [showPass, setShowPass] = useState(false);
+  const [loginMode, setLoginMode] = useState('password'); // 'password' | 'otp'
+  const [otpStep, setOtpStep] = useState(1);
+  const [otpCode, setOtpCode] = useState('');
+  const [otpCooldown, setOtpCooldown] = useState(0);
+  const [otpChannelHint, setOtpChannelHint] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [twoFaChallenge, setTwoFaChallenge] = useState(null);
   const [twoFaCode, setTwoFaCode] = useState('');
+
+  useEffect(() => {
+    if (otpCooldown <= 0) return;
+    const t = setTimeout(() => setOtpCooldown((c) => c - 1), 1000);
+    return () => clearTimeout(t);
+  }, [otpCooldown]);
 
   const finishAuth = (token, user, greeting) => {
     applySession(token, user);
@@ -264,6 +275,53 @@ export function LoginPage() {
     }
   };
 
+  const handleRequestLoginOtp = async (e) => {
+    e?.preventDefault();
+    if (!identifier.trim()) {
+      setError('Masukkan email atau nomor HP/WhatsApp yang terdaftar.');
+      return;
+    }
+    setLoading(true);
+    setError('');
+    try {
+      const res = await api.post('/api/auth/login-otp/request', { identifier: identifier.trim() });
+      setOtpStep(2);
+      setOtpCooldown(60);
+      setOtpChannelHint(res.pesan || 'Kode OTP 6 digit telah dikirim.');
+      showToast(res.pesan || 'Kode OTP 6 digit telah dikirim.');
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleVerifyLoginOtp = async (e) => {
+    e.preventDefault();
+    if (otpCode.trim().length !== 6) {
+      setError('Masukkan 6 digit kode OTP.');
+      return;
+    }
+    setLoading(true);
+    setError('');
+    try {
+      const res = await api.post('/api/auth/login-otp/verify', {
+        identifier: identifier.trim(),
+        code: otpCode.trim(),
+      });
+      if (res.requires2FA || res.data?.requires2FA) {
+        setTwoFaChallenge(res.data);
+        showToast(res.pesan || 'Masukkan kode verifikasi 2 langkah.', 'info');
+        return;
+      }
+      finishAuth(res.data.token, res.data.user, `Selamat datang kembali, ${res.data.user.name}!`);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
   if (twoFaChallenge) {
     return (
       <AuthSplitLayout
@@ -271,7 +329,7 @@ export function LoginPage() {
         subtitle={
           twoFaChallenge.method === 'totp'
             ? 'Masukkan kode 6 digit dari aplikasi Authenticator Anda.'
-            : `Masukkan kode 6 digit yang dikirim ke ${twoFaChallenge.email}.`
+            : `Masukkan kode 6 digit yang dikirim ke ${twoFaChallenge.email}${twoFaChallenge.hasPhone ? ' dan WhatsApp Anda' : ''}.`
         }
       >
         <form onSubmit={handleVerify2FA} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
@@ -314,70 +372,200 @@ export function LoginPage() {
       {/* Google Sign-In FIRST matching FigCraft Page 05 & 08 */}
       <GoogleSignInSlot onCredential={handleGoogle} />
 
-      <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-        <div className="field-group">
-          <label className="field-label" htmlFor="login-id">Email atau Nomor HP</label>
-          <input
-            id="login-id"
-            name="identifier"
-            autoComplete="username"
-            type="text"
-            className="field-input"
-            placeholder="aulia.rahma@gmail.com atau 0812..."
-            value={identifier}
-            onChange={(e) => setIdentifier(e.target.value)}
-            required
-          />
-        </div>
-
-        <div className="field-group">
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <label className="field-label" htmlFor="login-pass">Kata Sandi</label>
-            <Link to="/lupa-sandi" style={{ fontSize: 12, fontWeight: 700, color: 'var(--brand-primary)' }}>
-              Lupa sandi?
-            </Link>
-          </div>
-          <div style={{ position: 'relative' }}>
-            <input
-              id="login-pass"
-              name="password"
-              autoComplete="current-password"
-              type={showPass ? 'text' : 'password'}
-              className="field-input"
-              style={{
-                paddingRight: 42,
-                borderColor: error ? 'var(--status-danger)' : undefined,
+      <div
+        role="tablist"
+        aria-label="Metode masuk"
+        style={{
+          display: 'grid',
+          gridTemplateColumns: '1fr 1fr',
+          gap: 6,
+          padding: 4,
+          borderRadius: 999,
+          background: 'var(--bg-subtle)',
+          border: '1px solid var(--border-hairline)',
+          marginBottom: 14,
+        }}
+      >
+        {[
+          ['password', 'Kata Sandi'],
+          ['otp', 'Kode OTP (Email / WA)'],
+        ].map(([mode, label]) => {
+          const active = loginMode === mode;
+          return (
+            <button
+              key={mode}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              onClick={() => {
+                setLoginMode(mode);
+                setError('');
+                setOtpStep(1);
+                setOtpCode('');
               }}
-              placeholder="Masukkan kata sandi"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
+              style={{
+                border: 'none',
+                borderRadius: 999,
+                padding: '8px 10px',
+                fontSize: 12.5,
+                fontWeight: 700,
+                cursor: 'pointer',
+                background: active ? '#fff' : 'transparent',
+                color: active ? 'var(--brand-primary)' : 'var(--ink-muted)',
+                boxShadow: active ? '0 2px 8px rgba(17, 24, 28, 0.08)' : 'none',
+                transition: 'all 160ms ease',
+              }}
+            >
+              {label}
+            </button>
+          );
+        })}
+      </div>
+
+      {loginMode === 'password' ? (
+        <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+          <div className="field-group">
+            <label className="field-label" htmlFor="login-id">Email atau Nomor HP</label>
+            <input
+              id="login-id"
+              name="identifier"
+              autoComplete="username"
+              type="text"
+              className="field-input"
+              placeholder="aulia.rahma@gmail.com atau 0812..."
+              value={identifier}
+              onChange={(e) => setIdentifier(e.target.value)}
               required
             />
-            <button
-              type="button"
-              onClick={() => setShowPass((v) => !v)}
-              style={{
-                position: 'absolute',
-                right: 12,
-                top: '50%',
-                transform: 'translateY(-50%)',
-                border: 'none',
-                background: 'transparent',
-                color: 'var(--ink-muted)',
-                cursor: 'pointer',
-              }}
-              aria-label="Tampilkan kata sandi"
-            >
-              {showPass ? <EyeOff size={17} /> : <Eye size={17} />}
-            </button>
+          </div>
+
+          <div className="field-group">
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <label className="field-label" htmlFor="login-pass">Kata Sandi</label>
+              <Link to="/lupa-sandi" style={{ fontSize: 12, fontWeight: 700, color: 'var(--brand-primary)' }}>
+                Lupa sandi?
+              </Link>
+            </div>
+            <div style={{ position: 'relative' }}>
+              <input
+                id="login-pass"
+                name="password"
+                autoComplete="current-password"
+                type={showPass ? 'text' : 'password'}
+                className="field-input"
+                style={{
+                  paddingRight: 42,
+                  borderColor: error ? 'var(--status-danger)' : undefined,
+                }}
+                placeholder="Masukkan kata sandi"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                required
+              />
+              <button
+                type="button"
+                onClick={() => setShowPass((v) => !v)}
+                style={{
+                  position: 'absolute',
+                  right: 12,
+                  top: '50%',
+                  transform: 'translateY(-50%)',
+                  border: 'none',
+                  background: 'transparent',
+                  color: 'var(--ink-muted)',
+                  cursor: 'pointer',
+                }}
+                aria-label="Tampilkan kata sandi"
+              >
+                {showPass ? <EyeOff size={17} /> : <Eye size={17} />}
+              </button>
+            </div>
+            {error && <div style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--status-danger)' }}>{error}</div>}
+          </div>
+
+          <SpringButton type="submit" className="btn btn-primary btn-block btn-lg" disabled={loading} style={{ marginTop: 4 }}>
+            {loading ? 'Memproses...' : 'Masuk ke LaundryKu'}
+          </SpringButton>
+        </form>
+      ) : otpStep === 1 ? (
+        <form onSubmit={handleRequestLoginOtp} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+          <div className="field-group">
+            <label className="field-label" htmlFor="login-otp-id">Email atau Nomor WhatsApp</label>
+            <input
+              id="login-otp-id"
+              name="identifier"
+              autoComplete="username"
+              type="text"
+              className="field-input"
+              placeholder="nama@email.com atau 0812xxxxxxxx"
+              value={identifier}
+              onChange={(e) => setIdentifier(e.target.value)}
+              required
+            />
+            <div style={{ fontSize: 12, color: 'var(--ink-muted)', marginTop: 2 }}>
+              Kode OTP 6 digit akan dikirim ke Email dan WhatsApp yang terhubung di akun Anda.
+            </div>
           </div>
           {error && <div style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--status-danger)' }}>{error}</div>}
-        </div>
-
-        <SpringButton type="submit" className="btn btn-primary btn-block btn-lg" disabled={loading} style={{ marginTop: 4 }}>
-          {loading ? 'Memproses...' : 'Masuk ke LaundryKu'}
-        </SpringButton>
-      </form>
+          <SpringButton type="submit" className="btn btn-primary btn-block btn-lg" disabled={loading} style={{ marginTop: 4 }}>
+            {loading ? 'Mengirim OTP...' : 'Kirim Kode OTP'}
+          </SpringButton>
+        </form>
+      ) : (
+        <form onSubmit={handleVerifyLoginOtp} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+          {otpChannelHint && (
+            <div style={{ padding: '10px 12px', borderRadius: 12, background: 'var(--brand-tint)', color: 'var(--brand-primary)', fontSize: 12.5, fontWeight: 600 }}>
+              {otpChannelHint}
+            </div>
+          )}
+          <div className="field-group">
+            <label className="field-label" htmlFor="login-otp-code">Kode OTP 6 Digit</label>
+            <input
+              id="login-otp-code"
+              type="text"
+              inputMode="numeric"
+              maxLength={6}
+              className="field-input"
+              style={{ textAlign: 'center', fontSize: 22, fontWeight: 800, letterSpacing: '0.35em' }}
+              placeholder="000000"
+              value={otpCode}
+              onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+              required
+            />
+          </div>
+          {error && <div style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--status-danger)' }}>{error}</div>}
+          <SpringButton type="submit" className="btn btn-primary btn-block btn-lg" disabled={loading}>
+            {loading ? 'Memeriksa...' : 'Verifikasi & Masuk'}
+          </SpringButton>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 12.5 }}>
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              onClick={() => {
+                setOtpStep(1);
+                setOtpCode('');
+                setError('');
+              }}
+            >
+              Ubah email / nomor
+            </button>
+            <button
+              type="button"
+              disabled={otpCooldown > 0 || loading}
+              onClick={() => handleRequestLoginOtp()}
+              style={{
+                border: 'none',
+                background: 'transparent',
+                color: otpCooldown > 0 ? 'var(--ink-muted)' : 'var(--brand-primary)',
+                fontWeight: 700,
+                cursor: otpCooldown > 0 ? 'not-allowed' : 'pointer',
+              }}
+            >
+              {otpCooldown > 0 ? `Kirim ulang (${otpCooldown}s)` : 'Kirim Ulang OTP'}
+            </button>
+          </div>
+        </form>
+      )}
 
       <div style={{ marginTop: 18, textAlign: 'center', fontSize: 12.5, color: 'var(--ink-muted)' }}>
         Belum punya akun Member?
@@ -401,8 +589,8 @@ export function RegisterPage() {
     setLoading(true);
     setError('');
     try {
-      await api.post('/api/auth/register', form);
-      showToast('Kode verifikasi 6 digit telah dikirim ke email Anda!');
+      const res = await api.post('/api/auth/register', form);
+      showToast(res.pesan || 'Kode verifikasi 6 digit telah dikirim ke email dan WhatsApp Anda!');
       navigate('/verifikasi-otp', { state: { email: form.email } });
     } catch (err) {
       setError(err.message);
@@ -508,16 +696,16 @@ export function VerifyOtpPage() {
   const handleResend = async () => {
     if (!email || cooldown > 0) return;
     try {
-      await api.post('/api/auth/resend-otp', { email, purpose: 'register' });
+      const res = await api.post('/api/auth/resend-otp', { email, purpose: 'register' });
       setCooldown(60);
-      showToast('Kode OTP baru dikirim ke email Anda.');
+      showToast(res.pesan || 'Kode OTP baru dikirim ke email dan WhatsApp Anda.');
     } catch (err) {
       setError(err.message);
     }
   };
 
   return (
-    <AuthSplitLayout title="Masukkan Kode 6 Digit" subtitle="Periksa kotak masuk atau folder spam email Anda.">
+    <AuthSplitLayout title="Masukkan Kode 6 Digit" subtitle="Periksa kotak masuk email atau WhatsApp terdaftar Anda.">
       <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 15 }}>
         <div style={{ width: 52, height: 52, margin: '0 auto', borderRadius: 16, background: 'var(--brand-tint)', color: 'var(--brand-primary)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
           <ShieldCheck size={24} />
@@ -633,8 +821,8 @@ export function ForgotPasswordPage() {
     setLoading(true);
     setError('');
     try {
-      await api.post('/api/auth/forgot-password', { email });
-      showToast('Kode atur ulang kata sandi telah dikirim ke email Anda.');
+      const res = await api.post('/api/auth/forgot-password', { identifier: email.trim(), email: email.trim() });
+      showToast(res.pesan || 'Kode atur ulang kata sandi telah dikirim ke email dan WhatsApp Anda.');
       setCooldown(60);
       setStep(2);
     } catch (err) {
@@ -653,7 +841,7 @@ export function ForgotPasswordPage() {
     setLoading(true);
     setError('');
     try {
-      await api.post('/api/auth/reset-password', { email, code, newPassword });
+      await api.post('/api/auth/reset-password', { identifier: email.trim(), email: email.trim(), code, newPassword });
       showToast('Kata sandi berhasil diperbarui. Silakan masuk.');
       navigate('/masuk');
     } catch (err) {
@@ -666,7 +854,7 @@ export function ForgotPasswordPage() {
   return (
     <AuthSplitLayout
       title={step === 1 ? 'Atur Ulang Sandi' : 'Buat Kata Sandi Baru'}
-      subtitle={step === 1 ? 'Kami kirim kode OTP 6 digit ke email terdaftar Anda.' : 'Masukkan kode OTP dari email dan kata sandi baru minimal 8 karakter.'}
+      subtitle={step === 1 ? 'Kami kirim kode OTP 6 digit ke Email dan WhatsApp terdaftar Anda.' : 'Masukkan kode OTP dari Email/WhatsApp dan kata sandi baru minimal 8 karakter.'}
     >
       {error && (
         <div style={{ marginBottom: 14, padding: '10px 14px', borderRadius: 12, background: 'var(--status-danger-bg)', color: 'var(--status-danger)', fontSize: 13, fontWeight: 600 }}>
@@ -676,8 +864,8 @@ export function ForgotPasswordPage() {
       {step === 1 ? (
         <form onSubmit={sendOtp} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
           <div className="field-group">
-            <label className="field-label">Email Akun</label>
-            <input type="email" className="field-input" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="nama@email.com" />
+            <label className="field-label">Email atau Nomor WhatsApp</label>
+            <input type="text" className="field-input" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="nama@email.com atau 0812xxxxxxxx" />
           </div>
           <SpringButton type="submit" className="btn btn-primary btn-block btn-lg" disabled={loading}>
             {loading ? 'Mengirim...' : 'Kirim Kode Reset'}
@@ -686,7 +874,7 @@ export function ForgotPasswordPage() {
       ) : (
         <form onSubmit={resetPass} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
           <div className="field-group">
-            <label className="field-label">Kode OTP Email</label>
+            <label className="field-label">Kode OTP Email / WhatsApp</label>
             <input className="field-input" required maxLength={6} value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))} placeholder="849201" />
           </div>
           <div className="field-group">

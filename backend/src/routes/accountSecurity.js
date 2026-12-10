@@ -22,10 +22,10 @@ export function registerAccountSecurityRoutes(router, { issueOtp, verifyAndConsu
   // Request OTP before a Google-only account sets a password for the first time
   router.post('/request-set-password-otp', requireAuth, async (req, res, next) => {
     try {
-      await issueOtp({ email: req.user.email, name: req.user.name, purpose: 'set_password' });
+      await issueOtp({ email: req.user.email, phone: req.user.phone, name: req.user.name, purpose: 'set_password' });
       return res.json({
         sukses: true,
-        pesan: `Kode verifikasi 6 digit telah dikirim ke ${req.user.email}.`,
+        pesan: `Kode verifikasi 6 digit telah dikirim ke ${req.user.email}${req.user.phone ? ' dan WhatsApp' : ''}.`,
       });
     } catch (err) {
       next(err);
@@ -266,10 +266,10 @@ export function registerAccountSecurityRoutes(router, { issueOtp, verifyAndConsu
   // Request email OTP before a Google-only account disables Email 2FA
   router.post('/2fa/disable/request-otp', requireAuth, async (req, res, next) => {
     try {
-      await issueOtp({ email: req.user.email, name: req.user.name, purpose: 'disable_2fa' });
+      await issueOtp({ email: req.user.email, phone: req.user.phone, name: req.user.name, purpose: 'disable_2fa' });
       return res.json({
         sukses: true,
-        pesan: `Kode verifikasi 6 digit untuk menonaktifkan 2FA telah dikirim ke ${req.user.email}.`,
+        pesan: `Kode verifikasi 6 digit untuk menonaktifkan 2FA telah dikirim ke ${req.user.email}${req.user.phone ? ' dan WhatsApp' : ''}.`,
       });
     } catch (err) {
       next(err);

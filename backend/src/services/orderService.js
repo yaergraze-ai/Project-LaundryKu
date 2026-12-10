@@ -9,6 +9,7 @@ import { Notification } from '../models/Notification.js';
 import { AppError } from '../middleware/errorHandler.js';
 import { calculateVoucherDiscount } from '../routes/vouchers.js';
 import { getWibNow } from '../utils/security.js';
+import { sendOrderUpdateWhatsApp } from './whatsappService.js';
 
 export const STATUS_LABELS = {
   menunggu_jemput: 'Menunggu Dijemput',
@@ -143,12 +144,31 @@ export async function safeNotifyMember({ order, title, message }) {
   if (!order || !order.memberId) {
     return null;
   }
-  return Notification.create({
+  const notif = await Notification.create({
     userId: order.memberId,
     title,
     message,
     orderId: order._id,
   });
+
+  try {
+    const member = await User.findById(order.memberId).select('phone name preferences').lean();
+    const allowOrderNotif = member?.preferences?.orderNotif !== false;
+    const phone = member?.phone || order.customerPhone;
+    if (allowOrderNotif && phone) {
+      await sendOrderUpdateWhatsApp({
+        phone,
+        customerName: member?.name || order.customerName,
+        ticketCode: order.ticketCode || '-',
+        title,
+        message,
+      });
+    }
+  } catch {
+    // Non-blocking WhatsApp notification
+  }
+
+  return notif;
 }
 
 export async function awardLoyaltyPointsOnce(orderId) {

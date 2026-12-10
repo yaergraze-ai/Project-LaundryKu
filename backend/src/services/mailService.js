@@ -53,6 +53,10 @@ export async function sendOtpEmail({ email, name = 'Pelanggan', code, purpose = 
       subject: `${code} adalah kode atur ulang kata sandi LaundryKu Anda`,
       action: 'Gunakan kode di bawah ini untuk mengatur ulang kata sandi akun LaundryKu Anda.',
     },
+    login_otp: {
+      subject: `${code} adalah kode masuk OTP LaundryKu Anda`,
+      action: 'Gunakan kode di bawah ini untuk masuk ke akun LaundryKu Anda tanpa kata sandi.',
+    },
     login_2fa: {
       subject: `${code} adalah kode masuk 2 langkah LaundryKu Anda`,
       action: 'Masukkan kode verifikasi 2 langkah di bawah ini untuk melanjutkan proses masuk akun LaundryKu Anda.',
