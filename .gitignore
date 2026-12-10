@@ -23,8 +23,7 @@ android/build/
 android/.idea/
 *.iml
 
-# Superpowers scratch / IDE / OS / Build binaries
-.superpowers/
+# IDE, OS & build artifacts
 .vercel/
 *.apk
 .DS_Store
